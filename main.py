@@ -1,7 +1,7 @@
 import sys, os, multiprocessing, threading, subprocess, re, unicodedata
 import urllib.request, json
 
-CURRENT_VERSION = "v1.0.2"
+CURRENT_VERSION = "v1.0.3"
 
 def _parse_ver(v: str):
     nums = [int(x) for x in re.findall(r'\d+', v or "")]
