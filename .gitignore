@@ -2,3 +2,4 @@ _internal/
 __pycache__/
 dist/
 build/
+README_ADMIN.md

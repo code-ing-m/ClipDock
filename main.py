@@ -49,21 +49,22 @@ def _make_opts(extra):
     o.update(extra)
     return o
 
-# ── 색상/폰트 ─────────────────────────────────────
-BG      = "#0d0d0f"
-SURFACE = "#16161a"
-CARD    = "#1c1c21"
-CARD2   = "#22222a"
+# ── 색상/폰트 (Modern Dark Theme) ─────────────────
+BG      = "#0b0c10"
+SURFACE = "#12131a"
+CARD    = "#181a24"
+CARD2   = "#212432"
+HOVER   = "#2a2e40"
 ACCENT  = "#7c3aed"
-ACCENT2 = "#9d5cf6"
-ACCENT3 = "#c084fc"
+ACCENT2 = "#8b5cf6"
+ACCENT3 = "#c4b5fd"
 RED     = "#ef4444"
 AMBER   = "#f59e0b"
 GREEN   = "#10b981"
-TEXT    = "#f1f0f5"
-TEXT2   = "#a0a0b0"
-BORDER  = "#2e2e3a"
-INPUT   = "#13131a"
+TEXT    = "#f3f4f6"
+TEXT2   = "#9ca3af"
+BORDER  = "#272a3a"
+INPUT   = "#101118"
 
 UI_FONT  = "Malgun Gothic"
 F_TITLE  = (UI_FONT, 13, "bold")
@@ -220,7 +221,7 @@ class YouTubeDownloaderApp:
             return
         def checker():
             try:
-                req = urllib.request.Request("https://api.github.com/repos/xeroxhelper-rgb/ClipDock/releases/latest")
+                req = urllib.request.Request("https://api.github.com/repos/code-ing-m/ClipDock/releases/latest")
                 with urllib.request.urlopen(req, timeout=5) as res:
                     data = json.loads(res.read().decode())
                     latest_ver = data.get("tag_name", "")
@@ -310,8 +311,51 @@ class YouTubeDownloaderApp:
         sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
         self.root.geometry(f"{w}x{h}+{(sw-w)//2}+{(sh-h)//2}")
 
+    def _apply_ttk_theme(self):
+        style = ttk.Style()
+        style.theme_use("clam")
+        style.configure(
+            "Dark.TCombobox",
+            fieldbackground=CARD2,
+            background=CARD2,
+            foreground=TEXT,
+            arrowcolor=TEXT2,
+            bordercolor=BORDER,
+            lightcolor=CARD2,
+            darkcolor=CARD2,
+            padding=5,
+        )
+        style.map(
+            "Dark.TCombobox",
+            fieldbackground=[("readonly", CARD2), ("disabled", SURFACE)],
+            foreground=[("readonly", TEXT), ("disabled", TEXT2)],
+            selectbackground=[("readonly", CARD2)],
+            selectforeground=[("readonly", TEXT)],
+        )
+        style.configure(
+            "Modern.Horizontal.TProgressbar",
+            troughcolor=INPUT,
+            background=ACCENT2,
+            bordercolor=INPUT,
+            lightcolor=ACCENT2,
+            darkcolor=ACCENT,
+            thickness=6,
+        )
+        style.configure(
+            "Dark.Vertical.TScrollbar",
+            background=CARD2,
+            troughcolor=SURFACE,
+            bordercolor=SURFACE,
+            arrowcolor=TEXT2,
+        )
+
+    def _bind_hover(self, widget, normal_bg: str, hover_bg: str):
+        widget.bind("<Enter>", lambda e: widget.config(bg=hover_bg) if str(widget["state"]) != "disabled" else None)
+        widget.bind("<Leave>", lambda e: widget.config(bg=normal_bg))
+
     # ── UI 빌드 (4K Video Downloader+ 스타일 상단 툴바 + 리스트 + 로그 패널) ──
     def _build_ui(self):
+        self._apply_ttk_theme()
         outer = tk.Frame(self.root, bg=BG)
         outer.pack(fill="both", expand=True)
 
@@ -319,60 +363,65 @@ class YouTubeDownloaderApp:
         tk.Frame(outer, bg=ACCENT, height=3).pack(fill="x")
 
         # 1. 상단 원라인 툴바
-        toolbar = tk.Frame(outer, bg=SURFACE, pady=10, padx=16)
+        toolbar = tk.Frame(outer, bg=SURFACE, pady=12, padx=16)
         toolbar.pack(fill="x")
 
         self.paste_btn = tk.Button(
             toolbar, text=" 링크 붙여넣기", image=self._icons.get("paste"), compound="left",
             font=F_BTN, bg=ACCENT, fg=TEXT, activebackground=ACCENT2, activeforeground=TEXT,
-            relief="flat", cursor="hand2", padx=14, pady=7, bd=0,
+            relief="flat", cursor="hand2", padx=16, pady=8, bd=0,
             command=self._paste_and_download)
-        self.paste_btn.pack(side="left", padx=(0, 12))
+        self.paste_btn.pack(side="left", padx=(0, 14))
+        self._bind_hover(self.paste_btn, ACCENT, ACCENT2)
 
         # 포맷 선택
-        tk.Label(toolbar, text="포맷", font=F_SMALL, bg=SURFACE, fg=TEXT2).pack(side="left", padx=(4, 4))
+        tk.Label(toolbar, text="포맷", font=F_SMALL, bg=SURFACE, fg=TEXT2).pack(side="left", padx=(4, 6))
         fmt_menu = ttk.Combobox(toolbar, textvariable=self.format_var, values=["mp4", "mp3", "mkv", "webm"],
-                                state="readonly", width=6, font=F_SMALL)
-        fmt_menu.pack(side="left", padx=(0, 10))
+                                state="readonly", width=6, font=F_SMALL, style="Dark.TCombobox")
+        fmt_menu.pack(side="left", padx=(0, 12))
         fmt_menu.bind("<<ComboboxSelected>>", lambda e: self._on_fmt())
 
         # 화질 선택
-        tk.Label(toolbar, text="화질", font=F_SMALL, bg=SURFACE, fg=TEXT2).pack(side="left", padx=(0, 4))
+        tk.Label(toolbar, text="화질", font=F_SMALL, bg=SURFACE, fg=TEXT2).pack(side="left", padx=(0, 6))
         self.qual_menu = ttk.Combobox(toolbar, textvariable=self.quality_var,
                                       values=["최고 화질", "1080p", "720p", "480p", "360p"],
-                                      state="readonly", width=9, font=F_SMALL)
-        self.qual_menu.pack(side="left", padx=(0, 10))
+                                      state="readonly", width=9, font=F_SMALL, style="Dark.TCombobox")
+        self.qual_menu.pack(side="left", padx=(0, 12))
 
         # 저장 경로 버튼
         init_dir = os.path.basename(self.download_path.get().rstrip("\\/")) or self.download_path.get()
         self.path_btn = tk.Button(
             toolbar, text=f" {init_dir}", image=self._icons.get("folder"), compound="left",
-            font=F_SMALL, bg=CARD2, fg=TEXT2, activebackground=BORDER, activeforeground=TEXT,
-            relief="flat", cursor="hand2", padx=10, pady=6, bd=0,
+            font=F_SMALL, bg=CARD2, fg=TEXT2, activebackground=HOVER, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=12, pady=7, bd=0,
             command=self._browse)
         self.path_btn.pack(side="left", padx=(0, 8))
+        self._bind_hover(self.path_btn, CARD2, HOVER)
 
         # 우측 유틸 버튼들
         self.log_toggle_btn = tk.Button(
             toolbar, text=" 로그", image=self._icons.get("log"), compound="left",
-            font=F_SMALL, bg=CARD2, fg=TEXT2, activebackground=BORDER, activeforeground=TEXT,
-            relief="flat", cursor="hand2", padx=10, pady=6, bd=0,
+            font=F_SMALL, bg=CARD2, fg=TEXT2, activebackground=HOVER, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=11, pady=7, bd=0,
             command=self._toggle_log_panel)
         self.log_toggle_btn.pack(side="right", padx=(6, 0))
+        self._bind_hover(self.log_toggle_btn, CARD2, HOVER)
 
         self.upgrade_btn = tk.Button(
             toolbar, text=" 업그레이드", image=self._icons.get("upgrade"), compound="left",
-            font=F_SMALL, bg=CARD2, fg=ACCENT3, activebackground=BORDER, activeforeground=TEXT,
-            relief="flat", cursor="hand2", padx=10, pady=6, bd=0,
+            font=F_SMALL, bg=CARD2, fg=ACCENT3, activebackground=HOVER, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=11, pady=7, bd=0,
             command=self._start_self_upgrade)
         self.upgrade_btn.pack(side="right", padx=(6, 0))
+        self._bind_hover(self.upgrade_btn, CARD2, HOVER)
 
         self.url_toggle_btn = tk.Button(
             toolbar, text="직접 입력", font=F_SMALL,
-            bg=CARD2, fg=TEXT2, activebackground=BORDER, activeforeground=TEXT,
-            relief="flat", cursor="hand2", padx=10, pady=6, bd=0,
+            bg=CARD2, fg=TEXT2, activebackground=HOVER, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=11, pady=7, bd=0,
             command=self._toggle_url_bar)
         self.url_toggle_btn.pack(side="right")
+        self._bind_hover(self.url_toggle_btn, CARD2, HOVER)
 
         # 2. URL 직접 입력 바 (접기/펼치기)
         self.url_bar = tk.Frame(outer, bg=CARD, padx=16, pady=8, highlightbackground=BORDER, highlightthickness=1)
@@ -446,7 +495,7 @@ class YouTubeDownloaderApp:
         list_wrap.pack(fill="both", expand=True)
 
         self.canvas = tk.Canvas(list_wrap, bg=SURFACE, highlightthickness=0)
-        scrollbar = ttk.Scrollbar(list_wrap, orient="vertical", command=self.canvas.yview)
+        scrollbar = ttk.Scrollbar(list_wrap, orient="vertical", command=self.canvas.yview, style="Dark.Vertical.TScrollbar")
         self.list_frame = tk.Frame(self.canvas, bg=SURFACE)
         self.list_frame.bind("<Configure>", lambda e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
         self._canvas_win = self.canvas.create_window((0, 0), window=self.list_frame, anchor="nw")
@@ -550,7 +599,7 @@ class YouTubeDownloaderApp:
         meta_lbl = tk.Label(info, text=f"{fmt.upper()} · {quality} · 대기 중", font=F_TINY, bg=CARD, fg=TEXT2, anchor="w")
         meta_lbl.pack(fill="x", pady=(2, 4))
 
-        pbar = ttk.Progressbar(info, mode="determinate", maximum=100)
+        pbar = ttk.Progressbar(info, mode="determinate", maximum=100, style="Modern.Horizontal.TProgressbar")
         pbar.pack(fill="x")
 
         open_btn = tk.Button(
