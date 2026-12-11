@@ -35,11 +35,6 @@ FFMPEG_EXE = None
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
-def _bg_update():
-    if is_frozen(): return
-    try: _silent_install("--upgrade","yt-dlp","imageio-ffmpeg")
-    except: pass
-
 def _base_opts():
     return {"quiet":True,"no_warnings":True,"retries":10,"fragment_retries":10,
             "ignoreerrors":False,"ffmpeg_location":FFMPEG_EXE}
@@ -101,8 +96,13 @@ class YouTubeDownloaderApp:
         self._log_visible = True
         self._saved_log_width = 330
 
+        self._load_config()
         self._build_ui()
+        if not self._log_visible:
+            self._log_visible = True
+            self._toggle_log_panel()
         self._center_window()
+        self.root.bind("<FocusIn>", self._check_clipboard_url)
         self.dl_btn.config(state="disabled")
         self.info_btn.config(state="disabled")
         self.info_label.config(text="⏳ 모듈을 로딩 중입니다...", fg=AMBER)
@@ -198,6 +198,55 @@ class YouTubeDownloaderApp:
             self.root.after(0, lambda: self.info_label.config(text="업데이트 실패", fg=RED))
             self.root.after(0, lambda: self.dl_btn.config(state="normal"))
 
+
+    def _config_path(self):
+        base = os.path.dirname(os.path.abspath(sys.executable)) if is_frozen() else os.path.dirname(os.path.abspath(__file__))
+        return os.path.join(base, "config.json")
+
+    def _load_config(self):
+        try:
+            p = self._config_path()
+            if os.path.exists(p):
+                with open(p, "r", encoding="utf-8") as f:
+                    cfg = json.load(f)
+                if cfg.get("download_path") and os.path.isdir(cfg["download_path"]):
+                    self.download_path.set(cfg["download_path"])
+                if cfg.get("format") in ("mp4", "mp3", "mkv", "webm"):
+                    self.format_var.set(cfg["format"])
+                if cfg.get("quality") in ("최고 화질", "1080p", "720p", "480p", "360p"):
+                    self.quality_var.set(cfg["quality"])
+                if isinstance(cfg.get("log_visible"), bool):
+                    self._log_visible = cfg["log_visible"]
+        except Exception:
+            pass
+
+    def _save_config(self):
+        try:
+            cfg = {
+                "download_path": self.download_path.get(),
+                "format": self.format_var.get(),
+                "quality": self.quality_var.get(),
+                "log_visible": self._log_visible,
+            }
+            with open(self._config_path(), "w", encoding="utf-8") as f:
+                json.dump(cfg, f, ensure_ascii=False, indent=2)
+        except Exception:
+            pass
+
+    def _check_clipboard_url(self, event=None):
+        if event and event.widget != self.root:
+            return
+        if self._get_url():
+            return
+        try:
+            clip = self.root.clipboard_get().strip()
+            if re.match(r'^https?://(www\.)?(youtube\.com|youtu\.be)/', clip):
+                self.url_entry.delete(0, "end")
+                self.url_entry.config(fg=TEXT)
+                self.url_entry.insert(0, clip)
+                self._log("클립보드에서 YouTube URL을 감지했습니다.", "info")
+        except Exception:
+            pass
 
     def _center_window(self):
         self.root.update_idletasks()
@@ -302,13 +351,12 @@ class YouTubeDownloaderApp:
             command=self._start_download)
         self.dl_btn.pack(fill="x")
 
-        if not is_frozen():
-            self.deploy_btn = tk.Button(
-                cf, text="🚀 새 버전 원클릭 배포", font=F_BTN,
-                bg=CARD2, fg=GREEN, activebackground=BORDER, activeforeground=GREEN,
-                relief="flat", cursor="hand2", pady=4, bd=0,
-                command=self._start_deploy)
-            self.deploy_btn.pack(fill="x", pady=(4,0))
+        self.upgrade_btn = tk.Button(
+            cf, text="🔄  라이브러리 자가 업그레이드", font=F_BTN,
+            bg=CARD2, fg=ACCENT3, activebackground=BORDER, activeforeground=TEXT,
+            relief="flat", cursor="hand2", pady=5, bd=0,
+            command=self._start_self_upgrade)
+        self.upgrade_btn.pack(fill="x", pady=(4, 0))
 
         # 2행: 일시중지 / 취소 / 폴더열기
         row2 = tk.Frame(cf, bg=BG, pady=3)
@@ -559,74 +607,42 @@ class YouTubeDownloaderApp:
 
         threading.Thread(target=worker, daemon=True).start()
 
-    def _start_deploy(self):
-        token_path = ".github_token"
-        token = ""
-        if os.path.exists(token_path):
-            with open(token_path, "r", encoding="utf-8") as f:
-                token = f.read().strip()
-        
-        if not token:
-            from tkinter import simpledialog
-            token = simpledialog.askstring("토큰 입력", "GitHub Personal Access Token을 입력하세요:")
-            if not token: return
-            with open(token_path, "w", encoding="utf-8") as f:
-                f.write(token)
-                
+    def _start_self_upgrade(self):
+        if self.is_running:
+            messagebox.showwarning("작업 중", "다운로드 중에는 업그레이드할 수 없습니다.")
+            return
+        if is_frozen():
+            messagebox.showinfo("안내", "EXE 실행 환경에서는 앱 업데이트를 통해 라이브러리가 함께 갱신됩니다.")
+            return
+
+        self.upgrade_btn.config(state="disabled")
+        self.info_label.config(text="⏳ 라이브러리 업그레이드 중...", fg=AMBER)
+        self._log("🔄 yt-dlp / imageio-ffmpeg 업그레이드 시작...", "info")
+
         def worker():
-            orig_content = None
-            main_file = os.path.abspath(__file__)
+            global yt_dlp, FFMPEG_EXE
             try:
-                self.root.after(0, lambda: self.info_label.config(text="⏳ 1/4 버전 올리는 중...", fg=AMBER))
-                with open(main_file, "r", encoding="utf-8") as f:
-                    orig_content = f.read()
-                match = re.search(r'CURRENT_VERSION\s*=\s*"v(\d+)\.(\d+)\.(\d+)"', orig_content)
-                if not match: raise Exception("버전 형식을 찾을 수 없음")
-                v1, v2, v3 = int(match.group(1)), int(match.group(2)), int(match.group(3))
-                new_ver = f"v{v1}.{v2}.{v3+1}"
-                content = orig_content[:match.start()] + f'CURRENT_VERSION = "{new_ver}"' + orig_content[match.end():]
-                with open(main_file, "w", encoding="utf-8") as f:
-                    f.write(content)
-                    
-                self.root.after(0, lambda: self.info_label.config(text="⏳ 2/4 빌드 중... (1~2분 소요)", fg=AMBER))
-                subprocess.check_call([sys.executable, "-m", "PyInstaller", "--noconfirm", "ClipDock.spec"])
-                
-                self.root.after(0, lambda: self.info_label.config(text="⏳ 3/4 압축 중...", fg=AMBER))
-                dist_dir = os.path.join(os.path.dirname(main_file), "dist")
-                zip_path = os.path.join(dist_dir, "ClipDock.zip")
-                if os.path.exists(zip_path): os.remove(zip_path)
-                import shutil
-                shutil.make_archive(zip_path.replace('.zip',''), 'zip', dist_dir, "ClipDock")
-                
-                self.root.after(0, lambda: self.info_label.config(text="⏳ 4/4 업로드 중...", fg=AMBER))
-                req = urllib.request.Request("https://api.github.com/repos/xeroxhelper-rgb/ClipDock/releases", 
-                                             data=json.dumps({"tag_name": new_ver, "name": new_ver, "body": "원클릭 자동 배포"}).encode(),
-                                             headers={"Authorization": f"token {token}", "Accept": "application/vnd.github.v3+json", "Content-Type": "application/json"},
-                                             method="POST")
-                with urllib.request.urlopen(req) as res:
-                    rel_data = json.loads(res.read().decode())
-                
-                upload_url = rel_data["upload_url"].split("{")[0] + "?name=ClipDock.zip"
-                with open(zip_path, "rb") as f:
-                    asset_data = f.read()
-                req2 = urllib.request.Request(upload_url, data=asset_data,
-                                              headers={"Authorization": f"token {token}", "Content-Type": "application/zip"},
-                                              method="POST")
-                urllib.request.urlopen(req2)
-                
-                self.root.after(0, lambda v=new_ver: self.info_label.config(text=f"✅ 배포 완료! ({v})", fg=GREEN))
-                self.root.after(0, lambda v=new_ver: messagebox.showinfo("성공", f"{v} 릴리스가 GitHub에 업로드되었습니다!"))
+                _silent_install("--upgrade", "yt-dlp", "imageio-ffmpeg")
+                import importlib
+                if yt_dlp is not None:
+                    yt_dlp = importlib.reload(yt_dlp)
+                import imageio_ffmpeg as iio
+                iio = importlib.reload(iio)
+                FFMPEG_EXE = iio.get_ffmpeg_exe()
+                ver = getattr(yt_dlp, "version", None)
+                ver_str = getattr(ver, "__version__", "") if ver else ""
+                msg = f"업그레이드 완료! (yt-dlp {ver_str})" if ver_str else "업그레이드 완료!"
+                self._log(f"✅ {msg}", "ok")
+                self.root.after(0, lambda m=msg: self.info_label.config(text=f"✅ {m}", fg=GREEN))
+                self.root.after(0, lambda m=msg: messagebox.showinfo("완료", m))
             except Exception as e:
-                if orig_content is not None:
-                    try:
-                        with open(main_file, "w", encoding="utf-8") as f:
-                            f.write(orig_content)
-                    except:
-                        pass
                 err_msg = str(e)
-                self.root.after(0, lambda: self.info_label.config(text=f"❌ 배포 실패", fg=RED))
-                self.root.after(0, lambda m=err_msg: messagebox.showerror("오류", f"배포 실패:\n{m}"))
-                
+                self._log(f"❌ 라이브러리 업그레이드 실패: {err_msg}", "err")
+                self.root.after(0, lambda: self.info_label.config(text="❌ 업그레이드 실패", fg=RED))
+                self.root.after(0, lambda m=err_msg: messagebox.showerror("오류", f"업그레이드 실패:\n{m}"))
+            finally:
+                self.root.after(0, lambda: self.upgrade_btn.config(state="normal"))
+
         threading.Thread(target=worker, daemon=True).start()
 
     # ── 다운로드 시작 ────────────────────────────
@@ -639,6 +655,7 @@ class YouTubeDownloaderApp:
         if not os.path.isdir(save_path):
             messagebox.showerror("경로 오류","저장 경로가 올바르지 않습니다."); return
 
+        urls = [u.strip() for u in re.split(r'[\s,]+', url) if u.strip()]
         self.is_running = True
         self.is_paused  = False
         self._pause_event.set()
@@ -646,10 +663,10 @@ class YouTubeDownloaderApp:
         self._last_save_path = save_path
         self._set_dl_controls(True)
         self._set_progress(0,"준비 중...")
-        self._log(f"▶ 시작: {url}", "warn")
-        threading.Thread(target=self._worker, args=(url, save_path), daemon=True).start()
+        self._log(f"▶ 시작 ({len(urls)}개): {urls[0]}" + (" 외" if len(urls) > 1 else ""), "warn")
+        threading.Thread(target=self._worker, args=(urls, save_path), daemon=True).start()
 
-    def _worker(self, url, save_path):
+    def _worker(self, urls, save_path):
         fmt     = self.format_var.get()
         quality = self.quality_var.get()
 
@@ -663,6 +680,7 @@ class YouTubeDownloaderApp:
                        "720p":h264_fmt(720),"480p":h264_fmt(480),"360p":h264_fmt(360)}
 
         cancelled = False
+        downloaded_files = []
 
         def hook(d):
             nonlocal cancelled
@@ -684,8 +702,17 @@ class YouTubeDownloaderApp:
                 eta   = d.get("_eta_str","").strip()
                 self._set_progress(pct, f"{raw}  |  {speed}  |  남은 {eta}")
             elif d["status"] == "finished":
+                fn = d.get("filename")
+                if fn:
+                    downloaded_files.append(fn)
                 self._set_progress(98,"후처리 중...")
                 self._log("✔ 다운로드 완료, 변환 중...", "ok")
+
+        def pp_hook(d):
+            if d["status"] == "finished":
+                fp = d.get("info_dict", {}).get("filepath")
+                if fp:
+                    downloaded_files.append(fp)
 
         try:
             outtmpl = os.path.join(save_path,"%(title)s.%(ext)s")
@@ -704,22 +731,23 @@ class YouTubeDownloaderApp:
                          "postprocessor_args":{"ffmpeg":["-c:v","copy","-c:a","copy","-movflags","+faststart"]}}
 
             opts = _make_opts(extra)
+            opts["postprocessor_hooks"] = [pp_hook]
             self._log(f"포맷: {extra['format']}", "info")
 
             with yt_dlp.YoutubeDL(opts) as ydl:
-                ydl.download([url])
+                ydl.download(urls)
 
             if cancelled or self._cancel_event.is_set():
                 raise Exception("취소됨")
 
-            # 저장된 파일 이름에도 NFC 정규화 적용 
-            # yt-dlp가 저장한 실제 파일 이름 찾아서 이름 변경 시도
-            final_filename = ydl.prepare_filename(info_dict=ydl.extract_info(url, download=False))
-            normalized_filename = unicodedata.normalize('NFC', final_filename)
-            if final_filename != normalized_filename and os.path.exists(final_filename):
-                try:
-                    os.rename(final_filename, normalized_filename)
-                except: pass
+            # 저장된 파일 이름에 NFC 정규화 적용 (중복 extract_info 호출 없이 처리)
+            for final_filename in dict.fromkeys(downloaded_files):
+                normalized_filename = unicodedata.normalize('NFC', final_filename)
+                if final_filename != normalized_filename and os.path.exists(final_filename):
+                    try:
+                        os.rename(final_filename, normalized_filename)
+                    except OSError:
+                        pass
 
             self._log(f"✅ 완료! 저장: {save_path}", "ok")
             self._set_progress(100,"완료!")
@@ -742,11 +770,14 @@ class YouTubeDownloaderApp:
             self._set_dl_controls(False)
 
 
-def on_closing():
-    os._exit(0)
+def on_closing(app, root):
+    app._save_config()
+    app._cancel_event.set()
+    app._pause_event.set()
+    root.destroy()
 
 if __name__ == "__main__":
     root = tk.Tk()
-    root.protocol("WM_DELETE_WINDOW", on_closing)
-    YouTubeDownloaderApp(root)
+    app = YouTubeDownloaderApp(root)
+    root.protocol("WM_DELETE_WINDOW", lambda: on_closing(app, root))
     root.mainloop()
