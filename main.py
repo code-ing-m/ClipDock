@@ -241,9 +241,9 @@ class YouTubeDownloaderApp:
         try:
             clip = self.root.clipboard_get().strip()
             if re.match(r'^https?://(www\.)?(youtube\.com|youtu\.be)/', clip):
-                self.url_entry.delete(0, "end")
+                self.url_entry.delete("1.0", "end")
                 self.url_entry.config(fg=TEXT)
-                self.url_entry.insert(0, clip)
+                self.url_entry.insert("1.0", clip)
                 self._log("클립보드에서 YouTube URL을 감지했습니다.", "info")
         except Exception:
             pass
@@ -397,22 +397,26 @@ class YouTubeDownloaderApp:
         self.pct_label.pack()
 
     def _ui_url(self, f):
-        tk.Label(f, text="YouTube URL", font=F_SMALL, bg=CARD, fg=TEXT2).pack(anchor="w")
+        hdr = tk.Frame(f, bg=CARD)
+        hdr.pack(fill="x")
+        tk.Label(hdr, text="YouTube URL", font=F_SMALL, bg=CARD, fg=TEXT2).pack(side="left")
+        tk.Label(hdr, text="여러 개는 줄바꿈으로 구분", font=F_TINY, bg=CARD, fg=TEXT2).pack(side="right")
+
         row = tk.Frame(f, bg=CARD)
         row.pack(fill="x", pady=(3,0))
-        self.url_entry = tk.Entry(
-            row, font=F_LABEL, bg=INPUT, fg=TEXT2,
+        self.url_entry = tk.Text(
+            row, height=3, font=F_LABEL, bg=INPUT, fg=TEXT2,
             insertbackground=TEXT, relief="flat",
-            highlightbackground=BORDER, highlightthickness=1)
-        self.url_entry.pack(side="left", fill="x", expand=True, ipady=6, padx=(0,4))
-        self.url_entry.insert(0,"https://www.youtube.com/watch?v=...")
+            highlightbackground=BORDER, highlightthickness=1, wrap="word")
+        self.url_entry.pack(side="left", fill="x", expand=True, padx=(0,4))
+        self.url_entry.insert("1.0", "https://www.youtube.com/watch?v=...")
         self.url_entry.bind("<FocusIn>", self._ph_clear)
         self.url_entry.bind("<FocusOut>", self._ph_restore)
 
         tk.Button(row, text="✕", font=F_LABEL, bg=BORDER, fg=TEXT2,
                   activebackground=RED, activeforeground=TEXT,
                   relief="flat", cursor="hand2", padx=6,
-                  command=self._clear_url).pack(side="left", ipady=6)
+                  command=self._clear_url).pack(side="left", fill="y")
 
         self.info_btn = tk.Button(f, text="🔍  영상 정보 확인", font=F_SMALL,
                   bg=CARD2, fg=TEXT, activebackground=BORDER, activeforeground=TEXT,
@@ -488,16 +492,16 @@ class YouTubeDownloaderApp:
 
     # ── 이벤트 ──────────────────────────────────
     def _ph_clear(self, e):
-        if self.url_entry.get() == "https://www.youtube.com/watch?v=...":
-            self.url_entry.delete(0,"end"); self.url_entry.config(fg=TEXT)
+        if self.url_entry.get("1.0", "end-1c").strip() == "https://www.youtube.com/watch?v=...":
+            self.url_entry.delete("1.0", "end"); self.url_entry.config(fg=TEXT)
 
     def _ph_restore(self, e):
-        if not self.url_entry.get():
-            self.url_entry.insert(0,"https://www.youtube.com/watch?v=...")
+        if not self.url_entry.get("1.0", "end-1c").strip():
+            self.url_entry.insert("1.0", "https://www.youtube.com/watch?v=...")
             self.url_entry.config(fg=TEXT2)
 
     def _clear_url(self):
-        self.url_entry.delete(0,"end"); self.info_label.config(text="")
+        self.url_entry.delete("1.0", "end"); self.info_label.config(text="")
 
     def _browse(self):
         p = filedialog.askdirectory(initialdir=self.download_path.get())
@@ -530,7 +534,7 @@ class YouTubeDownloaderApp:
         self.root.after(0, _do)
 
     def _get_url(self):
-        url = self.url_entry.get().strip()
+        url = self.url_entry.get("1.0", "end-1c").strip()
         return "" if url == "https://www.youtube.com/watch?v=..." else url
 
     def _open_folder(self):
