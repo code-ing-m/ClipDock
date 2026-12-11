@@ -1,2 +1,4 @@
 _internal/
 __pycache__/
+dist/
+build/

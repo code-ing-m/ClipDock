@@ -623,11 +623,12 @@ class YouTubeDownloaderApp:
             global yt_dlp, FFMPEG_EXE
             try:
                 _silent_install("--upgrade", "yt-dlp", "imageio-ffmpeg")
-                import importlib
-                if yt_dlp is not None:
-                    yt_dlp = importlib.reload(yt_dlp)
+                for mod_name in list(sys.modules):
+                    if mod_name == "yt_dlp" or mod_name.startswith("yt_dlp.") or mod_name == "imageio_ffmpeg" or mod_name.startswith("imageio_ffmpeg."):
+                        sys.modules.pop(mod_name, None)
+                import yt_dlp as yt
+                yt_dlp = yt
                 import imageio_ffmpeg as iio
-                iio = importlib.reload(iio)
                 FFMPEG_EXE = iio.get_ffmpeg_exe()
                 ver = getattr(yt_dlp, "version", None)
                 ver_str = getattr(ver, "__version__", "") if ver else ""
