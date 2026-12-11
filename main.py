@@ -1,7 +1,7 @@
 import sys, os, multiprocessing, threading, subprocess, re, unicodedata
-import urllib.request, json
+import urllib.request, json, io
 
-CURRENT_VERSION = "v1.0.3"
+CURRENT_VERSION = "v1.0.4"
 
 def _parse_ver(v: str):
     nums = [int(x) for x in re.findall(r'\d+', v or "")]
@@ -25,7 +25,7 @@ def _silent_install(*packages):
         si = subprocess.STARTUPINFO()
         si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
         si.wShowWindow = 0
-    subprocess.check_call([sys.executable, "-m", "pip", "install", "--quiet", *packages],
+    subprocess.check_call([sys.executable, "-m", "pip", "install", "--quiet", "--no-cache-dir", *packages],
                           startupinfo=si, stdin=subprocess.DEVNULL,
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
@@ -35,12 +35,19 @@ FFMPEG_EXE = None
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
+try:
+    from PIL import Image, ImageDraw, ImageTk
+except ImportError:
+    Image = ImageDraw = ImageTk = None
+
 def _base_opts():
-    return {"quiet":True,"no_warnings":True,"retries":10,"fragment_retries":10,
-            "ignoreerrors":False,"ffmpeg_location":FFMPEG_EXE}
+    return {"quiet": True, "no_warnings": True, "retries": 10, "fragment_retries": 10,
+            "ignoreerrors": False, "ffmpeg_location": FFMPEG_EXE, "cachedir": False}
 
 def _make_opts(extra):
-    o=_base_opts(); o.update(extra); return o
+    o = _base_opts()
+    o.update(extra)
+    return o
 
 # ── 색상/폰트 ─────────────────────────────────────
 BG      = "#0d0d0f"
@@ -51,7 +58,6 @@ ACCENT  = "#7c3aed"
 ACCENT2 = "#9d5cf6"
 ACCENT3 = "#c084fc"
 RED     = "#ef4444"
-RED2    = "#f87171"
 AMBER   = "#f59e0b"
 GREEN   = "#10b981"
 TEXT    = "#f1f0f5"
@@ -60,33 +66,74 @@ BORDER  = "#2e2e3a"
 INPUT   = "#13131a"
 
 UI_FONT  = "Malgun Gothic"
-F_TITLE  = (UI_FONT, 14, "bold")
+F_TITLE  = (UI_FONT, 13, "bold")
 F_LABEL  = (UI_FONT, 10)
 F_SMALL  = (UI_FONT, 9)
 F_MONO   = (UI_FONT, 9)
-F_BTN    = (UI_FONT, 10, "bold")
+F_BTN    = (UI_FONT, 9, "bold")
 F_STATUS = (UI_FONT, 9)
 F_TINY   = (UI_FONT, 8)
+
+
+def _create_icon(kind: str, color: str = TEXT, size: int = 16):
+    """Pillow로 깔끔한 벡터 스타일 아이콘 생성 (이모티콘 대체)."""
+    if Image is None:
+        return None
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    m = 2
+    if kind == "paste":
+        d.rectangle([m+2, m+3, size-m-1, size-m], outline=color, width=2)
+        d.rectangle([m+4, m, size-m-3, m+4], fill=color)
+    elif kind == "download":
+        cx = size // 2
+        d.line([cx, m, cx, size-m-4], fill=color, width=2)
+        d.polygon([(cx-4, size-m-6), (cx+4, size-m-6), (cx, size-m-1)], fill=color)
+        d.line([m+1, size-m, size-m-1, size-m], fill=color, width=2)
+    elif kind == "folder":
+        d.polygon([(m, m+2), (m+5, m+2), (m+7, m+4), (size-m, m+4), (size-m, size-m-1), (m, size-m-1)], outline=color, width=2)
+    elif kind == "upgrade":
+        cx, cy = size // 2, size // 2
+        d.arc([m, m, size-m, size-m], start=40, end=320, fill=color, width=2)
+        d.polygon([(size-m-4, m+1), (size-m, m+5), (size-m-5, m+5)], fill=color)
+    elif kind == "log":
+        d.rectangle([m+1, m, size-m-1, size-m], outline=color, width=2)
+        d.line([m+4, m+4, size-m-4, m+4], fill=color, width=1)
+        d.line([m+4, m+8, size-m-4, m+8], fill=color, width=1)
+        d.line([m+4, m+12, size-m-6, m+12], fill=color, width=1)
+    elif kind == "pause":
+        d.rectangle([m+2, m+1, m+5, size-m-1], fill=color)
+        d.rectangle([size-m-5, m+1, size-m-2, size-m-1], fill=color)
+    elif kind == "cancel":
+        d.line([m+2, m+2, size-m-2, size-m-2], fill=color, width=2)
+        d.line([size-m-2, m+2, m+2, size-m-2], fill=color, width=2)
+    elif kind == "video":
+        d.rectangle([m, m+2, size-m, size-m-2], outline=color, width=2)
+        d.polygon([(m+5, m+5), (m+5, size-m-5), (size-m-4, size//2)], fill=color)
+    return ImageTk.PhotoImage(img)
 
 
 class YouTubeDownloaderApp:
     def __init__(self, root: tk.Tk):
         self.root = root
         self.root.title("ClipDock")
-        self.root.geometry("880x600")
-        self.root.minsize(780, 585)
+        self.root.geometry("1040x640")
+        self.root.minsize(860, 560)
         self.root.configure(bg=BG)
         self.root.resizable(True, True)
         self.root.option_add("*TCombobox*Listbox.font", F_SMALL)
 
         try:
             p = get_icon_path("icon.ico")
-            if os.path.exists(p): self.root.iconbitmap(p)
-        except: pass
+            if os.path.exists(p):
+                self.root.iconbitmap(p)
+        except Exception:
+            pass
 
         self.download_path = tk.StringVar(value=os.path.expanduser("~/Downloads"))
         self.format_var    = tk.StringVar(value="mp4")
         self.quality_var   = tk.StringVar(value="최고 화질")
+        self.filter_var    = tk.StringVar(value="all")
         self.is_running    = False
         self.is_paused     = False
         self._pause_event  = threading.Event()
@@ -94,27 +141,46 @@ class YouTubeDownloaderApp:
         self._cancel_event = threading.Event()
         self._last_save_path = ""
         self._log_visible = True
-        self._saved_log_width = 330
+        self._saved_log_width = 320
+        self._url_bar_visible = False
+        self._items = []
+        self._thumb_refs = []
+        self._icons = {}
 
         self._load_config()
+        self._init_icons()
         self._build_ui()
         if not self._log_visible:
             self._log_visible = True
             self._toggle_log_panel()
         self._center_window()
-        self.root.bind("<FocusIn>", self._check_clipboard_url)
+
+        self.paste_btn.config(state="disabled")
         self.dl_btn.config(state="disabled")
-        self.info_btn.config(state="disabled")
-        self.info_label.config(text="⏳ 모듈을 로딩 중입니다...", fg=AMBER)
+        self._set_status("모듈을 로딩 중입니다...", AMBER)
         threading.Thread(target=self._load_modules, daemon=True).start()
+
+    def _init_icons(self):
+        for name, col in [
+            ("paste", TEXT), ("download", TEXT), ("folder", TEXT2),
+            ("upgrade", ACCENT3), ("log", TEXT2), ("pause", TEXT2),
+            ("cancel", RED), ("video", TEXT2)
+        ]:
+            ic = _create_icon(name, col, 15)
+            if ic:
+                self._icons[name] = ic
 
     def _load_modules(self):
         global yt_dlp, FFMPEG_EXE
         try:
             if not is_frozen():
-                try: import yt_dlp as yt
-                except ImportError: _silent_install("yt-dlp"); import yt_dlp as yt
-            else: import yt_dlp as yt
+                try:
+                    import yt_dlp as yt
+                except ImportError:
+                    _silent_install("yt-dlp")
+                    import yt_dlp as yt
+            else:
+                import yt_dlp as yt
             yt_dlp = yt
         except Exception as ex:
             err_msg = str(ex)
@@ -124,9 +190,16 @@ class YouTubeDownloaderApp:
 
         try:
             if not is_frozen():
-                try: import imageio_ffmpeg as iio; FFMPEG_EXE=iio.get_ffmpeg_exe()
-                except ImportError: _silent_install("imageio-ffmpeg"); import imageio_ffmpeg as iio; FFMPEG_EXE=iio.get_ffmpeg_exe()
-            else: import imageio_ffmpeg as iio; FFMPEG_EXE=iio.get_ffmpeg_exe()
+                try:
+                    import imageio_ffmpeg as iio
+                    FFMPEG_EXE = iio.get_ffmpeg_exe()
+                except ImportError:
+                    _silent_install("imageio-ffmpeg")
+                    import imageio_ffmpeg as iio
+                    FFMPEG_EXE = iio.get_ffmpeg_exe()
+            else:
+                import imageio_ffmpeg as iio
+                FFMPEG_EXE = iio.get_ffmpeg_exe()
         except Exception as ex:
             err_msg = str(ex)
             self._log(f"imageio-ffmpeg 로딩 실패: {err_msg}", "err")
@@ -136,9 +209,9 @@ class YouTubeDownloaderApp:
         self.root.after(0, self._on_modules_loaded)
 
     def _on_modules_loaded(self):
+        self.paste_btn.config(state="normal")
         self.dl_btn.config(state="normal")
-        self.info_btn.config(state="normal")
-        self.info_label.config(text="")
+        self._set_status("준비 완료", GREEN)
         self._log("모듈 및 FFmpeg 준비됨", "info")
         self._check_for_updates()
 
@@ -159,7 +232,7 @@ class YouTubeDownloaderApp:
                                 break
                         if zip_url:
                             self.root.after(0, lambda v=latest_ver, u=zip_url: self._prompt_update(v, u))
-            except:
+            except Exception:
                 pass
         threading.Thread(target=checker, daemon=True).start()
 
@@ -168,36 +241,34 @@ class YouTubeDownloaderApp:
             threading.Thread(target=self._download_and_apply_update, args=(zip_url,), daemon=True).start()
 
     def _download_and_apply_update(self, zip_url):
-        self.root.after(0, lambda: self.info_label.config(text="⏳ 업데이트 다운로드 중...", fg=AMBER))
-        self.root.after(0, lambda: self.dl_btn.config(state="disabled"))
+        self.root.after(0, lambda: self._set_status("업데이트 다운로드 중...", AMBER))
+        self.root.after(0, lambda: self.paste_btn.config(state="disabled"))
         try:
             import tempfile
             temp_dir = tempfile.gettempdir()
             zip_path = os.path.join(temp_dir, "ClipDock_update.zip")
             urllib.request.urlretrieve(zip_url, zip_path)
-            
+
             bat_path = os.path.join(temp_dir, "update_clipdock.bat")
             current_dir = os.path.dirname(os.path.abspath(sys.executable)) if is_frozen() else os.path.dirname(os.path.abspath(__file__))
-            
+
             with open(bat_path, "w", encoding="utf-8") as f:
                 f.write("@echo off\n")
                 f.write("timeout /t 2 /nobreak > nul\n")
                 f.write(f'powershell -command "Expand-Archive -Force \'{zip_path}\' \'{temp_dir}\\ClipDock_extracted\'"\n')
-                # Try to copy contents. If the zip contained a root folder, copy from inside it. Otherwise copy directly.
                 f.write(f'if exist "{temp_dir}\\ClipDock_extracted\\ClipDock\\*" (xcopy /y /e /q "{temp_dir}\\ClipDock_extracted\\ClipDock\\*" "{current_dir}\\") else (xcopy /y /e /q "{temp_dir}\\ClipDock_extracted\\*" "{current_dir}\\")\n')
                 f.write(f'del "{zip_path}"\n')
                 f.write(f'rd /s /q "{temp_dir}\\ClipDock_extracted"\n')
                 f.write(f'start "" "{sys.executable}"\n')
-                f.write(f'del "%~f0"\n')
-                
+                f.write('del "%~f0"\n')
+
             subprocess.Popen(bat_path, shell=True)
             os._exit(0)
         except Exception as e:
             err_msg = str(e)
-            self.root.after(0, lambda m=err_msg: messagebox.showerror("오류", f"업데이트 실패: {m}"))
-            self.root.after(0, lambda: self.info_label.config(text="업데이트 실패", fg=RED))
-            self.root.after(0, lambda: self.dl_btn.config(state="normal"))
-
+            self.root.after(0, lambda m=err_msg: messagebox.showerror("오류", f"업그레이드 실패: {m}"))
+            self.root.after(0, lambda: self._set_status("업데이트 실패", RED))
+            self.root.after(0, lambda: self.paste_btn.config(state="normal"))
 
     def _config_path(self):
         base = os.path.dirname(os.path.abspath(sys.executable)) if is_frozen() else os.path.dirname(os.path.abspath(__file__))
@@ -233,267 +304,363 @@ class YouTubeDownloaderApp:
         except Exception:
             pass
 
-    def _check_clipboard_url(self, event=None):
-        if event and event.widget != self.root:
-            return
-        if self._get_url():
-            return
-        try:
-            clip = self.root.clipboard_get().strip()
-            if re.match(r'^https?://(www\.)?(youtube\.com|youtu\.be)/', clip):
-                self.url_entry.delete("1.0", "end")
-                self.url_entry.config(fg=TEXT)
-                self.url_entry.insert("1.0", clip)
-                self._log("클립보드에서 YouTube URL을 감지했습니다.", "info")
-        except Exception:
-            pass
-
     def _center_window(self):
         self.root.update_idletasks()
-        w,h = self.root.winfo_width(), self.root.winfo_height()
-        sw,sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
+        w, h = self.root.winfo_width(), self.root.winfo_height()
+        sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
         self.root.geometry(f"{w}x{h}+{(sw-w)//2}+{(sh-h)//2}")
 
-    # ── UI 빌드 ──────────────────────────────────
+    # ── UI 빌드 (4K Video Downloader+ 스타일 상단 툴바 + 리스트 + 로그 패널) ──
     def _build_ui(self):
         outer = tk.Frame(self.root, bg=BG)
         outer.pack(fill="both", expand=True)
 
-        # 헤더 그라디언트 바
-        hbar = tk.Frame(outer, bg=ACCENT, height=3)
-        hbar.pack(fill="x")
+        # 상단 액센트 바
+        tk.Frame(outer, bg=ACCENT, height=3).pack(fill="x")
 
-        # 타이틀 영역
-        tf = tk.Frame(outer, bg=BG, pady=12)
-        tf.pack(fill="x", padx=20)
-        left = tk.Frame(tf, bg=BG)
-        left.pack(side="left")
-        tk.Label(left, text="▶", font=(UI_FONT, 14, "bold"), bg=BG, fg=ACCENT).pack(side="left")
-        tk.Label(left, text="  ClipDock", font=F_TITLE, bg=BG, fg=TEXT).pack(side="left")
-        tk.Label(left, text="  yt-dlp", font=F_SMALL, bg=BG, fg=TEXT2).pack(side="left", pady=4)
+        # 1. 상단 원라인 툴바
+        toolbar = tk.Frame(outer, bg=SURFACE, pady=10, padx=16)
+        toolbar.pack(fill="x")
 
+        self.paste_btn = tk.Button(
+            toolbar, text=" 링크 붙여넣기", image=self._icons.get("paste"), compound="left",
+            font=F_BTN, bg=ACCENT, fg=TEXT, activebackground=ACCENT2, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=14, pady=7, bd=0,
+            command=self._paste_and_download)
+        self.paste_btn.pack(side="left", padx=(0, 12))
+
+        # 포맷 선택
+        tk.Label(toolbar, text="포맷", font=F_SMALL, bg=SURFACE, fg=TEXT2).pack(side="left", padx=(4, 4))
+        fmt_menu = ttk.Combobox(toolbar, textvariable=self.format_var, values=["mp4", "mp3", "mkv", "webm"],
+                                state="readonly", width=6, font=F_SMALL)
+        fmt_menu.pack(side="left", padx=(0, 10))
+        fmt_menu.bind("<<ComboboxSelected>>", lambda e: self._on_fmt())
+
+        # 화질 선택
+        tk.Label(toolbar, text="화질", font=F_SMALL, bg=SURFACE, fg=TEXT2).pack(side="left", padx=(0, 4))
+        self.qual_menu = ttk.Combobox(toolbar, textvariable=self.quality_var,
+                                      values=["최고 화질", "1080p", "720p", "480p", "360p"],
+                                      state="readonly", width=9, font=F_SMALL)
+        self.qual_menu.pack(side="left", padx=(0, 10))
+
+        # 저장 경로 버튼
+        init_dir = os.path.basename(self.download_path.get().rstrip("\\/")) or self.download_path.get()
+        self.path_btn = tk.Button(
+            toolbar, text=f" {init_dir}", image=self._icons.get("folder"), compound="left",
+            font=F_SMALL, bg=CARD2, fg=TEXT2, activebackground=BORDER, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=10, pady=6, bd=0,
+            command=self._browse)
+        self.path_btn.pack(side="left", padx=(0, 8))
+
+        # 우측 유틸 버튼들
         self.log_toggle_btn = tk.Button(
-            tf, text="📋  로그 접기 ◀", font=F_SMALL,
-            bg=CARD2, fg=TEXT2, activebackground=BORDER, activeforeground=TEXT,
-            relief="flat", cursor="hand2", padx=10, pady=4, bd=0,
+            toolbar, text=" 로그", image=self._icons.get("log"), compound="left",
+            font=F_SMALL, bg=CARD2, fg=TEXT2, activebackground=BORDER, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=10, pady=6, bd=0,
             command=self._toggle_log_panel)
-        self.log_toggle_btn.pack(side="right")
-
-        # 메인 2열 영역 (왼쪽: 컨트롤, 오른쪽: 접기/펼치기 가능한 로그)
-        self.body = tk.Frame(outer, bg=BG)
-        self.body.pack(fill="both", expand=True, padx=20, pady=(0, 12))
-        self.body.grid_rowconfigure(0, weight=1)
-        self.body.grid_columnconfigure(0, weight=0, minsize=490)
-        self.body.grid_columnconfigure(1, weight=1, minsize=250)
-
-        self.left_pane = tk.Frame(self.body, bg=BG)
-        self.left_pane.grid(row=0, column=0, sticky="nsew")
-
-        self._card(self.left_pane, self._ui_url)
-        self._card(self.left_pane, self._ui_settings)
-        self._card(self.left_pane, self._ui_path)
-        self._build_controls(self.left_pane)
-
-        # 오른쪽 로그 카드
-        self.log_card = tk.Frame(self.body, bg=CARD, highlightbackground=BORDER, highlightthickness=1)
-        self.log_card.grid(row=0, column=1, sticky="nsew", padx=(14, 0), pady=3)
-        log_inner = tk.Frame(self.log_card, bg=CARD, padx=12, pady=10)
-        log_inner.pack(fill="both", expand=True)
-        self._ui_log(log_inner)
-
-    def _toggle_log_panel(self):
-        self.root.update_idletasks()
-        cur_w = self.root.winfo_width()
-        cur_h = self.root.winfo_height()
-        cur_x = self.root.winfo_x()
-        cur_y = self.root.winfo_y()
-
-        if self._log_visible:
-            log_w = self.log_card.winfo_width()
-            if log_w > 50:
-                self._saved_log_width = log_w + 14  # padx=(14, 0) 포함
-            self.log_card.grid_remove()
-            self.body.grid_columnconfigure(1, weight=0, minsize=0)
-            self.body.grid_columnconfigure(0, weight=1, minsize=480)
-            self._log_visible = False
-            self.log_toggle_btn.config(text="📋  로그 펼치기 ▶", fg=TEXT)
-            new_w = max(530, cur_w - self._saved_log_width)
-            self.root.minsize(520, 585)
-            self.root.geometry(f"{new_w}x{cur_h}+{cur_x}+{cur_y}")
-        else:
-            self.body.grid_columnconfigure(0, weight=0, minsize=490)
-            self.body.grid_columnconfigure(1, weight=1, minsize=250)
-            self.log_card.grid()
-            self._log_visible = True
-            self.log_toggle_btn.config(text="📋  로그 접기 ◀", fg=TEXT2)
-            sw = self.root.winfo_screenwidth()
-            new_w = min(sw - 40, cur_w + self._saved_log_width)
-            new_x = min(cur_x, max(0, sw - new_w - 20))
-            self.root.minsize(780, 585)
-            self.root.geometry(f"{new_w}x{cur_h}+{new_x}+{cur_y}")
-
-    def _card(self, parent, builder):
-        f = tk.Frame(parent, bg=CARD, highlightbackground=BORDER, highlightthickness=1)
-        f.pack(fill="x", pady=3)
-        inner = tk.Frame(f, bg=CARD, padx=12, pady=8)
-        inner.pack(fill="x")
-        builder(inner)
-
-    def _build_controls(self, parent):
-        cf = tk.Frame(parent, bg=BG, pady=4)
-        cf.pack(fill="x")
-
-        # 1행: 다운로드 시작 버튼
-        self.dl_btn = tk.Button(
-            cf, text="⬇  다운로드 시작", font=F_BTN,
-            bg=ACCENT, fg=TEXT, activebackground=ACCENT2, activeforeground=TEXT,
-            relief="flat", cursor="hand2", pady=8, bd=0,
-            command=self._start_download)
-        self.dl_btn.pack(fill="x")
+        self.log_toggle_btn.pack(side="right", padx=(6, 0))
 
         self.upgrade_btn = tk.Button(
-            cf, text="🔄  라이브러리 자가 업그레이드", font=F_BTN,
-            bg=CARD2, fg=ACCENT3, activebackground=BORDER, activeforeground=TEXT,
-            relief="flat", cursor="hand2", pady=5, bd=0,
+            toolbar, text=" 업그레이드", image=self._icons.get("upgrade"), compound="left",
+            font=F_SMALL, bg=CARD2, fg=ACCENT3, activebackground=BORDER, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=10, pady=6, bd=0,
             command=self._start_self_upgrade)
-        self.upgrade_btn.pack(fill="x", pady=(4, 0))
+        self.upgrade_btn.pack(side="right", padx=(6, 0))
 
-        # 2행: 일시중지 / 취소 / 폴더열기
-        row2 = tk.Frame(cf, bg=BG, pady=3)
-        row2.pack(fill="x")
-        self.pause_btn = tk.Button(
-            row2, text="⏸  일시 중지", font=F_BTN,
+        self.url_toggle_btn = tk.Button(
+            toolbar, text="직접 입력", font=F_SMALL,
             bg=CARD2, fg=TEXT2, activebackground=BORDER, activeforeground=TEXT,
-            relief="flat", cursor="hand2", pady=6, bd=0,
-            state="disabled", command=self._toggle_pause)
-        self.pause_btn.pack(side="left", fill="x", expand=True, padx=(0,3))
+            relief="flat", cursor="hand2", padx=10, pady=6, bd=0,
+            command=self._toggle_url_bar)
+        self.url_toggle_btn.pack(side="right")
 
-        self.cancel_btn = tk.Button(
-            row2, text="✕  취소", font=F_BTN,
-            bg=CARD2, fg=TEXT2, activebackground=RED, activeforeground=TEXT,
-            relief="flat", cursor="hand2", pady=6, bd=0,
-            state="disabled", command=self._cancel_download)
-        self.cancel_btn.pack(side="left", fill="x", expand=True, padx=(3,3))
-
-        self.open_btn = tk.Button(
-            row2, text="📂  폴더 열기", font=F_BTN,
-            bg=CARD2, fg=TEXT2, activebackground=CARD, activeforeground=GREEN,
-            relief="flat", cursor="hand2", pady=6, bd=0,
-            state="disabled", command=self._open_folder)
-        self.open_btn.pack(side="left", fill="x", expand=True, padx=(3,0))
-
-        # 진행바
-        pf = tk.Frame(parent, bg=BG, pady=2)
-        pf.pack(fill="x")
-        style = ttk.Style()
-        style.theme_use("default")
-        style.configure("Y.Horizontal.TProgressbar",
-                        troughcolor=CARD, background=ACCENT,
-                        darkcolor=ACCENT, lightcolor=ACCENT2, bordercolor=CARD)
-        self.progress = ttk.Progressbar(pf, mode="determinate", maximum=100,
-                                        style="Y.Horizontal.TProgressbar")
-        self.progress.pack(fill="x")
-        self.pct_label = tk.Label(parent, text="", font=F_STATUS, bg=BG, fg=TEXT2)
-        self.pct_label.pack()
-
-    def _ui_url(self, f):
-        hdr = tk.Frame(f, bg=CARD)
+        # 2. URL 직접 입력 바 (접기/펼치기)
+        self.url_bar = tk.Frame(outer, bg=CARD, padx=16, pady=8, highlightbackground=BORDER, highlightthickness=1)
+        hdr = tk.Frame(self.url_bar, bg=CARD)
         hdr.pack(fill="x")
-        tk.Label(hdr, text="YouTube URL", font=F_SMALL, bg=CARD, fg=TEXT2).pack(side="left")
-        tk.Label(hdr, text="여러 개는 줄바꿈으로 구분", font=F_TINY, bg=CARD, fg=TEXT2).pack(side="right")
+        tk.Label(hdr, text="YouTube URL (여러 개는 줄바꿈으로 구분)", font=F_TINY, bg=CARD, fg=TEXT2).pack(side="left")
 
-        row = tk.Frame(f, bg=CARD)
-        row.pack(fill="x", pady=(3,0))
+        row = tk.Frame(self.url_bar, bg=CARD)
+        row.pack(fill="x", pady=(4, 0))
         self.url_entry = tk.Text(
-            row, height=3, font=F_LABEL, bg=INPUT, fg=TEXT2,
+            row, height=2, font=F_LABEL, bg=INPUT, fg=TEXT2,
             insertbackground=TEXT, relief="flat",
             highlightbackground=BORDER, highlightthickness=1, wrap="word")
-        self.url_entry.pack(side="left", fill="x", expand=True, padx=(0,4))
+        self.url_entry.pack(side="left", fill="x", expand=True, padx=(0, 6))
         self.url_entry.insert("1.0", "https://www.youtube.com/watch?v=...")
         self.url_entry.bind("<FocusIn>", self._ph_clear)
         self.url_entry.bind("<FocusOut>", self._ph_restore)
 
-        tk.Button(row, text="✕", font=F_LABEL, bg=BORDER, fg=TEXT2,
+        self.dl_btn = tk.Button(
+            row, text=" 다운로드", image=self._icons.get("download"), compound="left",
+            font=F_BTN, bg=ACCENT, fg=TEXT, activebackground=ACCENT2, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=12, bd=0,
+            command=self._start_download)
+        self.dl_btn.pack(side="left", fill="y", padx=(0, 4))
+
+        tk.Button(row, text="지우기", font=F_SMALL, bg=BORDER, fg=TEXT2,
                   activebackground=RED, activeforeground=TEXT,
-                  relief="flat", cursor="hand2", padx=6,
+                  relief="flat", cursor="hand2", padx=8,
                   command=self._clear_url).pack(side="left", fill="y")
 
-        self.info_btn = tk.Button(f, text="🔍  영상 정보 확인", font=F_SMALL,
-                  bg=CARD2, fg=TEXT, activebackground=BORDER, activeforeground=TEXT,
-                  relief="flat", cursor="hand2", pady=4, padx=8,
-                  command=self._fetch_info)
-        self.info_btn.pack(anchor="w", pady=(6,0))
+        # 3. 메인 2열 영역 (왼쪽: 필터 탭 + 다운로드 리스트, 오른쪽: 로그)
+        self.body = tk.Frame(outer, bg=BG)
+        self.body.pack(fill="both", expand=True, padx=16, pady=10)
+        self.body.grid_rowconfigure(0, weight=1)
+        self.body.grid_columnconfigure(0, weight=1, minsize=520)
+        self.body.grid_columnconfigure(1, weight=0, minsize=310)
 
-        self.info_label = tk.Label(f, text="", font=F_SMALL, bg=CARD,
-                                   fg=GREEN, wraplength=440, justify="left")
-        self.info_label.pack(anchor="w", pady=(4,0))
+        self.left_pane = tk.Frame(self.body, bg=BG)
+        self.left_pane.grid(row=0, column=0, sticky="nsew")
 
-    def _ui_settings(self, f):
-        tk.Label(f, text="다운로드 설정", font=F_SMALL, bg=CARD, fg=TEXT2).pack(anchor="w", pady=(0,6))
-        row = tk.Frame(f, bg=CARD)
-        row.pack(fill="x")
+        # 필터 탭 + 제어 바
+        tab_bar = tk.Frame(self.left_pane, bg=BG)
+        tab_bar.pack(fill="x", pady=(0, 6))
+        self._tab_btns = {}
+        for key, label in [("all", "전체"), ("video", "동영상"), ("audio", "오디오")]:
+            b = tk.Button(
+                tab_bar, text=label, font=F_BTN,
+                bg=BG, fg=TEXT if key == "all" else TEXT2,
+                activebackground=CARD, activeforeground=TEXT,
+                relief="flat", cursor="hand2", padx=10, pady=4, bd=0,
+                command=lambda k=key: self._set_filter(k))
+            b.pack(side="left", padx=(0, 4))
+            self._tab_btns[key] = b
 
-        fmt_f = tk.LabelFrame(row, text=" 포맷 ", font=F_SMALL,
-                              bg=CARD, fg=TEXT2, bd=1, relief="solid")
-        fmt_f.pack(side="left", fill="x", expand=True, padx=(0,8))
-        for fmt in ["mp4","mp3","webm","mkv"]:
-            tk.Radiobutton(fmt_f, text=fmt.upper(), variable=self.format_var,
-                           value=fmt, font=F_SMALL, bg=CARD, fg=TEXT,
-                           selectcolor=ACCENT, activebackground=CARD,
-                           activeforeground=ACCENT3, cursor="hand2",
-                           command=self._on_fmt).pack(side="left", padx=4, pady=4)
+        self.cancel_btn = tk.Button(
+            tab_bar, text=" 취소", image=self._icons.get("cancel"), compound="left",
+            font=F_SMALL, bg=CARD2, fg=TEXT2, activebackground=RED, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=8, pady=4, bd=0,
+            state="disabled", command=self._cancel_download)
+        self.cancel_btn.pack(side="right", padx=(4, 0))
 
-        qual_f = tk.LabelFrame(row, text=" 화질 ", font=F_SMALL,
-                               bg=CARD, fg=TEXT2, bd=1, relief="solid")
-        qual_f.pack(side="left", fill="x", expand=True)
-        style = ttk.Style()
-        style.configure("TCombobox", fieldbackground=INPUT,
-                        background=INPUT, foreground=TEXT,
-                        selectbackground=ACCENT, selectforeground=TEXT)
-        self.qual_menu = ttk.Combobox(qual_f, textvariable=self.quality_var,
-                                      values=["최고 화질","1080p","720p","480p","360p"],
-                                      state="readonly", width=12, font=F_SMALL)
-        self.qual_menu.pack(padx=8, pady=6)
+        self.pause_btn = tk.Button(
+            tab_bar, text=" 일시 중지", image=self._icons.get("pause"), compound="left",
+            font=F_SMALL, bg=CARD2, fg=TEXT2, activebackground=BORDER, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=8, pady=4, bd=0,
+            state="disabled", command=self._toggle_pause)
+        self.pause_btn.pack(side="right")
 
-    def _ui_path(self, f):
-        tk.Label(f, text="저장 경로", font=F_SMALL, bg=CARD, fg=TEXT2).pack(anchor="w")
-        row = tk.Frame(f, bg=CARD)
-        row.pack(fill="x", pady=(3,0))
-        tk.Entry(row, textvariable=self.download_path, font=F_MONO,
-                 bg=INPUT, fg=TEXT, insertbackground=TEXT, relief="flat",
-                 highlightbackground=BORDER, highlightthickness=1
-                 ).pack(side="left", fill="x", expand=True, ipady=6, padx=(0,4))
-        tk.Button(row, text="📁  찾아보기", font=F_SMALL, bg=CARD2, fg=TEXT,
-                  activebackground=BORDER, activeforeground=TEXT,
-                  relief="flat", cursor="hand2", padx=8, pady=6,
-                  command=self._browse).pack(side="left")
+        # 스크롤 가능한 다운로드 목록
+        list_wrap = tk.Frame(self.left_pane, bg=SURFACE, highlightbackground=BORDER, highlightthickness=1)
+        list_wrap.pack(fill="both", expand=True)
+
+        self.canvas = tk.Canvas(list_wrap, bg=SURFACE, highlightthickness=0)
+        scrollbar = ttk.Scrollbar(list_wrap, orient="vertical", command=self.canvas.yview)
+        self.list_frame = tk.Frame(self.canvas, bg=SURFACE)
+        self.list_frame.bind("<Configure>", lambda e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
+        self._canvas_win = self.canvas.create_window((0, 0), window=self.list_frame, anchor="nw")
+        self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfig(self._canvas_win, width=e.width))
+        self.canvas.configure(yscrollcommand=scrollbar.set)
+        self.canvas.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+
+        self.empty_label = tk.Label(
+            self.list_frame,
+            text="상단의 '링크 붙여넣기'를 누르거나 URL을 직접 입력해 다운로드를 시작하세요.",
+            font=F_SMALL, bg=SURFACE, fg=TEXT2, pady=40)
+        self.empty_label.pack(fill="x")
+
+        # 하단 상태 바
+        status_bar = tk.Frame(self.left_pane, bg=BG, pady=4)
+        status_bar.pack(fill="x")
+        self.status_label = tk.Label(status_bar, text="", font=F_STATUS, bg=BG, fg=TEXT2)
+        self.status_label.pack(side="left")
+        self.path_label = tk.Label(status_bar, text=f"저장: {self.download_path.get()}", font=F_TINY, bg=BG, fg=TEXT2)
+        self.path_label.pack(side="right")
+
+        # 오른쪽 로그 카드
+        self.log_card = tk.Frame(self.body, bg=CARD, highlightbackground=BORDER, highlightthickness=1)
+        self.log_card.grid(row=0, column=1, sticky="nsew", padx=(12, 0))
+        log_inner = tk.Frame(self.log_card, bg=CARD, padx=10, pady=8)
+        log_inner.pack(fill="both", expand=True)
+        self._ui_log(log_inner)
 
     def _ui_log(self, f):
         hdr = tk.Frame(f, bg=CARD)
-        hdr.pack(fill="x")
-        tk.Label(hdr, text="로그", font=F_SMALL, bg=CARD, fg=TEXT2).pack(side="left")
-        tk.Button(hdr, text="지우기", font=F_TINY, bg=CARD, fg=TEXT2,
-                  activebackground=CARD, activeforeground=TEXT,
-                  relief="flat", cursor="hand2",
+        hdr.pack(fill="x", pady=(0, 6))
+        tk.Label(hdr, text="실행 로그", font=F_BTN, bg=CARD, fg=TEXT).pack(side="left")
+        tk.Button(hdr, text="지우기", font=F_TINY, bg=CARD2, fg=TEXT2,
+                  activebackground=BORDER, activeforeground=TEXT,
+                  relief="flat", cursor="hand2", padx=6, pady=2, bd=0,
                   command=self._clear_log).pack(side="right")
-        lf = tk.Frame(f, bg=INPUT, highlightbackground=BORDER, highlightthickness=1)
-        lf.pack(fill="both", expand=True, pady=(4,0))
-        sb = tk.Scrollbar(lf, bg=BORDER, troughcolor=CARD)
-        sb.pack(side="right", fill="y")
-        self.log_box = tk.Text(lf, width=32, height=12, font=F_MONO, bg=INPUT, fg="#b0b0c0",
-                               relief="flat", yscrollcommand=sb.set,
-                               state="disabled", wrap="word", padx=6, pady=6)
-        self.log_box.pack(fill="both", expand=True)
-        sb.config(command=self.log_box.yview)
-        self.log_box.tag_configure("ok",   foreground=GREEN)
-        self.log_box.tag_configure("err",  foreground=RED2)
-        self.log_box.tag_configure("warn", foreground=AMBER)
-        self.log_box.tag_configure("info", foreground="#98a0b8")
 
-    # ── 이벤트 ──────────────────────────────────
+        self.log_box = tk.Text(
+            f, bg=INPUT, fg=TEXT2, font=F_MONO, relief="flat",
+            highlightbackground=BORDER, highlightthickness=1,
+            state="disabled", wrap="word")
+        self.log_box.pack(fill="both", expand=True)
+        self.log_box.tag_config("info", foreground=TEXT2)
+        self.log_box.tag_config("ok", foreground=GREEN)
+        self.log_box.tag_config("warn", foreground=AMBER)
+        self.log_box.tag_config("err", foreground=RED)
+
+    def _toggle_url_bar(self):
+        if self._url_bar_visible:
+            self.url_bar.pack_forget()
+            self._url_bar_visible = False
+        else:
+            self.url_bar.pack(fill="x", after=self.root.winfo_children()[0].winfo_children()[1])
+            self._url_bar_visible = True
+
+    def _toggle_log_panel(self):
+        if self._log_visible:
+            self.log_card.grid_remove()
+            self.body.grid_columnconfigure(1, weight=0, minsize=0)
+            self._log_visible = False
+            self.log_toggle_btn.config(fg=TEXT2)
+        else:
+            self.body.grid_columnconfigure(1, weight=0, minsize=310)
+            self.log_card.grid()
+            self._log_visible = True
+            self.log_toggle_btn.config(fg=TEXT)
+
+    def _set_filter(self, key):
+        self.filter_var.set(key)
+        for k, b in self._tab_btns.items():
+            b.config(fg=ACCENT3 if k == key else TEXT2)
+        self._refresh_list_visibility()
+
+    def _refresh_list_visibility(self):
+        f = self.filter_var.get()
+        visible_count = 0
+        for item in self._items:
+            item["frame"].pack_forget()
+            if f == "all" or item["kind"] == f:
+                item["frame"].pack(fill="x", padx=8, pady=4)
+                visible_count += 1
+        if visible_count == 0:
+            self.empty_label.pack(fill="x")
+        else:
+            self.empty_label.pack_forget()
+
+    def _add_download_item(self, url: str, fmt: str, quality: str, save_path: str):
+        kind = "audio" if fmt == "mp3" else "video"
+        card = tk.Frame(self.list_frame, bg=CARD, padx=10, pady=8, highlightbackground=BORDER, highlightthickness=1)
+
+        thumb_lbl = tk.Label(card, image=self._icons.get("video"), bg=INPUT, width=64, height=36)
+        thumb_lbl.pack(side="left", padx=(0, 10))
+
+        info = tk.Frame(card, bg=CARD)
+        info.pack(side="left", fill="x", expand=True)
+
+        title_lbl = tk.Label(info, text=url, font=F_BTN, bg=CARD, fg=TEXT, anchor="w")
+        title_lbl.pack(fill="x")
+
+        meta_lbl = tk.Label(info, text=f"{fmt.upper()} · {quality} · 대기 중", font=F_TINY, bg=CARD, fg=TEXT2, anchor="w")
+        meta_lbl.pack(fill="x", pady=(2, 4))
+
+        pbar = ttk.Progressbar(info, mode="determinate", maximum=100)
+        pbar.pack(fill="x")
+
+        open_btn = tk.Button(
+            card, text=" 폴더", image=self._icons.get("folder"), compound="left",
+            font=F_TINY, bg=CARD2, fg=TEXT2, activebackground=BORDER, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=8, pady=4, bd=0,
+            state="disabled", command=lambda p=save_path: self._open_folder(p))
+        open_btn.pack(side="right", padx=(6, 0))
+
+        retry_btn = tk.Button(
+            card, text="재시도", font=F_TINY, bg=CARD2, fg=AMBER,
+            activebackground=BORDER, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=8, pady=4, bd=0)
+        # 실패 시에만 pack
+
+        del_btn = tk.Button(
+            card, text="✕", font=F_TINY, bg=CARD2, fg=TEXT2,
+            activebackground=RED, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=6, pady=4, bd=0)
+        del_btn.pack(side="right", padx=(6, 0))
+
+        item = {
+            "url": url, "kind": kind, "fmt": fmt, "quality": quality, "save_path": save_path,
+            "frame": card, "thumb": thumb_lbl, "title": title_lbl,
+            "meta": meta_lbl, "pbar": pbar, "open_btn": open_btn,
+            "retry_btn": retry_btn, "del_btn": del_btn, "files": [],
+        }
+        retry_btn.config(command=lambda it=item: self._retry_item(it))
+        del_btn.config(command=lambda it=item, b=del_btn: self._show_delete_menu(it, b))
+        self._items.insert(0, item)
+        self._refresh_list_visibility()
+        return item
+
+    def _show_delete_menu(self, item, btn):
+        menu = tk.Menu(self.root, tearoff=0, bg=CARD2, fg=TEXT, activebackground=ACCENT, activeforeground=TEXT)
+        menu.add_command(label="목록에서만 지우기", command=lambda: self._delete_item(item, delete_file=False))
+        menu.add_command(label="목록 + 파일도 함께 삭제", command=lambda: self._delete_item(item, delete_file=True))
+        try:
+            menu.tk_popup(btn.winfo_rootx(), btn.winfo_rooty() + btn.winfo_height())
+        finally:
+            menu.grab_release()
+
+    def _delete_item(self, item, delete_file: bool = False):
+        if delete_file:
+            for fp in item.get("files", []):
+                if fp and os.path.exists(fp):
+                    try:
+                        os.remove(fp)
+                    except OSError:
+                        pass
+        if item in self._items:
+            self._items.remove(item)
+        item["frame"].destroy()
+        self._refresh_list_visibility()
+
+    def _retry_item(self, item):
+        if self.is_running:
+            messagebox.showwarning("작업 중", "현재 다운로드가 진행 중입니다.")
+            return
+        item["retry_btn"].pack_forget()
+        item["pbar"].config(value=0)
+        item["meta"].config(text=f"{item['fmt'].upper()} · {item['quality']} · 재시도 중...", fg=TEXT2)
+        self.is_running = True
+        self.is_paused = False
+        self._pause_event.set()
+        self._cancel_event.clear()
+        self._set_dl_controls(True)
+        threading.Thread(
+            target=self._worker,
+            args=([item], item["save_path"], item["fmt"], item["quality"]),
+            daemon=True
+        ).start()
+
+    def _set_item_thumb(self, item, thumb_url: str):
+        if not thumb_url or Image is None:
+            return
+        def loader():
+            try:
+                with urllib.request.urlopen(thumb_url, timeout=5) as res:
+                    raw = res.read()
+                im = Image.open(io.BytesIO(raw)).convert("RGB").resize((64, 36), Image.LANCZOS)
+                tk_img = ImageTk.PhotoImage(im)
+                def apply():
+                    self._thumb_refs.append(tk_img)
+                    item["thumb"].config(image=tk_img, width=64, height=36)
+                self.root.after(0, apply)
+            except Exception:
+                pass
+        threading.Thread(target=loader, daemon=True).start()
+
+    def _set_status(self, text: str, color: str = TEXT2):
+        self.status_label.config(text=text, fg=color)
+
+    def _log(self, msg: str, tag: str = "info"):
+        def append():
+            self.log_box.config(state="normal")
+            self.log_box.insert("end", msg + "\n", tag)
+            self.log_box.see("end")
+            self.log_box.config(state="disabled")
+        self.root.after(0, append)
+
+    def _clear_log(self):
+        self.log_box.config(state="normal")
+        self.log_box.delete("1.0", "end")
+        self.log_box.config(state="disabled")
+
     def _ph_clear(self, e):
         if self.url_entry.get("1.0", "end-1c").strip() == "https://www.youtube.com/watch?v=...":
-            self.url_entry.delete("1.0", "end"); self.url_entry.config(fg=TEXT)
+            self.url_entry.delete("1.0", "end")
+            self.url_entry.config(fg=TEXT)
 
     def _ph_restore(self, e):
         if not self.url_entry.get("1.0", "end-1c").strip():
@@ -501,115 +668,107 @@ class YouTubeDownloaderApp:
             self.url_entry.config(fg=TEXT2)
 
     def _clear_url(self):
-        self.url_entry.delete("1.0", "end"); self.info_label.config(text="")
-
-    def _browse(self):
-        p = filedialog.askdirectory(initialdir=self.download_path.get())
-        if p: self.download_path.set(p)
-
-    def _clear_log(self):
-        self.log_box.config(state="normal")
-        self.log_box.delete(1.0,"end")
-        self.log_box.config(state="disabled")
-
-    def _on_fmt(self):
-        if self.format_var.get() == "mp3":
-            self.qual_menu.set("오디오만"); self.qual_menu.config(state="disabled")
-        else:
-            if self.qual_menu.get() == "오디오만": self.qual_menu.set("최고 화질")
-            self.qual_menu.config(state="readonly")
-
-    def _log(self, msg, tag="info"):
-        def _do():
-            self.log_box.config(state="normal")
-            self.log_box.insert("end", msg+"\n", tag)
-            self.log_box.see("end")
-            self.log_box.config(state="disabled")
-        self.root.after(0, _do)
-
-    def _set_progress(self, pct, text=""):
-        def _do():
-            self.progress["value"] = pct
-            self.pct_label.config(text=text)
-        self.root.after(0, _do)
+        self.url_entry.delete("1.0", "end")
 
     def _get_url(self):
         url = self.url_entry.get("1.0", "end-1c").strip()
         return "" if url == "https://www.youtube.com/watch?v=..." else url
 
-    def _open_folder(self):
-        p = self._last_save_path
+    def _browse(self):
+        p = filedialog.askdirectory(initialdir=self.download_path.get())
+        if p:
+            self.download_path.set(p)
+            short = os.path.basename(p.rstrip("\\/")) or p
+            self.path_btn.config(text=f" {short}")
+            self.path_label.config(text=f"저장: {p}")
+
+    def _on_fmt(self):
+        if self.format_var.get() == "mp3":
+            self.qual_menu.set("오디오만")
+            self.qual_menu.config(state="disabled")
+        else:
+            if self.qual_menu.get() == "오디오만":
+                self.qual_menu.set("최고 화질")
+            self.qual_menu.config(state="readonly")
+
+    def _open_folder(self, path=None):
+        p = path or self._last_save_path or self.download_path.get()
         if p and os.path.isdir(p):
             os.startfile(p)
 
-    # ── 일시중지/취소 ────────────────────────────
-    def _toggle_pause(self):
-        if not self.is_running: return
-        if self.is_paused:
-            self._pause_event.set()
-            self.is_paused = False
-            self.pause_btn.config(text="⏸  일시 중지", fg=TEXT2)
-            self._log("▶ 다운로드 재개", "warn")
-            self._set_progress(self.progress["value"], "다운로드 중...")
-        else:
-            self._pause_event.clear()
-            self.is_paused = True
-            self.pause_btn.config(text="▶  재개", fg=AMBER)
-            self._log("⏸ 일시 중지됨", "warn")
-            self._set_progress(self.progress["value"], "일시 중지")
+    def _paste_and_download(self):
+        if self.is_running:
+            messagebox.showwarning("작업 중", "현재 다운로드가 진행 중입니다.")
+            return
+        try:
+            clip = self.root.clipboard_get().strip()
+        except Exception:
+            clip = ""
+        if not clip or not re.search(r'https?://', clip):
+            messagebox.showinfo("클립보드", "클립보드에 유효한 URL이 없습니다.\nURL을 복사한 뒤 다시 눌러주세요.")
+            return
+        self._begin_urls(clip)
 
-    def _cancel_download(self):
-        if not self.is_running: return
-        self._cancel_event.set()
-        self._pause_event.set()  # 일시중지 해제해서 훅이 실행되도록
-        self._log("✕ 취소 요청됨...", "err")
-        self.cancel_btn.config(state="disabled")
-
-    def _set_dl_controls(self, running: bool):
-        def _do():
-            if running:
-                self.dl_btn.config(text="⏳ 다운로드 중...", state="disabled", bg="#2a2a35")
-                self.pause_btn.config(state="normal", fg=TEXT2)
-                self.cancel_btn.config(state="normal", fg=RED2)
-                self.open_btn.config(state="disabled", fg=TEXT2)
-            else:
-                self.dl_btn.config(text="⬇  다운로드 시작", state="normal", bg=ACCENT)
-                self.pause_btn.config(state="disabled", text="⏸  일시 중지", fg=TEXT2)
-                self.cancel_btn.config(state="disabled", fg=TEXT2)
-        self.root.after(0, _do)
-
-    # ── 영상 정보 ────────────────────────────────
-    def _fetch_info(self):
-        if yt_dlp is None:
-            self.info_label.config(text="⏳ 모듈을 로딩 중입니다. 잠시 후 다시 시도해주세요.", fg=AMBER)
+    def _start_download(self):
+        if self.is_running:
             return
         url = self._get_url()
         if not url:
-            messagebox.showwarning("URL 필요","YouTube URL을 먼저 입력해주세요."); return
-        self.info_btn.config(state="disabled")
-        self.info_label.config(text="⏳ 정보 불러오는 중...", fg=AMBER)
+            messagebox.showwarning("URL 필요", "YouTube URL을 먼저 입력해주세요.")
+            return
+        self._begin_urls(url)
 
-        def worker():
-            try:
-                with yt_dlp.YoutubeDL(_make_opts({})) as ydl:
-                    info = ydl.extract_info(url, download=False)
-                
-                # 한글 깨짐 (NFD 분해 현상) 방지를 위해 NFC 정규화 적용
-                title = unicodedata.normalize('NFC', info.get("title") or "알 수 없음")
-                uploader = unicodedata.normalize('NFC', info.get("uploader") or "알 수 없음")
-                
-                duration = int(info.get("duration", 0) or 0)
-                m, s = divmod(duration, 60)
-                text = f"✅ {title}\n채널: {uploader}  |  길이: {m}분 {s}초"
-                self.root.after(0, lambda t=text: self.info_label.config(text=t, fg=GREEN))
-            except Exception as ex:
-                err = str(ex)
-                self.root.after(0, lambda e=err: self.info_label.config(text=f"❌ {e}", fg=RED2))
-                self._log(f"정보 오류: {err}", "err")
-            finally:
-                self.root.after(0, lambda: self.info_btn.config(state="normal"))
+    def _begin_urls(self, raw_text: str):
+        save_path = self.download_path.get()
+        if not os.path.isdir(save_path):
+            messagebox.showerror("경로 오류", "저장 경로가 올바르지 않습니다.")
+            return
+        urls = [u.strip() for u in re.split(r'[\s,]+', raw_text) if u.strip()]
+        if not urls:
+            return
 
-        threading.Thread(target=worker, daemon=True).start()
+        self.is_running = True
+        self.is_paused = False
+        self._pause_event.set()
+        self._cancel_event.clear()
+        self._last_save_path = save_path
+        self._set_dl_controls(True)
+        self._set_status(f"다운로드 중 (0/{len(urls)})", AMBER)
+        self._log(f"시작 ({len(urls)}개): {urls[0]}" + (" 외" if len(urls) > 1 else ""), "warn")
+
+        fmt = self.format_var.get()
+        quality = self.quality_var.get()
+        items = [self._add_download_item(u, fmt, quality, save_path) for u in urls]
+        threading.Thread(target=self._worker, args=(items, save_path, fmt, quality), daemon=True).start()
+
+    def _set_dl_controls(self, running: bool):
+        st_run = "disabled" if running else "normal"
+        st_ctl = "normal" if running else "disabled"
+        self.root.after(0, lambda: self.paste_btn.config(state=st_run))
+        self.root.after(0, lambda: self.dl_btn.config(state=st_run))
+        self.root.after(0, lambda: self.pause_btn.config(state=st_ctl, text=" 일시 중지"))
+        self.root.after(0, lambda: self.cancel_btn.config(state=st_ctl))
+
+    def _toggle_pause(self):
+        if not self.is_running:
+            return
+        if self.is_paused:
+            self._pause_event.set()
+            self.is_paused = False
+            self.pause_btn.config(text=" 일시 중지")
+            self._set_status("다운로드 재개됨", AMBER)
+        else:
+            self._pause_event.clear()
+            self.is_paused = True
+            self.pause_btn.config(text=" 재개")
+            self._set_status("일시 중지됨", AMBER)
+
+    def _cancel_download(self):
+        if not self.is_running:
+            return
+        self._cancel_event.set()
+        self._pause_event.set()
+        self._set_status("취소 중...", RED)
 
     def _start_self_upgrade(self):
         if self.is_running:
@@ -620,13 +779,13 @@ class YouTubeDownloaderApp:
             return
 
         self.upgrade_btn.config(state="disabled")
-        self.info_label.config(text="⏳ 라이브러리 업그레이드 중...", fg=AMBER)
-        self._log("🔄 yt-dlp / imageio-ffmpeg 업그레이드 시작...", "info")
+        self._set_status("라이브러리 업그레이드 중...", AMBER)
+        self._log("yt-dlp / imageio-ffmpeg 업그레이드 시작...", "info")
 
         def worker():
             global yt_dlp, FFMPEG_EXE
             try:
-                _silent_install("--upgrade", "yt-dlp", "imageio-ffmpeg")
+                _silent_install("--upgrade", "--pre", "yt-dlp", "imageio-ffmpeg")
                 for mod_name in list(sys.modules):
                     if mod_name == "yt_dlp" or mod_name.startswith("yt_dlp.") or mod_name == "imageio_ffmpeg" or mod_name.startswith("imageio_ffmpeg."):
                         sys.modules.pop(mod_name, None)
@@ -637,140 +796,184 @@ class YouTubeDownloaderApp:
                 ver = getattr(yt_dlp, "version", None)
                 ver_str = getattr(ver, "__version__", "") if ver else ""
                 msg = f"업그레이드 완료! (yt-dlp {ver_str})" if ver_str else "업그레이드 완료!"
-                self._log(f"✅ {msg}", "ok")
-                self.root.after(0, lambda m=msg: self.info_label.config(text=f"✅ {m}", fg=GREEN))
+                self._log(msg, "ok")
+                self.root.after(0, lambda m=msg: self._set_status(m, GREEN))
                 self.root.after(0, lambda m=msg: messagebox.showinfo("완료", m))
             except Exception as e:
                 err_msg = str(e)
-                self._log(f"❌ 라이브러리 업그레이드 실패: {err_msg}", "err")
-                self.root.after(0, lambda: self.info_label.config(text="❌ 업그레이드 실패", fg=RED))
+                self._log(f"라이브러리 업그레이드 실패: {err_msg}", "err")
+                self.root.after(0, lambda: self._set_status("업그레이드 실패", RED))
                 self.root.after(0, lambda m=err_msg: messagebox.showerror("오류", f"업그레이드 실패:\n{m}"))
             finally:
                 self.root.after(0, lambda: self.upgrade_btn.config(state="normal"))
 
         threading.Thread(target=worker, daemon=True).start()
 
-    # ── 다운로드 시작 ────────────────────────────
-    def _start_download(self):
-        if self.is_running: return
-        url = self._get_url()
-        if not url:
-            messagebox.showwarning("URL 필요","YouTube URL을 먼저 입력해주세요."); return
-        save_path = self.download_path.get()
-        if not os.path.isdir(save_path):
-            messagebox.showerror("경로 오류","저장 경로가 올바르지 않습니다."); return
-
-        urls = [u.strip() for u in re.split(r'[\s,]+', url) if u.strip()]
-        self.is_running = True
-        self.is_paused  = False
-        self._pause_event.set()
-        self._cancel_event.clear()
-        self._last_save_path = save_path
-        self._set_dl_controls(True)
-        self._set_progress(0,"준비 중...")
-        self._log(f"▶ 시작 ({len(urls)}개): {urls[0]}" + (" 외" if len(urls) > 1 else ""), "warn")
-        threading.Thread(target=self._worker, args=(urls, save_path), daemon=True).start()
-
-    def _worker(self, urls, save_path):
-        fmt     = self.format_var.get()
-        quality = self.quality_var.get()
-
+    def _worker(self, items, save_path, fmt, quality):
         def h264_fmt(max_h):
             h = f"[height<={max_h}]" if max_h else ""
             return (f"bestvideo[vcodec^=avc1]{h}+bestaudio[ext=m4a]"
                     f"/bestvideo[vcodec^=avc1]{h}+bestaudio"
                     f"/best[ext=mp4]{h}/best")
 
-        quality_map = {"최고 화질":h264_fmt(None),"1080p":h264_fmt(1080),
-                       "720p":h264_fmt(720),"480p":h264_fmt(480),"360p":h264_fmt(360)}
-
-        cancelled = False
-        downloaded_files = []
-
-        def hook(d):
-            nonlocal cancelled
-            # 취소 체크
-            if self._cancel_event.is_set():
-                cancelled = True
-                raise yt_dlp.utils.DownloadCancelled("사용자 취소")
-            # 일시중지 대기
-            self._pause_event.wait()
-            if self._cancel_event.is_set():
-                cancelled = True
-                raise yt_dlp.utils.DownloadCancelled("사용자 취소")
-
-            if d["status"] == "downloading":
-                raw = re.sub(r'\x1b\[[0-9;]*m', '', d.get("_percent_str","0%").strip())
-                try: pct = float(raw.replace("%",""))
-                except: pct = 0
-                speed = d.get("_speed_str","").strip()
-                eta   = d.get("_eta_str","").strip()
-                self._set_progress(pct, f"{raw}  |  {speed}  |  남은 {eta}")
-            elif d["status"] == "finished":
-                fn = d.get("filename")
-                if fn:
-                    downloaded_files.append(fn)
-                self._set_progress(98,"후처리 중...")
-                self._log("✔ 다운로드 완료, 변환 중...", "ok")
-
-        def pp_hook(d):
-            if d["status"] == "finished":
-                fp = d.get("info_dict", {}).get("filepath")
-                if fp:
-                    downloaded_files.append(fp)
+        quality_map = {"최고 화질": h264_fmt(None), "1080p": h264_fmt(1080),
+                       "720p": h264_fmt(720), "480p": h264_fmt(480), "360p": h264_fmt(360)}
 
         try:
-            outtmpl = os.path.join(save_path,"%(title)s.%(ext)s")
-            if fmt == "mp3":
-                extra = {"format":"bestaudio[ext=m4a]/bestaudio/best","outtmpl":outtmpl,
-                         "progress_hooks":[hook],
-                         "postprocessors":[{"key":"FFmpegExtractAudio",
-                                            "preferredcodec":"mp3","preferredquality":"192"}]}
-            elif fmt in ("webm","mkv"):
-                extra = {"format":"bestvideo+bestaudio/best","outtmpl":outtmpl,
-                         "progress_hooks":[hook],"merge_output_format":fmt}
-            else:
-                extra = {"format":quality_map.get(quality, h264_fmt(None)),
-                         "outtmpl":outtmpl,"progress_hooks":[hook],
-                         "merge_output_format":"mp4",
-                         "postprocessor_args":{"ffmpeg":["-c:v","copy","-c:a","copy","-movflags","+faststart"]}}
+            for idx, item in enumerate(items, 1):
+                if self._cancel_event.is_set():
+                    raise Exception("취소됨")
 
-            opts = _make_opts(extra)
-            opts["postprocessor_hooks"] = [pp_hook]
-            self._log(f"포맷: {extra['format']}", "info")
+                url = item["url"]
+                downloaded_files = []
+                self.root.after(0, lambda i=idx, t=len(items): self._set_status(f"다운로드 중 ({i}/{t})", AMBER))
 
-            with yt_dlp.YoutubeDL(opts) as ydl:
-                ydl.download(urls)
+                # 메타데이터 & 썸네일 먼저 가져오기
+                try:
+                    with yt_dlp.YoutubeDL(_base_opts()) as ydl_info:
+                        info = ydl_info.extract_info(url, download=False)
+                        if info:
+                            title = info.get("title") or url
+                            uploader = info.get("uploader") or ""
+                            thumb_url = info.get("thumbnail") or ""
+                            self.root.after(0, lambda it=item, ti=title: it["title"].config(text=ti))
+                            if uploader:
+                                self.root.after(0, lambda it=item, u=uploader: it["meta"].config(text=f"{fmt.upper()} · {quality} · {u}"))
+                            if thumb_url:
+                                self._set_item_thumb(item, thumb_url)
+                except Exception:
+                    pass
 
-            if cancelled or self._cancel_event.is_set():
-                raise Exception("취소됨")
+                def hook(d, it=item):
+                    if self._cancel_event.is_set():
+                        raise yt_dlp.utils.DownloadCancelled("사용자 취소")
+                    self._pause_event.wait()
+                    if self._cancel_event.is_set():
+                        raise yt_dlp.utils.DownloadCancelled("사용자 취소")
 
-            # 저장된 파일 이름에 NFC 정규화 적용 (중복 extract_info 호출 없이 처리)
-            for final_filename in dict.fromkeys(downloaded_files):
-                normalized_filename = unicodedata.normalize('NFC', final_filename)
-                if final_filename != normalized_filename and os.path.exists(final_filename):
+                    if d["status"] == "downloading":
+                        raw = re.sub(r'\x1b\[[0-9;]*m', '', d.get("_percent_str", "0%").strip())
+                        try:
+                            pct = float(raw.replace("%", ""))
+                        except Exception:
+                            pct = 0
+                        speed = d.get("_speed_str", "").strip()
+                        self.root.after(0, lambda p=pct, r=raw, s=speed: (
+                            it["pbar"].config(value=p),
+                            it["meta"].config(text=f"{fmt.upper()} · {r} · {s}")
+                        ))
+                    elif d["status"] == "finished":
+                        fn = d.get("filename")
+                        if fn:
+                            downloaded_files.append(fn)
+                        self.root.after(0, lambda: (
+                            it["pbar"].config(value=98),
+                            it["meta"].config(text=f"{fmt.upper()} · 변환 중...")
+                        ))
+
+                def pp_hook(d):
+                    if d["status"] == "finished":
+                        fp = d.get("info_dict", {}).get("filepath")
+                        if fp:
+                            downloaded_files.append(fp)
+
+                outtmpl = os.path.join(save_path, "%(title)s.%(ext)s")
+                if fmt == "mp3":
+                    extra = {"format": "bestaudio[ext=m4a]/bestaudio/best", "outtmpl": outtmpl,
+                             "progress_hooks": [hook],
+                             "postprocessors": [{"key": "FFmpegExtractAudio",
+                                                 "preferredcodec": "mp3", "preferredquality": "192"}]}
+                elif fmt in ("webm", "mkv"):
+                    extra = {"format": "bestvideo+bestaudio/best", "outtmpl": outtmpl,
+                             "progress_hooks": [hook], "merge_output_format": fmt}
+                else:
+                    extra = {"format": quality_map.get(quality, h264_fmt(None)),
+                             "outtmpl": outtmpl, "progress_hooks": [hook],
+                             "merge_output_format": "mp4",
+                             "postprocessor_args": {"ffmpeg": ["-c:v", "copy", "-c:a", "copy", "-movflags", "+faststart"]}}
+
+                opts = _make_opts(extra)
+                opts["postprocessor_hooks"] = [pp_hook]
+
+                try:
                     try:
-                        os.rename(final_filename, normalized_filename)
-                    except OSError:
-                        pass
+                        with yt_dlp.YoutubeDL(opts) as ydl:
+                            ydl.download([url])
+                    except Exception as first_ex:
+                        if "403" in str(first_ex) or "Forbidden" in str(first_ex):
+                            self._log("403 감지: 대체 클라이언트로 재시도 중...", "warn")
+                            fallback_opts = dict(opts)
+                            fallback_opts["extractor_args"] = {"youtube": {"player_client": ["android_vr", "ios", "web"]}}
+                            try:
+                                with yt_dlp.YoutubeDL(fallback_opts) as ydl:
+                                    ydl.download([url])
+                            except Exception as second_ex:
+                                if "403" in str(second_ex) or "Forbidden" in str(second_ex):
+                                    last_err = second_ex
+                                    for browser in ("edge", "chrome"):
+                                        try:
+                                            self._log(f"403 지속: {browser} 브라우저 쿠키로 재시도 중...", "warn")
+                                            cookie_opts = dict(opts)
+                                            cookie_opts["cookiesfrombrowser"] = (browser,)
+                                            with yt_dlp.YoutubeDL(cookie_opts) as ydl:
+                                                ydl.download([url])
+                                            last_err = None
+                                            break
+                                        except Exception as ce:
+                                            last_err = ce
+                                    if last_err is not None:
+                                        raise last_err
+                                else:
+                                    raise
+                        else:
+                            raise
 
-            self._log(f"✅ 완료! 저장: {save_path}", "ok")
-            self._set_progress(100,"완료!")
-            self.root.after(0, lambda: self.open_btn.config(state="normal", fg=GREEN))
-            self.root.after(0, lambda: messagebox.showinfo("완료", f"다운로드 완료!\n저장 위치: {save_path}"))
+                    saved = []
+                    for final_filename in dict.fromkeys(downloaded_files):
+                        normalized_filename = unicodedata.normalize('NFC', final_filename)
+                        if final_filename != normalized_filename and os.path.exists(final_filename):
+                            try:
+                                os.rename(final_filename, normalized_filename)
+                                final_filename = normalized_filename
+                            except OSError:
+                                pass
+                        saved.append(final_filename)
+                    item["files"] = saved
+
+                    self.root.after(0, lambda it=item: (
+                        it["pbar"].config(value=100),
+                        it["meta"].config(text=f"{fmt.upper()} · 완료", fg=GREEN),
+                        it["open_btn"].config(state="normal", fg=GREEN)
+                    ))
+                    self._log(f"완료: {url}", "ok")
+                except Exception as item_ex:
+                    err = re.sub(r'\x1b\[[0-9;]*m', '', str(item_ex))
+                    if "취소" in err or "DownloadCancelled" in err or "cancelled" in err.lower():
+                        self.root.after(0, lambda it=item: (
+                            it["meta"].config(text=f"{fmt.upper()} · 취소됨", fg=AMBER),
+                            it["retry_btn"].pack(side="right", padx=(6, 0))
+                        ))
+                        raise
+                    self._log(f"실패 ({url}): {err}", "err")
+                    self.root.after(0, lambda it=item, e=err: (
+                        it["pbar"].config(value=0),
+                        it["meta"].config(text=f"실패: {e[:45]}", fg=RED),
+                        it["retry_btn"].pack(side="right", padx=(6, 0))
+                    ))
+
+            self._set_status("작업 완료", GREEN)
 
         except Exception as ex:
-            err = str(ex)
+            err = re.sub(r'\x1b\[[0-9;]*m', '', str(ex))
             if "취소" in err or "DownloadCancelled" in err or "cancelled" in err.lower():
-                self._log("✕ 다운로드 취소됨", "err")
-                self._set_progress(0,"취소됨")
+                self._log("다운로드 취소됨", "err")
+                self.root.after(0, lambda: self._set_status("취소됨", RED))
             else:
-                self._log(f"❌ 오류: {err}", "err")
-                self._set_progress(0,"오류 발생")
-                self.root.after(0, lambda: messagebox.showerror("오류", f"다운로드 실패:\n{err}"))
+                self._log(f"오류: {err}", "err")
+                self.root.after(0, lambda: self._set_status("오류 발생", RED))
         finally:
             self.is_running = False
-            self.is_paused  = False
+            self.is_paused = False
             self._pause_event.set()
             self._set_dl_controls(False)
 
@@ -780,6 +983,7 @@ def on_closing(app, root):
     app._cancel_event.set()
     app._pause_event.set()
     root.destroy()
+
 
 if __name__ == "__main__":
     root = tk.Tk()
