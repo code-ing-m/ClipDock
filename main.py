@@ -1,7 +1,7 @@
 import sys, os, multiprocessing, threading, subprocess, re, unicodedata
 import urllib.request, json, io
 
-CURRENT_VERSION = "v1.0.5"
+CURRENT_VERSION = "v1.0.6"
 
 def _parse_ver(v: str):
     nums = [int(x) for x in re.findall(r'\d+', v or "")]
@@ -503,6 +503,7 @@ class YouTubeDownloaderApp:
         self.canvas.configure(yscrollcommand=scrollbar.set)
         self.canvas.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
+        self.canvas.bind_all("<MouseWheel>", lambda e: self.canvas.yview_scroll(int(-1 * (e.delta / 120)), "units"))
 
         self.empty_label = tk.Label(
             self.list_frame,
@@ -515,6 +516,7 @@ class YouTubeDownloaderApp:
         status_bar.pack(fill="x")
         self.status_label = tk.Label(status_bar, text="", font=F_STATUS, bg=BG, fg=TEXT2)
         self.status_label.pack(side="left")
+        tk.Label(status_bar, text=f"  {CURRENT_VERSION}", font=F_TINY, bg=BG, fg=ACCENT3).pack(side="right")
         self.path_label = tk.Label(status_bar, text=f"저장: {self.download_path.get()}", font=F_TINY, bg=BG, fg=TEXT2)
         self.path_label.pack(side="right")
 
@@ -626,7 +628,12 @@ class YouTubeDownloaderApp:
             "frame": card, "thumb": thumb_lbl, "title": title_lbl,
             "meta": meta_lbl, "pbar": pbar, "open_btn": open_btn,
             "retry_btn": retry_btn, "del_btn": del_btn, "files": [],
+            "thumb_normal": None, "thumb_play": None,
         }
+        open_btn.config(command=lambda it=item: self._open_item_location(it))
+        thumb_lbl.bind("<Enter>", lambda e, it=item: self._on_thumb_enter(it))
+        thumb_lbl.bind("<Leave>", lambda e, it=item: self._on_thumb_leave(it))
+        thumb_lbl.bind("<Button-1>", lambda e, it=item: self._play_item(it))
         retry_btn.config(command=lambda it=item: self._retry_item(it))
         del_btn.config(command=lambda it=item, b=del_btn: self._show_delete_menu(it, b))
         self._items.insert(0, item)
@@ -680,15 +687,46 @@ class YouTubeDownloaderApp:
             try:
                 with urllib.request.urlopen(thumb_url, timeout=5) as res:
                     raw = res.read()
-                im = Image.open(io.BytesIO(raw)).convert("RGB").resize((64, 36), Image.LANCZOS)
-                tk_img = ImageTk.PhotoImage(im)
+                im = Image.open(io.BytesIO(raw)).convert("RGBA").resize((64, 36), Image.LANCZOS)
+                tk_normal = ImageTk.PhotoImage(im)
+
+                # 호버 시 재생 버튼 오버레이 이미지 생성
+                overlay = Image.new("RGBA", (64, 36), (0, 0, 0, 120))
+                d = ImageDraw.Draw(overlay)
+                d.polygon([(26, 10), (26, 26), (42, 18)], fill=(255, 255, 255, 235))
+                im_play = Image.alpha_composite(im, overlay)
+                tk_play = ImageTk.PhotoImage(im_play)
+
                 def apply():
-                    self._thumb_refs.append(tk_img)
-                    item["thumb"].config(image=tk_img, width=64, height=36)
+                    self._thumb_refs.extend([tk_normal, tk_play])
+                    item["thumb_normal"] = tk_normal
+                    item["thumb_play"] = tk_play
+                    item["thumb"].config(image=tk_normal, width=64, height=36)
                 self.root.after(0, apply)
             except Exception:
                 pass
         threading.Thread(target=loader, daemon=True).start()
+
+    def _on_thumb_enter(self, item):
+        if item.get("files") and item.get("thumb_play"):
+            item["thumb"].config(image=item["thumb_play"], cursor="hand2")
+
+    def _on_thumb_leave(self, item):
+        if item.get("thumb_normal"):
+            item["thumb"].config(image=item["thumb_normal"], cursor="")
+
+    def _play_item(self, item):
+        for fp in item.get("files", []):
+            if fp and os.path.exists(fp):
+                os.startfile(fp)
+                return
+
+    def _open_item_location(self, item):
+        for fp in item.get("files", []):
+            if fp and os.path.exists(fp):
+                subprocess.Popen(["explorer", "/select,", os.path.normpath(fp)])
+                return
+        self._open_folder(item.get("save_path"))
 
     def _set_status(self, text: str, color: str = TEXT2):
         self.status_label.config(text=text, fg=color)
@@ -775,6 +813,58 @@ class YouTubeDownloaderApp:
         urls = [u.strip() for u in re.split(r'[\s,]+', raw_text) if u.strip()]
         if not urls:
             return
+
+        has_collection = any(
+            re.search(r'(list=|/playlist|/channel/|/@|/c/|/user/)', u)
+            for u in urls
+        )
+        if has_collection:
+            self._set_status("재생목록/채널 목록을 불러오는 중...", AMBER)
+            self._log("재생목록/채널 URL 감지: 개별 영상 목록 추출 중...", "info")
+            self.paste_btn.config(state="disabled")
+            self.dl_btn.config(state="disabled")
+
+            def expand_worker():
+                expanded = []
+                flat_opts = {"quiet": True, "no_warnings": True, "extract_flat": "in_playlist"}
+                try:
+                    with yt_dlp.YoutubeDL(flat_opts) as ydl:
+                        for u in urls:
+                            info = ydl.extract_info(u, download=False)
+                            if info and "entries" in info:
+                                for entry in info["entries"]:
+                                    if not entry:
+                                        continue
+                                    vid_url = entry.get("url") or entry.get("webpage_url")
+                                    if vid_url:
+                                        if not vid_url.startswith("http"):
+                                            vid_url = f"https://www.youtube.com/watch?v={vid_url}"
+                                        expanded.append(vid_url)
+                            else:
+                                expanded.append(u)
+                except Exception as ex:
+                    self._log(f"목록 추출 실패, 원본 URL로 진행: {ex}", "warn")
+                    expanded = urls
+
+                def on_done():
+                    self.paste_btn.config(state="normal")
+                    self.dl_btn.config(state="normal")
+                    if not expanded:
+                        self._set_status("영상을 찾지 못했습니다.", RED)
+                        return
+                    if len(expanded) > 1:
+                        if not messagebox.askyesno("재생목록/채널 감지", f"총 {len(expanded)}개의 영상이 발견되었습니다.\n모두 다운로드할까요?"):
+                            self._set_status("취소됨", TEXT2)
+                            return
+                    self._start_queue(expanded, save_path)
+
+                self.root.after(0, on_done)
+
+            threading.Thread(target=expand_worker, daemon=True).start()
+        else:
+            self._start_queue(urls, save_path)
+
+    def _start_queue(self, urls, save_path):
 
         self.is_running = True
         self.is_paused = False
