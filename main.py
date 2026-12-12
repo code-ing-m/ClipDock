@@ -2,7 +2,7 @@
 import urllib.request, json, io
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-CURRENT_VERSION = "v1.3.3"
+CURRENT_VERSION = "v1.3.4"
 
 def _parse_ver(v: str):
     nums = [int(x) for x in re.findall(r'\d+', v or "")]
@@ -990,7 +990,7 @@ class YouTubeDownloaderApp:
             "frame": card, "thumb": thumb_lbl, "title": title_lbl,
             "meta": meta_lbl, "pbar": pbar, "open_btn": open_btn,
             "pause_btn": pause_btn, "retry_btn": retry_btn, "del_btn": del_btn,
-            "files": [], "thumb_normal": None, "thumb_play": None,
+            "files": [], "temp_files": set(), "thumb_normal": None, "thumb_play": None,
             "pause_event": p_ev, "cancel_event": c_ev, "is_paused": False, "active": True,
         }
         pause_btn.config(command=lambda it=item: self._toggle_item_pause(it))
@@ -1018,18 +1018,25 @@ class YouTubeDownloaderApp:
         finally:
             menu.grab_release()
 
+    def _remove_item_files(self, item):
+        candidates = list(item.get("files", [])) + list(item.get("temp_files", []))
+        for fp in candidates:
+            if not fp:
+                continue
+            for p in (fp, fp + ".part", fp + ".ytdl"):
+                if os.path.exists(p):
+                    try:
+                        os.remove(p)
+                    except OSError:
+                        pass
+
     def _clear_all_items(self, delete_files: bool = False):
         for it in list(self._items):
             if it.get("active"):
                 it["cancel_event"].set()
                 it["pause_event"].set()
             if delete_files:
-                for fp in it.get("files", []):
-                    if fp and os.path.exists(fp):
-                        try:
-                            os.remove(fp)
-                        except OSError:
-                            pass
+                self._remove_item_files(it)
             it["frame"].destroy()
         self._items.clear()
         self._refresh_list_visibility()
@@ -1066,13 +1073,11 @@ class YouTubeDownloaderApp:
             menu.grab_release()
 
     def _delete_item(self, item, delete_file: bool = False):
+        if item.get("active"):
+            item["cancel_event"].set()
+            item["pause_event"].set()
         if delete_file:
-            for fp in item.get("files", []):
-                if fp and os.path.exists(fp):
-                    try:
-                        os.remove(fp)
-                    except OSError:
-                        pass
+            self._remove_item_files(item)
         if item in self._items:
             self._items.remove(item)
         item["frame"].destroy()
@@ -1313,8 +1318,26 @@ class YouTubeDownloaderApp:
 
         fmt = self.format_var.get()
         quality = self.quality_var.get()
-        items = [self._add_download_item(u, fmt, quality, save_path) for u in urls]
-        threading.Thread(target=self._worker, args=(items, save_path, fmt, quality), daemon=True).start()
+
+        # 대량 목록(예: 700개 이상) 시 UI 응답없음 방지를 위해 20개씩 배치로 카드 생성
+        if len(urls) <= 25:
+            items = [self._add_download_item(u, fmt, quality, save_path) for u in urls]
+            threading.Thread(target=self._worker, args=(items, save_path, fmt, quality), daemon=True).start()
+        else:
+            items = []
+            batch_size = 20
+
+            def add_batch(start_idx=0):
+                end_idx = min(start_idx + batch_size, len(urls))
+                for u in urls[start_idx:end_idx]:
+                    items.append(self._add_download_item(u, fmt, quality, save_path))
+                if end_idx < len(urls):
+                    self._set_status(f"목록 구성 중 ({end_idx}/{len(urls)})", AMBER)
+                    self.root.after(20, lambda: add_batch(end_idx))
+                else:
+                    threading.Thread(target=self._worker, args=(items, save_path, fmt, quality), daemon=True).start()
+
+            add_batch(0)
 
     def _set_dl_controls(self, running: bool):
         st_run = "disabled" if running else "normal"
@@ -1463,6 +1486,10 @@ class YouTubeDownloaderApp:
                     raise yt_dlp.utils.DownloadCancelled("사용자 취소")
 
                 if d["status"] == "downloading":
+                    for k in ("tmpfilename", "filename"):
+                        tf = d.get(k)
+                        if tf:
+                            it["temp_files"].add(tf)
                     raw = re.sub(r'\x1b\[[0-9;]*m', '', d.get("_percent_str", "0%").strip())
                     try:
                         pct = float(raw.replace("%", ""))
