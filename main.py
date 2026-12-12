@@ -1,7 +1,8 @@
 import sys, os, multiprocessing, threading, subprocess, re, unicodedata
 import urllib.request, json, io
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
-CURRENT_VERSION = "v1.2.0"
+CURRENT_VERSION = "v1.2.1"
 
 def _parse_ver(v: str):
     nums = [int(x) for x in re.findall(r'\d+', v or "")]
@@ -77,53 +78,55 @@ F_TINY   = (UI_FONT, 8)
 
 
 def _create_icon(kind: str, color: str = TEXT, size: int = 16):
-    """Pillow로 깔끔한 벡터 스타일 아이콘 생성 (이모티콘 대체)."""
+    """4x 슈퍼샘플링으로 안티앨리어싱된 깔끔한 벡터 스타일 아이콘 생성."""
     if Image is None:
         return None
-    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    S = size * 4
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    m = 2
+    m = 8
+    w = 6
     if kind == "paste":
-        d.rectangle([m+2, m+3, size-m-1, size-m], outline=color, width=2)
-        d.rectangle([m+4, m, size-m-3, m+4], fill=color)
+        d.rounded_rectangle([m+4, m+8, S-m-4, S-m], radius=6, outline=color, width=w)
+        d.rounded_rectangle([m+12, m, S-m-12, m+12], radius=4, fill=color)
     elif kind == "download":
-        cx = size // 2
-        d.line([cx, m, cx, size-m-4], fill=color, width=2)
-        d.polygon([(cx-4, size-m-6), (cx+4, size-m-6), (cx, size-m-1)], fill=color)
-        d.line([m+1, size-m, size-m-1, size-m], fill=color, width=2)
+        cx = S // 2
+        d.line([cx, m, cx, S-m-14], fill=color, width=w)
+        d.polygon([(cx-14, S-m-22), (cx+14, S-m-22), (cx, S-m-6)], fill=color)
+        d.line([m+4, S-m, S-m-4, S-m], fill=color, width=w)
     elif kind == "folder":
-        d.polygon([(m, m+2), (m+5, m+2), (m+7, m+4), (size-m, m+4), (size-m, size-m-1), (m, size-m-1)], outline=color, width=2)
+        d.polygon([(m, m+8), (m+20, m+8), (m+26, m+16), (S-m, m+16), (S-m, S-m-4), (m, S-m-4)], outline=color, width=w)
     elif kind == "upgrade":
-        cx, cy = size // 2, size // 2
-        d.arc([m, m, size-m, size-m], start=40, end=320, fill=color, width=2)
-        d.polygon([(size-m-4, m+1), (size-m, m+5), (size-m-5, m+5)], fill=color)
+        d.arc([m, m, S-m, S-m], start=40, end=315, fill=color, width=w)
+        d.polygon([(S-m-14, m+2), (S-m+2, m+16), (S-m-18, m+18)], fill=color)
     elif kind == "log":
-        d.rectangle([m+1, m, size-m-1, size-m], outline=color, width=2)
-        d.line([m+4, m+4, size-m-4, m+4], fill=color, width=1)
-        d.line([m+4, m+8, size-m-4, m+8], fill=color, width=1)
-        d.line([m+4, m+12, size-m-6, m+12], fill=color, width=1)
+        d.rounded_rectangle([m+4, m, S-m-4, S-m], radius=6, outline=color, width=w)
+        d.line([m+14, m+16, S-m-14, m+16], fill=color, width=4)
+        d.line([m+14, m+28, S-m-14, m+28], fill=color, width=4)
+        d.line([m+14, m+40, S-m-22, m+40], fill=color, width=4)
     elif kind == "pause":
-        d.rectangle([m+2, m+1, m+5, size-m-1], fill=color)
-        d.rectangle([size-m-5, m+1, size-m-2, size-m-1], fill=color)
+        d.rounded_rectangle([m+6, m+4, m+18, S-m-4], radius=3, fill=color)
+        d.rounded_rectangle([S-m-18, m+4, S-m-6, S-m-4], radius=3, fill=color)
     elif kind == "cancel":
-        d.line([m+2, m+2, size-m-2, size-m-2], fill=color, width=2)
-        d.line([size-m-2, m+2, m+2, size-m-2], fill=color, width=2)
+        d.line([m+6, m+6, S-m-6, S-m-6], fill=color, width=w)
+        d.line([S-m-6, m+6, m+6, S-m-6], fill=color, width=w)
     elif kind == "video":
-        d.rectangle([m, m+2, size-m, size-m-2], outline=color, width=2)
-        d.polygon([(m+5, m+5), (m+5, size-m-5), (size-m-4, size//2)], fill=color)
+        d.rounded_rectangle([m, m+6, S-m, S-m-6], radius=6, outline=color, width=w)
+        d.polygon([(m+20, m+16), (m+20, S-m-16), (S-m-16, S//2)], fill=color)
     elif kind == "settings":
         import math
-        cx, cy = size / 2, size / 2
-        r_out, r_in = size * 0.42, size * 0.28
+        cx, cy = S / 2, S / 2
+        r_out, r_in = S * 0.40, S * 0.27
         for i in range(8):
             ang = math.radians(i * 45)
-            x1 = cx + (r_out + 1) * math.cos(ang)
-            y1 = cy + (r_out + 1) * math.sin(ang)
-            x2 = cx + (r_in - 1) * math.cos(ang)
-            y2 = cy + (r_in - 1) * math.sin(ang)
-            d.line([x2, y2, x1, y1], fill=color, width=2)
-        d.ellipse([cx - r_in, cy - r_in, cx + r_in, cy + r_in], outline=color, width=2)
-        d.ellipse([cx - 2, cy - 2, cx + 2, cy + 2], fill=color)
+            x1 = cx + (r_out + 4) * math.cos(ang)
+            y1 = cy + (r_out + 4) * math.sin(ang)
+            x2 = cx + (r_in - 2) * math.cos(ang)
+            y2 = cy + (r_in - 2) * math.sin(ang)
+            d.line([x2, y2, x1, y1], fill=color, width=8)
+        d.ellipse([cx - r_in, cy - r_in, cx + r_in, cy + r_in], outline=color, width=7)
+        d.ellipse([cx - 7, cy - 7, cx + 7, cy + 7], fill=color)
+    img = img.resize((size, size), Image.LANCZOS)
     return ImageTk.PhotoImage(img)
 
 
@@ -166,6 +169,7 @@ class YouTubeDownloaderApp:
         self.cfg_prefer_h264 = tk.BooleanVar(value=True)
         self.cfg_playlist_sub = tk.BooleanVar(value=False)
         self.cfg_light_mode = tk.BooleanVar(value=False)
+        self.cfg_max_workers = tk.IntVar(value=2)
 
         self._load_config()
         self._apply_palette()
@@ -176,8 +180,7 @@ class YouTubeDownloaderApp:
             self._toggle_log_panel()
         self._center_window()
 
-        self.root.bind("<Control-v>", self._on_global_paste)
-        self.root.bind("<Control-V>", self._on_global_paste)
+        self.root.bind("<Control-KeyPress>", self._on_ctrl_key)
 
         self.paste_btn.config(state="disabled")
         self.dl_btn.config(state="disabled")
@@ -397,6 +400,8 @@ class YouTubeDownloaderApp:
                     self.cfg_playlist_sub.set(cfg["playlist_sub"])
                 if isinstance(cfg.get("light_mode"), bool):
                     self.cfg_light_mode.set(cfg["light_mode"])
+                if isinstance(cfg.get("max_workers"), int) and 1 <= cfg["max_workers"] <= 4:
+                    self.cfg_max_workers.set(cfg["max_workers"])
         except Exception:
             pass
 
@@ -413,6 +418,7 @@ class YouTubeDownloaderApp:
                 "prefer_h264": self.cfg_prefer_h264.get(),
                 "playlist_sub": self.cfg_playlist_sub.get(),
                 "light_mode": self.cfg_light_mode.get(),
+                "max_workers": self.cfg_max_workers.get(),
             }
             with open(self._config_path(), "w", encoding="utf-8") as f:
                 json.dump(cfg, f, ensure_ascii=False, indent=2)
@@ -741,14 +747,21 @@ class YouTubeDownloaderApp:
         add_toggle(p_gen, "앱 시작 시 새 버전 자동 확인", self.cfg_auto_update, "GitHub Releases에서 최신 버전을 확인합니다.")
         add_toggle(
             p_gen, "화이트(라이트) 모드", self.cfg_light_mode,
-            "변경 후 앱을 다시 시작하면 전체 테마가 적용됩니다.",
-            on_change=lambda: messagebox.showinfo("테마 변경", "화이트/다크 모드 설정이 저장되었습니다.\n앱을 다시 시작하면 새 테마가 적용됩니다.")
+            "라이트 테마와 다크 테마를 즉시 전환합니다.",
+            on_change=lambda: self._switch_theme_live(win)
         )
         pages["general"] = p_gen
 
         # 고급 설정 페이지
         p_adv = tk.Frame(content, bg=CARD)
         tk.Label(p_adv, text="고급 설정", font=F_TITLE, bg=CARD, fg=TEXT, anchor="w").pack(fill="x", pady=(0, 14))
+        w_row = tk.Frame(p_adv, bg=CARD, pady=8)
+        w_row.pack(fill="x")
+        tk.Label(w_row, text="동시 다운로드 수 (멀티 스레드)", font=F_LABEL, bg=CARD, fg=TEXT, anchor="w").pack(side="left")
+        w_combo = ttk.Combobox(w_row, textvariable=self.cfg_max_workers, values=[1, 2, 3, 4],
+                               state="readonly", width=4, font=F_SMALL, style="Dark.TCombobox")
+        w_combo.pack(side="right")
+        w_combo.bind("<<ComboboxSelected>>", lambda e: self._save_config())
         add_toggle(p_adv, "H.264 코덱 우선 사용 (호환성)", self.cfg_prefer_h264, "MP4 다운로드 시 대부분의 플레이어와 호환되는 코덱을 우선합니다.")
         add_toggle(p_adv, "재생목록/채널 하위 폴더 생성", self.cfg_playlist_sub, "여러 영상을 받을 때 저장 경로 아래에 정리합니다.")
         pages["advanced"] = p_adv
@@ -774,6 +787,21 @@ class YouTubeDownloaderApp:
         rx = self.root.winfo_x() + (self.root.winfo_width() - 620) // 2
         ry = self.root.winfo_y() + (self.root.winfo_height() - 400) // 2
         win.geometry(f"+{rx}+{ry}")
+
+    def _switch_theme_live(self, settings_win=None):
+        if settings_win and settings_win.winfo_exists():
+            settings_win.destroy()
+        for w in list(self.root.winfo_children()):
+            w.destroy()
+        self._items.clear()
+        self._apply_palette()
+        self._init_icons()
+        self._build_ui()
+        if not self._log_visible:
+            self._log_visible = True
+            self._toggle_log_panel()
+        self._set_status("테마가 변경되었습니다.", GREEN)
+        self._open_settings()
 
     def _toggle_url_bar(self):
         if self._url_bar_visible:
@@ -1012,10 +1040,11 @@ class YouTubeDownloaderApp:
         if p and os.path.isdir(p):
             os.startfile(p)
 
-    def _on_global_paste(self, event=None):
-        if self.root.focus_get() == self.url_entry:
-            return
-        self._paste_and_download()
+    def _on_ctrl_key(self, event=None):
+        if event and event.keycode == 86:
+            if self.root.focus_get() == self.url_entry:
+                return
+            self._paste_and_download()
     def _paste_and_download(self):
         if self.is_running:
             messagebox.showwarning("작업 중", "현재 다운로드가 진행 중입니다.")
@@ -1186,7 +1215,9 @@ class YouTubeDownloaderApp:
             return
         try:
             from winotify import Notification
-            ico = get_icon_path("icon.ico")
+            ico = get_icon_path("icon.png")
+            if not os.path.exists(ico):
+                ico = get_icon_path("icon.ico")
             toast = Notification(
                 app_id="ClipDock",
                 title=title,
@@ -1223,147 +1254,153 @@ class YouTubeDownloaderApp:
         quality_map = {"최고 화질": h264_fmt(None), "1080p": h264_fmt(1080),
                        "720p": h264_fmt(720), "480p": h264_fmt(480), "360p": h264_fmt(360)}
 
-        try:
-            for idx, item in enumerate(items, 1):
+        def download_one(item):
+            if self._cancel_event.is_set():
+                raise Exception("취소됨")
+
+            url = item["url"]
+            downloaded_files = []
+
+            # 메타데이터 & 썸네일 먼저 가져오기
+            try:
+                with yt_dlp.YoutubeDL(_base_opts()) as ydl_info:
+                    info = ydl_info.extract_info(url, download=False)
+                    if info:
+                        title = info.get("title") or url
+                        uploader = info.get("uploader") or ""
+                        thumb_url = info.get("thumbnail") or ""
+                        self.root.after(0, lambda it=item, ti=title: it["title"].config(text=ti))
+                        if uploader:
+                            self.root.after(0, lambda it=item, u=uploader: it["meta"].config(text=f"{fmt.upper()} · {quality} · {u}"))
+                        if thumb_url:
+                            self._set_item_thumb(item, thumb_url)
+            except Exception:
+                pass
+
+            def hook(d, it=item):
                 if self._cancel_event.is_set():
-                    raise Exception("취소됨")
+                    raise yt_dlp.utils.DownloadCancelled("사용자 취소")
+                self._pause_event.wait()
+                if self._cancel_event.is_set():
+                    raise yt_dlp.utils.DownloadCancelled("사용자 취소")
 
-                url = item["url"]
-                downloaded_files = []
-                self.root.after(0, lambda i=idx, t=len(items): self._set_status(f"다운로드 중 ({i}/{t})", AMBER))
-
-                # 메타데이터 & 썸네일 먼저 가져오기
-                try:
-                    with yt_dlp.YoutubeDL(_base_opts()) as ydl_info:
-                        info = ydl_info.extract_info(url, download=False)
-                        if info:
-                            title = info.get("title") or url
-                            uploader = info.get("uploader") or ""
-                            thumb_url = info.get("thumbnail") or ""
-                            self.root.after(0, lambda it=item, ti=title: it["title"].config(text=ti))
-                            if uploader:
-                                self.root.after(0, lambda it=item, u=uploader: it["meta"].config(text=f"{fmt.upper()} · {quality} · {u}"))
-                            if thumb_url:
-                                self._set_item_thumb(item, thumb_url)
-                except Exception:
-                    pass
-
-                def hook(d, it=item):
-                    if self._cancel_event.is_set():
-                        raise yt_dlp.utils.DownloadCancelled("사용자 취소")
-                    self._pause_event.wait()
-                    if self._cancel_event.is_set():
-                        raise yt_dlp.utils.DownloadCancelled("사용자 취소")
-
-                    if d["status"] == "downloading":
-                        raw = re.sub(r'\x1b\[[0-9;]*m', '', d.get("_percent_str", "0%").strip())
-                        try:
-                            pct = float(raw.replace("%", ""))
-                        except Exception:
-                            pct = 0
-                        speed = d.get("_speed_str", "").strip()
-                        self.root.after(0, lambda p=pct, r=raw, s=speed: (
-                            it["pbar"].config(value=p),
-                            it["meta"].config(text=f"{fmt.upper()} · {r} · {s}")
-                        ))
-                    elif d["status"] == "finished":
-                        fn = d.get("filename")
-                        if fn:
-                            downloaded_files.append(fn)
-                        self.root.after(0, lambda: (
-                            it["pbar"].config(value=98),
-                            it["meta"].config(text=f"{fmt.upper()} · 변환 중...")
-                        ))
-
-                def pp_hook(d):
-                    if d["status"] == "finished":
-                        fp = d.get("info_dict", {}).get("filepath")
-                        if fp:
-                            downloaded_files.append(fp)
-
-                outtmpl = os.path.join(save_path, "%(title)s.%(ext)s")
-                if fmt == "mp3":
-                    extra = {"format": "bestaudio[ext=m4a]/bestaudio/best", "outtmpl": outtmpl,
-                             "progress_hooks": [hook],
-                             "postprocessors": [{"key": "FFmpegExtractAudio",
-                                                 "preferredcodec": "mp3", "preferredquality": "192"}]}
-                elif fmt in ("webm", "mkv"):
-                    extra = {"format": "bestvideo+bestaudio/best", "outtmpl": outtmpl,
-                             "progress_hooks": [hook], "merge_output_format": fmt}
-                else:
-                    extra = {"format": quality_map.get(quality, h264_fmt(None)),
-                             "outtmpl": outtmpl, "progress_hooks": [hook],
-                             "merge_output_format": "mp4",
-                             "postprocessor_args": {"ffmpeg": ["-c:v", "copy", "-c:a", "copy", "-movflags", "+faststart"]}}
-
-                opts = _make_opts(extra)
-                opts["postprocessor_hooks"] = [pp_hook]
-
-                try:
+                if d["status"] == "downloading":
+                    raw = re.sub(r'\x1b\[[0-9;]*m', '', d.get("_percent_str", "0%").strip())
                     try:
-                        with yt_dlp.YoutubeDL(opts) as ydl:
-                            ydl.download([url])
-                    except Exception as first_ex:
-                        if "403" in str(first_ex) or "Forbidden" in str(first_ex):
-                            self._log("403 감지: 대체 클라이언트로 재시도 중...", "warn")
-                            fallback_opts = dict(opts)
-                            fallback_opts["extractor_args"] = {"youtube": {"player_client": ["android_vr", "ios", "web"]}}
-                            try:
-                                with yt_dlp.YoutubeDL(fallback_opts) as ydl:
-                                    ydl.download([url])
-                            except Exception as second_ex:
-                                if "403" in str(second_ex) or "Forbidden" in str(second_ex):
-                                    last_err = second_ex
-                                    for browser in ("edge", "chrome"):
-                                        try:
-                                            self._log(f"403 지속: {browser} 브라우저 쿠키로 재시도 중...", "warn")
-                                            cookie_opts = dict(opts)
-                                            cookie_opts["cookiesfrombrowser"] = (browser,)
-                                            with yt_dlp.YoutubeDL(cookie_opts) as ydl:
-                                                ydl.download([url])
-                                            last_err = None
-                                            break
-                                        except Exception as ce:
-                                            last_err = ce
-                                    if last_err is not None:
-                                        raise last_err
-                                else:
-                                    raise
-                        else:
-                            raise
-
-                    saved = []
-                    for final_filename in dict.fromkeys(downloaded_files):
-                        normalized_filename = unicodedata.normalize('NFC', final_filename)
-                        if final_filename != normalized_filename and os.path.exists(final_filename):
-                            try:
-                                os.rename(final_filename, normalized_filename)
-                                final_filename = normalized_filename
-                            except OSError:
-                                pass
-                        saved.append(final_filename)
-                    item["files"] = saved
-
-                    self.root.after(0, lambda it=item: (
-                        it["pbar"].config(value=100),
-                        it["meta"].config(text=f"{fmt.upper()} · 완료", fg=GREEN),
-                        it["open_btn"].config(state="normal", fg=GREEN)
+                        pct = float(raw.replace("%", ""))
+                    except Exception:
+                        pct = 0
+                    speed = d.get("_speed_str", "").strip()
+                    self.root.after(0, lambda p=pct, r=raw, s=speed: (
+                        it["pbar"].config(value=p),
+                        it["meta"].config(text=f"{fmt.upper()} · {r} · {s}")
                     ))
-                    self._log(f"완료: {url}", "ok")
-                except Exception as item_ex:
-                    err = re.sub(r'\x1b\[[0-9;]*m', '', str(item_ex))
-                    if "취소" in err or "DownloadCancelled" in err or "cancelled" in err.lower():
-                        self.root.after(0, lambda it=item: (
-                            it["meta"].config(text=f"{fmt.upper()} · 취소됨", fg=AMBER),
-                            it["retry_btn"].pack(side="right", padx=(6, 0))
-                        ))
+                elif d["status"] == "finished":
+                    fn = d.get("filename")
+                    if fn:
+                        downloaded_files.append(fn)
+                    self.root.after(0, lambda: (
+                        it["pbar"].config(value=98),
+                        it["meta"].config(text=f"{fmt.upper()} · 변환 중...")
+                    ))
+
+            def pp_hook(d):
+                if d["status"] == "finished":
+                    fp = d.get("info_dict", {}).get("filepath")
+                    if fp:
+                        downloaded_files.append(fp)
+
+            outtmpl = os.path.join(save_path, "%(title)s.%(ext)s")
+            if fmt == "mp3":
+                extra = {"format": "bestaudio[ext=m4a]/bestaudio/best", "outtmpl": outtmpl,
+                         "progress_hooks": [hook],
+                         "postprocessors": [{"key": "FFmpegExtractAudio",
+                                             "preferredcodec": "mp3", "preferredquality": "192"}]}
+            elif fmt in ("webm", "mkv"):
+                extra = {"format": "bestvideo+bestaudio/best", "outtmpl": outtmpl,
+                         "progress_hooks": [hook], "merge_output_format": fmt}
+            else:
+                extra = {"format": quality_map.get(quality, h264_fmt(None)),
+                         "outtmpl": outtmpl, "progress_hooks": [hook],
+                         "merge_output_format": "mp4",
+                         "postprocessor_args": {"ffmpeg": ["-c:v", "copy", "-c:a", "copy", "-movflags", "+faststart"]}}
+
+            opts = _make_opts(extra)
+            opts["postprocessor_hooks"] = [pp_hook]
+
+            try:
+                try:
+                    with yt_dlp.YoutubeDL(opts) as ydl:
+                        ydl.download([url])
+                except Exception as first_ex:
+                    if "403" in str(first_ex) or "Forbidden" in str(first_ex):
+                        self._log("403 감지: 대체 클라이언트로 재시도 중...", "warn")
+                        fallback_opts = dict(opts)
+                        fallback_opts["extractor_args"] = {"youtube": {"player_client": ["android_vr", "ios", "web"]}}
+                        try:
+                            with yt_dlp.YoutubeDL(fallback_opts) as ydl:
+                                ydl.download([url])
+                        except Exception as second_ex:
+                            if "403" in str(second_ex) or "Forbidden" in str(second_ex):
+                                last_err = second_ex
+                                for browser in ("edge", "chrome"):
+                                    try:
+                                        self._log(f"403 지속: {browser} 브라우저 쿠키로 재시도 중...", "warn")
+                                        cookie_opts = dict(opts)
+                                        cookie_opts["cookiesfrombrowser"] = (browser,)
+                                        with yt_dlp.YoutubeDL(cookie_opts) as ydl:
+                                            ydl.download([url])
+                                        last_err = None
+                                        break
+                                    except Exception as ce:
+                                        last_err = ce
+                                if last_err is not None:
+                                    raise last_err
+                            else:
+                                raise
+                    else:
                         raise
-                    self._log(f"실패 ({url}): {err}", "err")
-                    self.root.after(0, lambda it=item, e=err: (
-                        it["pbar"].config(value=0),
-                        it["meta"].config(text=f"실패: {e[:45]}", fg=RED),
+
+                saved = []
+                for final_filename in dict.fromkeys(downloaded_files):
+                    normalized_filename = unicodedata.normalize('NFC', final_filename)
+                    if final_filename != normalized_filename and os.path.exists(final_filename):
+                        try:
+                            os.rename(final_filename, normalized_filename)
+                            final_filename = normalized_filename
+                        except OSError:
+                            pass
+                    saved.append(final_filename)
+                item["files"] = saved
+
+                self.root.after(0, lambda it=item: (
+                    it["pbar"].config(value=100),
+                    it["meta"].config(text=f"{fmt.upper()} · 완료", fg=GREEN),
+                    it["open_btn"].config(state="normal", fg=GREEN)
+                ))
+                self._log(f"완료: {url}", "ok")
+            except Exception as item_ex:
+                err = re.sub(r'\x1b\[[0-9;]*m', '', str(item_ex))
+                if "취소" in err or "DownloadCancelled" in err or "cancelled" in err.lower():
+                    self.root.after(0, lambda it=item: (
+                        it["meta"].config(text=f"{fmt.upper()} · 취소됨", fg=AMBER),
                         it["retry_btn"].pack(side="right", padx=(6, 0))
                     ))
+                    return
+                self._log(f"실패 ({url}): {err}", "err")
+                self.root.after(0, lambda it=item, e=err: (
+                    it["pbar"].config(value=0),
+                    it["meta"].config(text=f"실패: {e[:45]}", fg=RED),
+                    it["retry_btn"].pack(side="right", padx=(6, 0))
+                ))
+
+        try:
+            workers = max(1, min(4, int(self.cfg_max_workers.get())))
+            self.root.after(0, lambda t=len(items), w=workers: self._set_status(f"다운로드 중 ({t}개, 동시 {w}스레드)", AMBER))
+            with ThreadPoolExecutor(max_workers=workers) as executor:
+                futures = [executor.submit(download_one, it) for it in items]
+                for fut in as_completed(futures):
+                    fut.result()
 
             self._set_status("작업 완료", GREEN)
             if self.cfg_sound_done.get() and os.name == "nt":
