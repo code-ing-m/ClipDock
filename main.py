@@ -1,7 +1,7 @@
 import sys, os, multiprocessing, threading, subprocess, re, unicodedata
 import urllib.request, json, io
 
-CURRENT_VERSION = "v1.1.0"
+CURRENT_VERSION = "v1.2.0"
 
 def _parse_ver(v: str):
     nums = [int(x) for x in re.findall(r'\d+', v or "")]
@@ -112,9 +112,18 @@ def _create_icon(kind: str, color: str = TEXT, size: int = 16):
         d.rectangle([m, m+2, size-m, size-m-2], outline=color, width=2)
         d.polygon([(m+5, m+5), (m+5, size-m-5), (size-m-4, size//2)], fill=color)
     elif kind == "settings":
-        cx, cy = size // 2, size // 2
-        d.ellipse([m+2, m+2, size-m-2, size-m-2], outline=color, width=2)
-        d.ellipse([cx-2, cy-2, cx+2, cy+2], fill=color)
+        import math
+        cx, cy = size / 2, size / 2
+        r_out, r_in = size * 0.42, size * 0.28
+        for i in range(8):
+            ang = math.radians(i * 45)
+            x1 = cx + (r_out + 1) * math.cos(ang)
+            y1 = cy + (r_out + 1) * math.sin(ang)
+            x2 = cx + (r_in - 1) * math.cos(ang)
+            y2 = cy + (r_in - 1) * math.sin(ang)
+            d.line([x2, y2, x1, y1], fill=color, width=2)
+        d.ellipse([cx - r_in, cy - r_in, cx + r_in, cy + r_in], outline=color, width=2)
+        d.ellipse([cx - 2, cy - 2, cx + 2, cy + 2], fill=color)
     return ImageTk.PhotoImage(img)
 
 
@@ -156,8 +165,10 @@ class YouTubeDownloaderApp:
         self.cfg_sound_done = tk.BooleanVar(value=True)
         self.cfg_prefer_h264 = tk.BooleanVar(value=True)
         self.cfg_playlist_sub = tk.BooleanVar(value=False)
+        self.cfg_light_mode = tk.BooleanVar(value=False)
 
         self._load_config()
+        self._apply_palette()
         self._init_icons()
         self._build_ui()
         if not self._log_visible:
@@ -165,10 +176,37 @@ class YouTubeDownloaderApp:
             self._toggle_log_panel()
         self._center_window()
 
+        self.root.bind("<Control-v>", self._on_global_paste)
+        self.root.bind("<Control-V>", self._on_global_paste)
+
         self.paste_btn.config(state="disabled")
         self.dl_btn.config(state="disabled")
         self._set_status("모듈을 로딩 중입니다...", AMBER)
         threading.Thread(target=self._load_modules, daemon=True).start()
+
+    def _apply_palette(self):
+        global BG, SURFACE, CARD, CARD2, HOVER, TEXT, TEXT2, BORDER, INPUT
+        if self.cfg_light_mode.get():
+            BG      = "#f3f4f6"
+            SURFACE = "#ffffff"
+            CARD    = "#ffffff"
+            CARD2   = "#e5e7eb"
+            HOVER   = "#d1d5db"
+            TEXT    = "#111827"
+            TEXT2   = "#4b5563"
+            BORDER  = "#d1d5db"
+            INPUT   = "#f9fafb"
+        else:
+            BG      = "#0b0c10"
+            SURFACE = "#12131a"
+            CARD    = "#181a24"
+            CARD2   = "#212432"
+            HOVER   = "#2a2e40"
+            TEXT    = "#f3f4f6"
+            TEXT2   = "#9ca3af"
+            BORDER  = "#272a3a"
+            INPUT   = "#101118"
+        self.root.configure(bg=BG)
 
     def _init_icons(self):
         for name, col in [
@@ -357,6 +395,8 @@ class YouTubeDownloaderApp:
                     self.cfg_prefer_h264.set(cfg["prefer_h264"])
                 if isinstance(cfg.get("playlist_sub"), bool):
                     self.cfg_playlist_sub.set(cfg["playlist_sub"])
+                if isinstance(cfg.get("light_mode"), bool):
+                    self.cfg_light_mode.set(cfg["light_mode"])
         except Exception:
             pass
 
@@ -372,6 +412,7 @@ class YouTubeDownloaderApp:
                 "sound_done": self.cfg_sound_done.get(),
                 "prefer_h264": self.cfg_prefer_h264.get(),
                 "playlist_sub": self.cfg_playlist_sub.get(),
+                "light_mode": self.cfg_light_mode.get(),
             }
             with open(self._config_path(), "w", encoding="utf-8") as f:
                 json.dump(cfg, f, ensure_ascii=False, indent=2)
@@ -662,7 +703,7 @@ class YouTubeDownloaderApp:
             pages[key].pack(fill="both", expand=True)
             tab_btns[key].config(bg=CARD2, fg=TEXT)
 
-        def add_toggle(parent, label, var, desc=""):
+        def add_toggle(parent, label, var, desc="", on_change=None):
             row = tk.Frame(parent, bg=CARD, pady=8)
             row.pack(fill="x")
             left = tk.Frame(row, bg=CARD)
@@ -670,16 +711,39 @@ class YouTubeDownloaderApp:
             tk.Label(left, text=label, font=F_LABEL, bg=CARD, fg=TEXT, anchor="w").pack(fill="x")
             if desc:
                 tk.Label(left, text=desc, font=F_TINY, bg=CARD, fg=TEXT2, anchor="w").pack(fill="x")
-            chk = tk.Checkbutton(
-                row, variable=var, bg=CARD, fg=ACCENT2, selectcolor=INPUT,
-                activebackground=CARD, activeforeground=ACCENT2, bd=0,
-                command=self._save_config)
-            chk.pack(side="right")
+
+            sw = tk.Canvas(row, width=42, height=22, bg=CARD, highlightthickness=0, cursor="hand2")
+            sw.pack(side="right", padx=(8, 0))
+
+            def draw_sw():
+                sw.delete("all")
+                on = var.get()
+                track_col = ACCENT2 if on else BORDER
+                sw.create_oval(2, 2, 20, 20, fill=track_col, outline=track_col)
+                sw.create_oval(22, 2, 40, 20, fill=track_col, outline=track_col)
+                sw.create_rectangle(11, 2, 31, 20, fill=track_col, outline=track_col)
+                kx = 22 if on else 4
+                sw.create_oval(kx, 4, kx + 14, 18, fill="#ffffff", outline="#ffffff")
+
+            def toggle_sw(e=None):
+                var.set(not var.get())
+                draw_sw()
+                self._save_config()
+                if on_change:
+                    on_change()
+
+            sw.bind("<Button-1>", toggle_sw)
+            draw_sw()
 
         # 일반 페이지
         p_gen = tk.Frame(content, bg=CARD)
         tk.Label(p_gen, text="일반", font=F_TITLE, bg=CARD, fg=TEXT, anchor="w").pack(fill="x", pady=(0, 14))
         add_toggle(p_gen, "앱 시작 시 새 버전 자동 확인", self.cfg_auto_update, "GitHub Releases에서 최신 버전을 확인합니다.")
+        add_toggle(
+            p_gen, "화이트(라이트) 모드", self.cfg_light_mode,
+            "변경 후 앱을 다시 시작하면 전체 테마가 적용됩니다.",
+            on_change=lambda: messagebox.showinfo("테마 변경", "화이트/다크 모드 설정이 저장되었습니다.\n앱을 다시 시작하면 새 테마가 적용됩니다.")
+        )
         pages["general"] = p_gen
 
         # 고급 설정 페이지
@@ -948,6 +1012,10 @@ class YouTubeDownloaderApp:
         if p and os.path.isdir(p):
             os.startfile(p)
 
+    def _on_global_paste(self, event=None):
+        if self.root.focus_get() == self.url_entry:
+            return
+        self._paste_and_download()
     def _paste_and_download(self):
         if self.is_running:
             messagebox.showwarning("작업 중", "현재 다운로드가 진행 중입니다.")
@@ -1113,6 +1181,38 @@ class YouTubeDownloaderApp:
 
         threading.Thread(target=worker, daemon=True).start()
 
+    def _send_windows_toast(self, title: str, msg: str):
+        if os.name != "nt":
+            return
+        try:
+            from winotify import Notification
+            ico = get_icon_path("icon.ico")
+            toast = Notification(
+                app_id="ClipDock",
+                title=title,
+                msg=msg,
+                icon=ico if os.path.exists(ico) else ""
+            )
+            toast.show()
+            return
+        except Exception:
+            pass
+        ps_script = (
+            "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null;"
+            "$t = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02);"
+            f"$t.GetElementsByTagName('text')[0].AppendChild($t.CreateTextNode('{title}')) > $null;"
+            f"$t.GetElementsByTagName('text')[1].AppendChild($t.CreateTextNode('{msg}')) > $null;"
+            "$n = [Windows.UI.Notifications.ToastNotification]::new($t);"
+            "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('ClipDock').Show($n);"
+        )
+        try:
+            subprocess.Popen(
+                ["powershell", "-NoProfile", "-Command", ps_script],
+                creationflags=subprocess.CREATE_NO_WINDOW
+            )
+        except Exception:
+            pass
+
     def _worker(self, items, save_path, fmt, quality):
         def h264_fmt(max_h):
             h = f"[height<={max_h}]" if max_h else ""
@@ -1273,7 +1373,7 @@ class YouTubeDownloaderApp:
                 except Exception:
                     pass
             if self.cfg_notify_done.get():
-                self.root.after(0, lambda cnt=len(items): messagebox.showinfo("다운로드 완료", f"총 {cnt}개 항목의 다운로드가 완료되었습니다."))
+                self._send_windows_toast("ClipDock 다운로드 완료", f"총 {len(items)}개 항목의 다운로드가 완료되었습니다.")
 
         except Exception as ex:
             err = re.sub(r'\x1b\[[0-9;]*m', '', str(ex))
