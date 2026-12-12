@@ -2,7 +2,7 @@ import sys, os, multiprocessing, threading, subprocess, re, unicodedata
 import urllib.request, json, io
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-CURRENT_VERSION = "v1.2.2"
+CURRENT_VERSION = "v1.2.3"
 
 def _parse_ver(v: str):
     nums = [int(x) for x in re.findall(r'\d+', v or "")]
@@ -266,9 +266,12 @@ class YouTubeDownloaderApp:
         self._log("모듈 및 FFmpeg 준비됨", "info")
         self._check_for_updates()
 
-    def _check_for_updates(self):
-        if not is_frozen() or not self.cfg_auto_update.get():
+    def _check_for_updates(self, manual: bool = False):
+        if not manual and (not is_frozen() or not self.cfg_auto_update.get()):
             return
+        if manual:
+            self._set_status("새 버전 확인 중...", AMBER)
+
         def checker():
             try:
                 req = urllib.request.Request("https://api.github.com/repos/code-ing-m/ClipDock/releases/latest")
@@ -281,10 +284,24 @@ class YouTubeDownloaderApp:
                             if asset.get("name", "").endswith(".zip"):
                                 zip_url = asset.get("browser_download_url")
                                 break
-                        if zip_url:
+                        if zip_url and is_frozen():
                             self.root.after(0, lambda v=latest_ver, u=zip_url: self._prompt_update(v, u))
-            except Exception:
-                pass
+                        elif manual:
+                            self.root.after(0, lambda v=latest_ver: messagebox.showinfo(
+                                "업데이트 알림",
+                                f"새 버전({v})이 있습니다! (현재: {CURRENT_VERSION})\nGitHub Releases에서 다운로드할 수 있습니다."
+                            ))
+                    elif manual:
+                        self.root.after(0, lambda: (
+                            self._set_status("최신 버전입니다.", GREEN),
+                            messagebox.showinfo("업데이트 확인", f"현재 최신 버전({CURRENT_VERSION})을 사용 중입니다.")
+                        ))
+            except Exception as ex:
+                if manual:
+                    self.root.after(0, lambda e=str(ex): (
+                        self._set_status("업데이트 확인 실패", RED),
+                        messagebox.showerror("업데이트 확인 실패", f"버전 정보를 불러오지 못했습니다:\n{e}")
+                    ))
         threading.Thread(target=checker, daemon=True).start()
 
     def _prompt_update(self, version, zip_url):
@@ -757,6 +774,15 @@ class YouTubeDownloaderApp:
             "라이트 테마와 다크 테마를 즉시 전환합니다.",
             on_change=lambda: self._switch_theme_live(win)
         )
+        upd_row = tk.Frame(p_gen, bg=CARD, pady=12)
+        upd_row.pack(fill="x")
+        tk.Label(upd_row, text=f"현재 버전: {CURRENT_VERSION}", font=F_SMALL, bg=CARD, fg=TEXT2).pack(side="left")
+        tk.Button(
+            upd_row, text="새 버전 확인", font=F_SMALL, bg=ACCENT, fg=TEXT,
+            activebackground=ACCENT2, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=12, pady=5, bd=0,
+            command=lambda: self._check_for_updates(manual=True)
+        ).pack(side="right")
         pages["general"] = p_gen
 
         # 고급 설정 페이지
