@@ -1,7 +1,7 @@
 import sys, os, multiprocessing, threading, subprocess, re, unicodedata
 import urllib.request, json, io
 
-CURRENT_VERSION = "v1.0.7"
+CURRENT_VERSION = "v1.0.8"
 
 def _parse_ver(v: str):
     nums = [int(x) for x in re.findall(r'\d+', v or "")]
@@ -294,19 +294,19 @@ class YouTubeDownloaderApp:
 
             urllib.request.urlretrieve(zip_url, zip_path, reporthook=reporthook)
 
-            bat_path = os.path.join(temp_dir, "update_clipdock.bat")
+            bat_path = os.path.join(tempfile.gettempdir(), f"update_clipdock_{os.getpid()}.bat")
             current_dir = os.path.dirname(os.path.abspath(sys.executable)) if is_frozen() else os.path.dirname(os.path.abspath(__file__))
 
             with open(bat_path, "w", encoding="utf-8") as f:
                 f.write("@echo off\n")
-                f.write("timeout /t 2 /nobreak > nul\n")
-                f.write(f'powershell -command "Expand-Archive -Force \'{zip_path}\' \'{extract_dir}\'"\n')
+                f.write("ping 127.0.0.1 -n 3 > nul\n")
+                f.write(f'powershell -NoProfile -Command "Expand-Archive -Force \'{zip_path}\' \'{extract_dir}\'"\n')
                 f.write(f'if exist "{extract_dir}\\ClipDock\\*" (xcopy /y /e /q "{extract_dir}\\ClipDock\\*" "{current_dir}\\") else (xcopy /y /e /q "{extract_dir}\\*" "{current_dir}\\")\n')
                 f.write(f'rd /s /q "{temp_dir}"\n')
                 f.write(f'start "" "{sys.executable}"\n')
                 f.write('del "%~f0"\n')
 
-            subprocess.Popen(bat_path, shell=True)
+            subprocess.Popen(["cmd", "/c", bat_path], creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
             os._exit(0)
         except Exception as e:
             err_msg = str(e)
