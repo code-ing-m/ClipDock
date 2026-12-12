@@ -2,7 +2,7 @@
 import urllib.request, json, io
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-CURRENT_VERSION = "v1.3.2"
+CURRENT_VERSION = "v1.3.3"
 
 def _parse_ver(v: str):
     nums = [int(x) for x in re.findall(r'\d+', v or "")]
@@ -1246,24 +1246,41 @@ class YouTubeDownloaderApp:
             def expand_worker():
                 expanded = []
                 flat_opts = {"quiet": True, "no_warnings": True, "extract_flat": "in_playlist"}
-                try:
-                    with yt_dlp.YoutubeDL(flat_opts) as ydl:
-                        for u in urls:
-                            info = ydl.extract_info(u, download=False)
-                            if info and "entries" in info:
-                                for entry in info["entries"]:
-                                    if not entry:
-                                        continue
-                                    vid_url = entry.get("url") or entry.get("webpage_url")
-                                    if vid_url:
+
+                def collect_entries(ydl, target_url, depth=0):
+                    if depth > 2:
+                        return
+                    info = ydl.extract_info(target_url, download=False)
+                    if not info:
+                        return
+                    if "entries" in info:
+                        for entry in info["entries"]:
+                            if not entry:
+                                continue
+                            if "entries" in entry or entry.get("_type") == "playlist":
+                                sub_url = entry.get("url") or entry.get("webpage_url")
+                                if sub_url:
+                                    collect_entries(ydl, sub_url, depth + 1)
+                            else:
+                                vid_url = entry.get("url") or entry.get("webpage_url")
+                                if vid_url:
+                                    if re.search(r'/(videos|shorts|streams|live)(\?|$)', vid_url):
+                                        collect_entries(ydl, vid_url, depth + 1)
+                                    else:
                                         if not vid_url.startswith("http"):
                                             vid_url = f"https://www.youtube.com/watch?v={vid_url}"
                                         expanded.append(vid_url)
-                            else:
-                                expanded.append(u)
+                    else:
+                        expanded.append(target_url)
+
+                try:
+                    with yt_dlp.YoutubeDL(flat_opts) as ydl:
+                        for u in urls:
+                            collect_entries(ydl, u)
                 except Exception as ex:
                     self._log(f"목록 추출 실패, 원본 URL로 진행: {ex}", "warn")
-                    expanded = urls
+                    if not expanded:
+                        expanded = urls
 
                 def on_done():
                     self.paste_btn.config(state="normal")
