@@ -2,7 +2,7 @@
 import urllib.request, json, io
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-CURRENT_VERSION = "v1.3.1"
+CURRENT_VERSION = "v1.3.2"
 
 def _parse_ver(v: str):
     nums = [int(x) for x in re.findall(r'\d+', v or "")]
@@ -779,11 +779,10 @@ class YouTubeDownloaderApp:
         p_gen = tk.Frame(content, bg=CARD)
         tk.Label(p_gen, text="일반", font=F_TITLE, bg=CARD, fg=TEXT, anchor="w").pack(fill="x", pady=(0, 14))
         add_toggle(p_gen, "앱 시작 시 새 버전 자동 확인", self.cfg_auto_update, "GitHub Releases에서 최신 버전을 확인합니다.")
-        self.cfg_log_var.set(self._log_visible)
         add_toggle(
-            p_gen, "실행 로그 패널 표시", self.cfg_log_var,
-            "우측에 실시간 실행 로그 창을 표시합니다. (기본값: OFF)",
-            on_change=lambda: self._toggle_log_panel()
+            p_gen, "실행 로그 기능 사용", self.cfg_log_var,
+            "상단 툴바에 로그 버튼을 표시합니다. (기본값: OFF)",
+            on_change=lambda: self._set_log_feature(self.cfg_log_var.get())
         )
 
         # 화면 테마 선택 (다크 / 화이트 버튼)
@@ -899,16 +898,23 @@ class YouTubeDownloaderApp:
             self.url_bar.pack(fill="x", after=self.root.winfo_children()[0].winfo_children()[1])
             self._url_bar_visible = True
 
+    def _set_log_feature(self, enabled: bool):
+        if enabled:
+            self.log_toggle_btn.pack(side="right", padx=(6, 0), before=self.upgrade_btn)
+        else:
+            self.log_toggle_btn.pack_forget()
+            if self._log_visible:
+                self._toggle_log_panel()
+
     def _toggle_log_panel(self):
         if self._log_visible:
             self.log_card.grid_remove()
             self.body.grid_columnconfigure(1, weight=0, minsize=0)
-            self.log_toggle_btn.pack_forget()
             self._log_visible = False
+            self.log_toggle_btn.config(fg=TEXT2)
         else:
             self.body.grid_columnconfigure(1, weight=0, minsize=310)
             self.log_card.grid()
-            self.log_toggle_btn.pack(side="right", padx=(6, 0))
             self._log_visible = True
             self.log_toggle_btn.config(fg=TEXT)
 
