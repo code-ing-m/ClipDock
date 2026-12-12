@@ -4,6 +4,7 @@ AppVersion=1.0.2
 AppPublisher=ClipDock
 AppPublisherURL=https://github.com/code-ing-m/ClipDock
 DefaultDirName={autopf}\ClipDock
+PrivilegesRequired=lowest
 DefaultGroupName=ClipDock
 AllowNoIcons=yes
 OutputDir=dist
