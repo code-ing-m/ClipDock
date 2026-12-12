@@ -2,7 +2,7 @@
 import urllib.request, json, io
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-CURRENT_VERSION = "v1.3.0"
+CURRENT_VERSION = "v1.3.1"
 
 def _parse_ver(v: str):
     nums = [int(x) for x in re.findall(r'\d+', v or "")]
@@ -903,11 +903,12 @@ class YouTubeDownloaderApp:
         if self._log_visible:
             self.log_card.grid_remove()
             self.body.grid_columnconfigure(1, weight=0, minsize=0)
+            self.log_toggle_btn.pack_forget()
             self._log_visible = False
-            self.log_toggle_btn.config(fg=TEXT2)
         else:
             self.body.grid_columnconfigure(1, weight=0, minsize=310)
             self.log_card.grid()
+            self.log_toggle_btn.pack(side="right", padx=(6, 0))
             self._log_visible = True
             self.log_toggle_btn.config(fg=TEXT)
 
