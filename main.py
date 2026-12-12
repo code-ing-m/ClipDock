@@ -1,7 +1,7 @@
 import sys, os, multiprocessing, threading, subprocess, re, unicodedata
 import urllib.request, json, io
 
-CURRENT_VERSION = "v1.0.10"
+CURRENT_VERSION = "v1.1.0"
 
 def _parse_ver(v: str):
     nums = [int(x) for x in re.findall(r'\d+', v or "")]
@@ -111,6 +111,10 @@ def _create_icon(kind: str, color: str = TEXT, size: int = 16):
     elif kind == "video":
         d.rectangle([m, m+2, size-m, size-m-2], outline=color, width=2)
         d.polygon([(m+5, m+5), (m+5, size-m-5), (size-m-4, size//2)], fill=color)
+    elif kind == "settings":
+        cx, cy = size // 2, size // 2
+        d.ellipse([m+2, m+2, size-m-2, size-m-2], outline=color, width=2)
+        d.ellipse([cx-2, cy-2, cx+2, cy+2], fill=color)
     return ImageTk.PhotoImage(img)
 
 
@@ -147,6 +151,11 @@ class YouTubeDownloaderApp:
         self._items = []
         self._thumb_refs = []
         self._icons = {}
+        self.cfg_auto_update = tk.BooleanVar(value=True)
+        self.cfg_notify_done = tk.BooleanVar(value=True)
+        self.cfg_sound_done = tk.BooleanVar(value=True)
+        self.cfg_prefer_h264 = tk.BooleanVar(value=True)
+        self.cfg_playlist_sub = tk.BooleanVar(value=False)
 
         self._load_config()
         self._init_icons()
@@ -165,7 +174,7 @@ class YouTubeDownloaderApp:
         for name, col in [
             ("paste", TEXT), ("download", TEXT), ("folder", TEXT2),
             ("upgrade", ACCENT3), ("log", TEXT2), ("pause", TEXT2),
-            ("cancel", RED), ("video", TEXT2)
+            ("cancel", RED), ("video", TEXT2), ("settings", TEXT2)
         ]:
             ic = _create_icon(name, col, 15)
             if ic:
@@ -217,7 +226,7 @@ class YouTubeDownloaderApp:
         self._check_for_updates()
 
     def _check_for_updates(self):
-        if not is_frozen():
+        if not is_frozen() or not self.cfg_auto_update.get():
             return
         def checker():
             try:
@@ -338,6 +347,16 @@ class YouTubeDownloaderApp:
                     self.quality_var.set(cfg["quality"])
                 if isinstance(cfg.get("log_visible"), bool):
                     self._log_visible = cfg["log_visible"]
+                if isinstance(cfg.get("auto_update"), bool):
+                    self.cfg_auto_update.set(cfg["auto_update"])
+                if isinstance(cfg.get("notify_done"), bool):
+                    self.cfg_notify_done.set(cfg["notify_done"])
+                if isinstance(cfg.get("sound_done"), bool):
+                    self.cfg_sound_done.set(cfg["sound_done"])
+                if isinstance(cfg.get("prefer_h264"), bool):
+                    self.cfg_prefer_h264.set(cfg["prefer_h264"])
+                if isinstance(cfg.get("playlist_sub"), bool):
+                    self.cfg_playlist_sub.set(cfg["playlist_sub"])
         except Exception:
             pass
 
@@ -348,6 +367,11 @@ class YouTubeDownloaderApp:
                 "format": self.format_var.get(),
                 "quality": self.quality_var.get(),
                 "log_visible": self._log_visible,
+                "auto_update": self.cfg_auto_update.get(),
+                "notify_done": self.cfg_notify_done.get(),
+                "sound_done": self.cfg_sound_done.get(),
+                "prefer_h264": self.cfg_prefer_h264.get(),
+                "playlist_sub": self.cfg_playlist_sub.get(),
             }
             with open(self._config_path(), "w", encoding="utf-8") as f:
                 json.dump(cfg, f, ensure_ascii=False, indent=2)
@@ -448,6 +472,14 @@ class YouTubeDownloaderApp:
         self._bind_hover(self.path_btn, CARD2, HOVER)
 
         # 우측 유틸 버튼들
+        self.settings_btn = tk.Button(
+            toolbar, text="", image=self._icons.get("settings"),
+            font=F_SMALL, bg=CARD2, fg=TEXT2, activebackground=HOVER, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=9, pady=7, bd=0,
+            command=self._open_settings)
+        self.settings_btn.pack(side="right", padx=(6, 0))
+        self._bind_hover(self.settings_btn, CARD2, HOVER)
+
         self.log_toggle_btn = tk.Button(
             toolbar, text=" 로그", image=self._icons.get("log"), compound="left",
             font=F_SMALL, bg=CARD2, fg=TEXT2, activebackground=HOVER, activeforeground=TEXT,
@@ -594,6 +626,90 @@ class YouTubeDownloaderApp:
         self.log_box.tag_config("ok", foreground=GREEN)
         self.log_box.tag_config("warn", foreground=AMBER)
         self.log_box.tag_config("err", foreground=RED)
+
+    def _open_settings(self):
+        win = tk.Toplevel(self.root)
+        win.title("ClipDock 설정")
+        win.geometry("620x400")
+        win.resizable(False, False)
+        win.configure(bg=BG)
+        win.transient(self.root)
+        win.grab_set()
+        try:
+            p = get_icon_path("icon.ico")
+            if os.path.exists(p):
+                win.iconbitmap(p)
+        except Exception:
+            pass
+
+        body = tk.Frame(win, bg=BG)
+        body.pack(fill="both", expand=True)
+
+        sidebar = tk.Frame(body, bg=SURFACE, width=160)
+        sidebar.pack(side="left", fill="y")
+        sidebar.pack_propagate(False)
+
+        content = tk.Frame(body, bg=CARD, padx=24, pady=20)
+        content.pack(side="left", fill="both", expand=True)
+
+        pages = {}
+        tab_btns = {}
+
+        def show_page(key):
+            for k, f in pages.items():
+                f.pack_forget()
+                tab_btns[k].config(bg=SURFACE, fg=TEXT2)
+            pages[key].pack(fill="both", expand=True)
+            tab_btns[key].config(bg=CARD2, fg=TEXT)
+
+        def add_toggle(parent, label, var, desc=""):
+            row = tk.Frame(parent, bg=CARD, pady=8)
+            row.pack(fill="x")
+            left = tk.Frame(row, bg=CARD)
+            left.pack(side="left", fill="x", expand=True)
+            tk.Label(left, text=label, font=F_LABEL, bg=CARD, fg=TEXT, anchor="w").pack(fill="x")
+            if desc:
+                tk.Label(left, text=desc, font=F_TINY, bg=CARD, fg=TEXT2, anchor="w").pack(fill="x")
+            chk = tk.Checkbutton(
+                row, variable=var, bg=CARD, fg=ACCENT2, selectcolor=INPUT,
+                activebackground=CARD, activeforeground=ACCENT2, bd=0,
+                command=self._save_config)
+            chk.pack(side="right")
+
+        # 일반 페이지
+        p_gen = tk.Frame(content, bg=CARD)
+        tk.Label(p_gen, text="일반", font=F_TITLE, bg=CARD, fg=TEXT, anchor="w").pack(fill="x", pady=(0, 14))
+        add_toggle(p_gen, "앱 시작 시 새 버전 자동 확인", self.cfg_auto_update, "GitHub Releases에서 최신 버전을 확인합니다.")
+        pages["general"] = p_gen
+
+        # 고급 설정 페이지
+        p_adv = tk.Frame(content, bg=CARD)
+        tk.Label(p_adv, text="고급 설정", font=F_TITLE, bg=CARD, fg=TEXT, anchor="w").pack(fill="x", pady=(0, 14))
+        add_toggle(p_adv, "H.264 코덱 우선 사용 (호환성)", self.cfg_prefer_h264, "MP4 다운로드 시 대부분의 플레이어와 호환되는 코덱을 우선합니다.")
+        add_toggle(p_adv, "재생목록/채널 하위 폴더 생성", self.cfg_playlist_sub, "여러 영상을 받을 때 저장 경로 아래에 정리합니다.")
+        pages["advanced"] = p_adv
+
+        # 알림 페이지
+        p_noti = tk.Frame(content, bg=CARD)
+        tk.Label(p_noti, text="알림", font=F_TITLE, bg=CARD, fg=TEXT, anchor="w").pack(fill="x", pady=(0, 14))
+        add_toggle(p_noti, "다운로드 완료 시 알림창 표시", self.cfg_notify_done, "모든 대기열 작업이 끝나면 완료 알림을 띄웁니다.")
+        add_toggle(p_noti, "완료 시 알림음 재생", self.cfg_sound_done, "Windows 기본 알림음을 함께 재생합니다.")
+        pages["notify"] = p_noti
+
+        for key, title in [("general", "일반"), ("advanced", "고급 설정"), ("notify", "알림")]:
+            b = tk.Button(
+                sidebar, text=f"  {title}", font=F_LABEL, bg=SURFACE, fg=TEXT2,
+                activebackground=CARD2, activeforeground=TEXT, anchor="w",
+                relief="flat", cursor="hand2", padx=14, pady=10, bd=0,
+                command=lambda k=key: show_page(k))
+            b.pack(fill="x", padx=8, pady=(8 if key == "general" else 2, 2))
+            tab_btns[key] = b
+
+        show_page("general")
+        win.update_idletasks()
+        rx = self.root.winfo_x() + (self.root.winfo_width() - 620) // 2
+        ry = self.root.winfo_y() + (self.root.winfo_height() - 400) // 2
+        win.geometry(f"+{rx}+{ry}")
 
     def _toggle_url_bar(self):
         if self._url_bar_visible:
@@ -1150,6 +1266,14 @@ class YouTubeDownloaderApp:
                     ))
 
             self._set_status("작업 완료", GREEN)
+            if self.cfg_sound_done.get() and os.name == "nt":
+                try:
+                    import winsound
+                    winsound.MessageBeep(winsound.MB_ICONASTERISK)
+                except Exception:
+                    pass
+            if self.cfg_notify_done.get():
+                self.root.after(0, lambda cnt=len(items): messagebox.showinfo("다운로드 완료", f"총 {cnt}개 항목의 다운로드가 완료되었습니다."))
 
         except Exception as ex:
             err = re.sub(r'\x1b\[[0-9;]*m', '', str(ex))
