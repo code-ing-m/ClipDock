@@ -1,8 +1,8 @@
-import sys, os, multiprocessing, threading, subprocess, re, unicodedata
+﻿import sys, os, multiprocessing, threading, subprocess, re, unicodedata
 import urllib.request, json, io
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-CURRENT_VERSION = "v1.2.3"
+CURRENT_VERSION = "v1.2.4"
 
 def _parse_ver(v: str):
     nums = [int(x) for x in re.findall(r'\d+', v or "")]
@@ -1044,10 +1044,13 @@ class YouTubeDownloaderApp:
                 im = Image.open(io.BytesIO(raw)).convert("RGBA").resize((64, 36), Image.LANCZOS)
                 tk_normal = ImageTk.PhotoImage(im)
 
-                # 호버 시 재생 버튼 오버레이 이미지 생성
-                overlay = Image.new("RGBA", (64, 36), (0, 0, 0, 120))
+                # 호버 시 4x 슈퍼샘플링으로 깔끔한 원형 재생 버튼 오버레이 생성
+                overlay = Image.new("RGBA", (256, 144), (0, 0, 0, 110))
                 d = ImageDraw.Draw(overlay)
-                d.polygon([(26, 10), (26, 26), (42, 18)], fill=(255, 255, 255, 235))
+                cx, cy, r = 128, 72, 42
+                d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(20, 20, 28, 200), outline=(255, 255, 255, 220), width=5)
+                d.polygon([(cx - 14, cy - 22), (cx - 14, cy + 22), (cx + 24, cy)], fill=(255, 255, 255, 245))
+                overlay = overlay.resize((64, 36), Image.LANCZOS)
                 im_play = Image.alpha_composite(im, overlay)
                 tk_play = ImageTk.PhotoImage(im_play)
 
@@ -1302,7 +1305,7 @@ class YouTubeDownloaderApp:
 
         threading.Thread(target=worker, daemon=True).start()
 
-    def _send_windows_toast(self, title: str, msg: str):
+    def _send_windows_toast(self, title: str, msg: str, file_path: str = ""):
         if os.name != "nt":
             return
         try:
@@ -1314,8 +1317,11 @@ class YouTubeDownloaderApp:
                 app_id="ClipDock",
                 title=title,
                 msg=msg,
-                icon=ico if os.path.exists(ico) else ""
+                icon=ico if os.path.exists(ico) else "",
+                launch=sys.executable if is_frozen() else ""
             )
+            if file_path and os.path.exists(file_path):
+                toast.add_actions(label="다운로드 항목 재생", launch=file_path)
             toast.show()
             return
         except Exception:
@@ -1508,7 +1514,12 @@ class YouTubeDownloaderApp:
                 except Exception:
                     pass
             if self.cfg_notify_done.get():
-                self._send_windows_toast("ClipDock 다운로드 완료", f"총 {len(items)}개 항목의 다운로드가 완료되었습니다.")
+                first_file = ""
+                for it in items:
+                    if it.get("files"):
+                        first_file = it["files"][0]
+                        break
+                self._send_windows_toast("ClipDock 다운로드 완료", f"총 {len(items)}개 항목의 다운로드가 완료되었습니다.", first_file)
 
         except Exception as ex:
             err = re.sub(r'\x1b\[[0-9;]*m', '', str(ex))
