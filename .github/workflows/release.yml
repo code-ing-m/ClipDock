@@ -26,7 +26,7 @@ jobs:
 
       - name: Build EXE (onefile)
         run: |
-          pyinstaller --noconfirm --onefile --windowed --name "ClipDock" --icon="icon.ico" --add-data "icon.ico;." main.py
+          pyinstaller --noconfirm --onefile --windowed --name "ClipDock" --icon="icon.ico" --add-data "icon.ico;." --add-data "icon.png;." main.py
 
       - name: Package Auto-Update ZIP
         shell: pwsh
