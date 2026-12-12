@@ -2,7 +2,7 @@
 import urllib.request, json, io
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-CURRENT_VERSION = "v1.3.6"
+CURRENT_VERSION = "v1.3.7"
 
 def _parse_ver(v: str):
     nums = [int(x) for x in re.findall(r'\d+', v or "")]
@@ -749,6 +749,12 @@ class YouTubeDownloaderApp:
             bg=INPUT, fg=TEXT, insertbackground=TEXT, relief="flat",
             highlightbackground=BORDER, highlightthickness=1, width=24)
         search_entry.pack(side="left", padx=(0, 8), ipady=2)
+        search_entry.bind("<Escape>", lambda e: self.root.focus_set())
+        self.root.bind("<Button-1>", lambda e: (
+            self.root.focus_set()
+            if not isinstance(e.widget, (tk.Entry, tk.Text, ttk.Combobox))
+            else None
+        ), add="+")
 
         tk.Button(
             action_bar, text="완료 정리", font=F_TINY, bg=CARD2, fg=TEXT2,
