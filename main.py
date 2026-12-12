@@ -2,7 +2,7 @@ import sys, os, multiprocessing, threading, subprocess, re, unicodedata
 import urllib.request, json, io
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-CURRENT_VERSION = "v1.2.1"
+CURRENT_VERSION = "v1.2.2"
 
 def _parse_ver(v: str):
     nums = [int(x) for x in re.findall(r'\d+', v or "")]
@@ -604,6 +604,13 @@ class YouTubeDownloaderApp:
             b.pack(side="left", padx=(0, 4))
             self._tab_btns[key] = b
 
+        self.clear_all_btn = tk.Button(
+            tab_bar, text="전체 삭제", font=F_SMALL, bg=CARD2, fg=TEXT2,
+            activebackground=RED, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=8, pady=4, bd=0,
+            command=self._show_clear_all_menu)
+        self.clear_all_btn.pack(side="right", padx=(4, 0))
+
         self.cancel_btn = tk.Button(
             tab_bar, text=" 취소", image=self._icons.get("cancel"), compound="left",
             font=F_SMALL, bg=CARD2, fg=TEXT2, activebackground=RED, activeforeground=TEXT,
@@ -874,28 +881,92 @@ class YouTubeDownloaderApp:
             relief="flat", cursor="hand2", padx=8, pady=4, bd=0)
         # 실패 시에만 pack
 
+        pause_btn = tk.Button(
+            card, text="일시중지", font=F_TINY, bg=CARD2, fg=TEXT2,
+            activebackground=BORDER, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=7, pady=4, bd=0)
+        pause_btn.pack(side="right", padx=(6, 0))
+
         del_btn = tk.Button(
             card, text="✕", font=F_TINY, bg=CARD2, fg=TEXT2,
             activebackground=RED, activeforeground=TEXT,
             relief="flat", cursor="hand2", padx=6, pady=4, bd=0)
         del_btn.pack(side="right", padx=(6, 0))
 
+        p_ev = threading.Event()
+        p_ev.set()
+        c_ev = threading.Event()
+
         item = {
             "url": url, "kind": kind, "fmt": fmt, "quality": quality, "save_path": save_path,
             "frame": card, "thumb": thumb_lbl, "title": title_lbl,
             "meta": meta_lbl, "pbar": pbar, "open_btn": open_btn,
-            "retry_btn": retry_btn, "del_btn": del_btn, "files": [],
-            "thumb_normal": None, "thumb_play": None,
+            "pause_btn": pause_btn, "retry_btn": retry_btn, "del_btn": del_btn,
+            "files": [], "thumb_normal": None, "thumb_play": None,
+            "pause_event": p_ev, "cancel_event": c_ev, "is_paused": False, "active": True,
         }
+        pause_btn.config(command=lambda it=item: self._toggle_item_pause(it))
         open_btn.config(command=lambda it=item: self._open_item_location(it))
         thumb_lbl.bind("<Enter>", lambda e, it=item: self._on_thumb_enter(it))
         thumb_lbl.bind("<Leave>", lambda e, it=item: self._on_thumb_leave(it))
         thumb_lbl.bind("<Button-1>", lambda e, it=item: self._play_item(it))
         retry_btn.config(command=lambda it=item: self._retry_item(it))
-        del_btn.config(command=lambda it=item, b=del_btn: self._show_delete_menu(it, b))
+        del_btn.config(command=lambda it=item, b=del_btn: self._on_item_x(it, b))
         self._items.insert(0, item)
         self._refresh_list_visibility()
         return item
+
+    def _show_clear_all_menu(self):
+        if not self._items:
+            return
+        menu = tk.Menu(self.root, tearoff=0, bg=CARD2, fg=TEXT, activebackground=ACCENT, activeforeground=TEXT)
+        menu.add_command(label="목록만 전체 비우기", command=lambda: self._clear_all_items(delete_files=False))
+        menu.add_command(label="목록 + 저장된 파일 모두 삭제", command=lambda: self._clear_all_items(delete_files=True))
+        try:
+            menu.tk_popup(
+                self.clear_all_btn.winfo_rootx(),
+                self.clear_all_btn.winfo_rooty() + self.clear_all_btn.winfo_height()
+            )
+        finally:
+            menu.grab_release()
+
+    def _clear_all_items(self, delete_files: bool = False):
+        for it in list(self._items):
+            if it.get("active"):
+                it["cancel_event"].set()
+                it["pause_event"].set()
+            if delete_files:
+                for fp in it.get("files", []):
+                    if fp and os.path.exists(fp):
+                        try:
+                            os.remove(fp)
+                        except OSError:
+                            pass
+            it["frame"].destroy()
+        self._items.clear()
+        self._refresh_list_visibility()
+
+    def _toggle_item_pause(self, item):
+        if not item.get("active"):
+            return
+        if item["is_paused"]:
+            item["pause_event"].set()
+            item["is_paused"] = False
+            item["pause_btn"].config(text="일시중지", fg=TEXT2)
+            item["meta"].config(text=f"{item['fmt'].upper()} · 재개됨", fg=TEXT2)
+        else:
+            item["pause_event"].clear()
+            item["is_paused"] = True
+            item["pause_btn"].config(text="재개", fg=AMBER)
+            item["meta"].config(text=f"{item['fmt'].upper()} · 일시 중지됨", fg=AMBER)
+
+    def _on_item_x(self, item, btn):
+        if item.get("active"):
+            item["cancel_event"].set()
+            item["pause_event"].set()
+            item["meta"].config(text=f"{item['fmt'].upper()} · 취소 중...", fg=AMBER)
+        else:
+            self._show_delete_menu(item, btn)
 
     def _show_delete_menu(self, item, btn):
         menu = tk.Menu(self.root, tearoff=0, bg=CARD2, fg=TEXT, activebackground=ACCENT, activeforeground=TEXT)
@@ -1046,9 +1117,6 @@ class YouTubeDownloaderApp:
                 return
             self._paste_and_download()
     def _paste_and_download(self):
-        if self.is_running:
-            messagebox.showwarning("작업 중", "현재 다운로드가 진행 중입니다.")
-            return
         try:
             clip = self.root.clipboard_get().strip()
         except Exception:
@@ -1059,8 +1127,6 @@ class YouTubeDownloaderApp:
         self._begin_urls(clip)
 
     def _start_download(self):
-        if self.is_running:
-            return
         url = self._get_url()
         if not url:
             messagebox.showwarning("URL 필요", "YouTube URL을 먼저 입력해주세요.")
@@ -1278,10 +1344,11 @@ class YouTubeDownloaderApp:
                 pass
 
             def hook(d, it=item):
-                if self._cancel_event.is_set():
+                if self._cancel_event.is_set() or it["cancel_event"].is_set():
                     raise yt_dlp.utils.DownloadCancelled("사용자 취소")
                 self._pause_event.wait()
-                if self._cancel_event.is_set():
+                it["pause_event"].wait()
+                if self._cancel_event.is_set() or it["cancel_event"].is_set():
                     raise yt_dlp.utils.DownloadCancelled("사용자 취소")
 
                 if d["status"] == "downloading":
@@ -1372,23 +1439,28 @@ class YouTubeDownloaderApp:
                             pass
                     saved.append(final_filename)
                 item["files"] = saved
+                item["active"] = False
 
                 self.root.after(0, lambda it=item: (
                     it["pbar"].config(value=100),
                     it["meta"].config(text=f"{fmt.upper()} · 완료", fg=GREEN),
+                    it["pause_btn"].pack_forget(),
                     it["open_btn"].config(state="normal", fg=GREEN)
                 ))
                 self._log(f"완료: {url}", "ok")
             except Exception as item_ex:
+                item["active"] = False
                 err = re.sub(r'\x1b\[[0-9;]*m', '', str(item_ex))
                 if "취소" in err or "DownloadCancelled" in err or "cancelled" in err.lower():
                     self.root.after(0, lambda it=item: (
+                        it["pause_btn"].pack_forget(),
                         it["meta"].config(text=f"{fmt.upper()} · 취소됨", fg=AMBER),
                         it["retry_btn"].pack(side="right", padx=(6, 0))
                     ))
                     return
                 self._log(f"실패 ({url}): {err}", "err")
                 self.root.after(0, lambda it=item, e=err: (
+                    it["pause_btn"].pack_forget(),
                     it["pbar"].config(value=0),
                     it["meta"].config(text=f"실패: {e[:45]}", fg=RED),
                     it["retry_btn"].pack(side="right", padx=(6, 0))
