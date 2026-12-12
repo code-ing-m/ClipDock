@@ -2,5 +2,13 @@
   "download_path": "C:/Users/seo/Documents",
   "format": "mp4",
   "quality": "최고 화질",
-  "log_visible": false
+  "log_visible": false,
+  "auto_update": true,
+  "notify_done": true,
+  "sound_done": true,
+  "prefer_h264": true,
+  "playlist_sub": false,
+  "light_mode": false,
+  "accent_color": "#7c3aed",
+  "max_workers": 2
 }

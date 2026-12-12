@@ -2,7 +2,7 @@
 import urllib.request, json, io
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-CURRENT_VERSION = "v1.3.4"
+CURRENT_VERSION = "v1.3.5"
 
 def _parse_ver(v: str):
     nums = [int(x) for x in re.findall(r'\d+', v or "")]
@@ -559,16 +559,18 @@ class YouTubeDownloaderApp:
             font=F_SMALL, bg=CARD2, fg=TEXT2, activebackground=HOVER, activeforeground=TEXT,
             relief="flat", cursor="hand2", padx=11, pady=7, bd=0,
             command=self._toggle_log_panel)
-        self.log_toggle_btn.pack(side="right", padx=(6, 0))
-        self._bind_hover(self.log_toggle_btn, CARD2, HOVER)
+        if self.cfg_log_var.get():
+            self.log_toggle_btn.pack(side="right", padx=(6, 0))
+            self._bind_hover(self.log_toggle_btn, CARD2, HOVER)
 
         self.upgrade_btn = tk.Button(
             toolbar, text=" 업그레이드", image=self._icons.get("upgrade"), compound="left",
             font=F_SMALL, bg=CARD2, fg=ACCENT3, activebackground=HOVER, activeforeground=TEXT,
             relief="flat", cursor="hand2", padx=11, pady=7, bd=0,
             command=self._start_self_upgrade)
-        self.upgrade_btn.pack(side="right", padx=(6, 0))
-        self._bind_hover(self.upgrade_btn, CARD2, HOVER)
+        if not is_frozen():
+            self.upgrade_btn.pack(side="right", padx=(6, 0))
+            self._bind_hover(self.upgrade_btn, CARD2, HOVER)
 
         self.url_toggle_btn = tk.Button(
             toolbar, text="직접 입력", font=F_SMALL,
@@ -900,7 +902,8 @@ class YouTubeDownloaderApp:
 
     def _set_log_feature(self, enabled: bool):
         if enabled:
-            self.log_toggle_btn.pack(side="right", padx=(6, 0), before=self.upgrade_btn)
+            anchor_btn = self.upgrade_btn if not is_frozen() else self.url_toggle_btn
+            self.log_toggle_btn.pack(side="right", padx=(6, 0), before=anchor_btn)
         else:
             self.log_toggle_btn.pack_forget()
             if self._log_visible:
