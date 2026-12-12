@@ -2,7 +2,7 @@
 import urllib.request, json, io
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-CURRENT_VERSION = "v1.3.5"
+CURRENT_VERSION = "v1.3.6"
 
 def _parse_ver(v: str):
     nums = [int(x) for x in re.findall(r'\d+', v or "")]
@@ -168,15 +168,19 @@ class YouTubeDownloaderApp:
         self.cfg_sound_done = tk.BooleanVar(value=True)
         self.cfg_prefer_h264 = tk.BooleanVar(value=True)
         self.cfg_playlist_sub = tk.BooleanVar(value=False)
+        self.cfg_subtitles = tk.BooleanVar(value=False)
         self.cfg_light_mode = tk.BooleanVar(value=False)
         self.cfg_accent = tk.StringVar(value="#7c3aed")
         self.cfg_log_var = tk.BooleanVar(value=False)
         self.cfg_max_workers = tk.IntVar(value=2)
+        self.cfg_minimize_to_tray = tk.BooleanVar(value=False)
+        self._tray_icon = None
 
         self._load_config()
         self._apply_palette()
         self._init_icons()
         self._build_ui()
+        self._load_history()
         if not self._log_visible:
             self._log_visible = True
             self._toggle_log_panel()
@@ -374,7 +378,11 @@ class YouTubeDownloaderApp:
                 f.write("@echo off\n")
                 f.write("ping 127.0.0.1 -n 3 > nul\n")
                 f.write(f'powershell -NoProfile -Command "Expand-Archive -Force \'{zip_path}\' \'{extract_dir}\'"\n')
+                f.write("set /a tries=0\n")
+                f.write(":retry\n")
+                f.write("set /a tries+=1\n")
                 f.write(f'if exist "{extract_dir}\\ClipDock\\*" (xcopy /y /e /q "{extract_dir}\\ClipDock\\*" "{current_dir}\\") else (xcopy /y /e /q "{extract_dir}\\*" "{current_dir}\\")\n')
+                f.write("if errorlevel 1 if %tries% LSS 5 (ping 127.0.0.1 -n 2 > nul & goto retry)\n")
                 f.write(f'rd /s /q "{temp_dir}"\n')
                 f.write(f'explorer.exe "{sys.executable}"\n')
                 f.write('del "%~f0"\n')
@@ -424,10 +432,20 @@ class YouTubeDownloaderApp:
                     self.cfg_prefer_h264.set(cfg["prefer_h264"])
                 if isinstance(cfg.get("playlist_sub"), bool):
                     self.cfg_playlist_sub.set(cfg["playlist_sub"])
+                if isinstance(cfg.get("subtitles"), bool):
+                    self.cfg_subtitles.set(cfg["subtitles"])
                 if isinstance(cfg.get("light_mode"), bool):
                     self.cfg_light_mode.set(cfg["light_mode"])
                 if isinstance(cfg.get("max_workers"), int) and 1 <= cfg["max_workers"] <= 4:
                     self.cfg_max_workers.set(cfg["max_workers"])
+                if isinstance(cfg.get("minimize_to_tray"), bool):
+                    self.cfg_minimize_to_tray.set(cfg["minimize_to_tray"])
+                geom = cfg.get("window_geometry")
+                if isinstance(geom, str) and "x" in geom:
+                    try:
+                        self.root.geometry(geom)
+                    except Exception:
+                        pass
         except Exception:
             pass
 
@@ -443,12 +461,61 @@ class YouTubeDownloaderApp:
                 "sound_done": self.cfg_sound_done.get(),
                 "prefer_h264": self.cfg_prefer_h264.get(),
                 "playlist_sub": self.cfg_playlist_sub.get(),
+                "subtitles": self.cfg_subtitles.get(),
                 "light_mode": self.cfg_light_mode.get(),
                 "accent_color": self.cfg_accent.get(),
                 "max_workers": self.cfg_max_workers.get(),
+                "minimize_to_tray": self.cfg_minimize_to_tray.get(),
+                "window_geometry": self.root.geometry(),
             }
             with open(self._config_path(), "w", encoding="utf-8") as f:
                 json.dump(cfg, f, ensure_ascii=False, indent=2)
+        except Exception:
+            pass
+
+    def _history_path(self):
+        base = os.path.dirname(os.path.abspath(sys.executable)) if is_frozen() else os.path.dirname(os.path.abspath(__file__))
+        return os.path.join(base, "history.json")
+
+    def _load_history(self):
+        try:
+            p = self._history_path()
+            if not os.path.exists(p):
+                return
+            with open(p, "r", encoding="utf-8") as f:
+                rows = json.load(f)
+            for row in reversed(rows[:100]):
+                it = self._add_download_item(
+                    row.get("url", ""), row.get("fmt", "mp4"),
+                    row.get("quality", "최고 화질"), row.get("save_path", self.download_path.get())
+                )
+                it["active"] = False
+                it["files"] = row.get("files", [])
+                it["title"].config(text=row.get("title") or row.get("url", ""))
+                it["pbar"].config(value=100)
+                it["meta"].config(text=f"{it['fmt'].upper()} · 완료", fg=GREEN)
+                it["pause_btn"].pack_forget()
+                it["open_btn"].config(state="normal", fg=GREEN)
+        except Exception:
+            pass
+
+    def _save_history(self):
+        try:
+            rows = []
+            for it in self._items:
+                if not it.get("active") and it.get("files"):
+                    rows.append({
+                        "url": it["url"],
+                        "title": it["title"].cget("text"),
+                        "fmt": it["fmt"],
+                        "quality": it["quality"],
+                        "save_path": it["save_path"],
+                        "files": it["files"],
+                    })
+                if len(rows) >= 100:
+                    break
+            with open(self._history_path(), "w", encoding="utf-8") as f:
+                json.dump(rows, f, ensure_ascii=False, indent=2)
         except Exception:
             pass
 
@@ -580,7 +647,23 @@ class YouTubeDownloaderApp:
         self.url_toggle_btn.pack(side="right")
         self._bind_hover(self.url_toggle_btn, CARD2, HOVER)
 
-        # 2. URL 직접 입력 바 (접기/펼치기)
+        # 2. 클립보드 자동 감지 배너 (유튜브 링크 복사 후 창 포커스 시 표시)
+        self._dismissed_clip = ""
+        self._detected_clip_url = ""
+        self.clip_banner = tk.Frame(outer, bg=CARD2, padx=16, pady=7, highlightbackground=ACCENT, highlightthickness=1)
+        self.clip_banner_lbl = tk.Label(self.clip_banner, text="", font=F_SMALL, bg=CARD2, fg=TEXT, anchor="w")
+        self.clip_banner_lbl.pack(side="left", fill="x", expand=True)
+        tk.Button(
+            self.clip_banner, text="닫기", font=F_TINY, bg=CARD, fg=TEXT2,
+            activebackground=BORDER, activeforeground=TEXT, relief="flat", cursor="hand2",
+            padx=8, pady=3, bd=0, command=self._dismiss_clip_banner).pack(side="right", padx=(6, 0))
+        tk.Button(
+            self.clip_banner, text="바로 다운로드", font=F_TINY, bg=ACCENT, fg=TEXT,
+            activebackground=ACCENT2, activeforeground=TEXT, relief="flat", cursor="hand2",
+            padx=10, pady=3, bd=0, command=self._download_clip_banner).pack(side="right")
+        self.root.bind("<FocusIn>", lambda e: self.root.after(120, self._check_clipboard_banner), add="+")
+
+        # 3. URL 직접 입력 바 (접기/펼치기)
         self.url_bar = tk.Frame(outer, bg=CARD, padx=16, pady=8, highlightbackground=BORDER, highlightthickness=1)
         hdr = tk.Frame(self.url_bar, bg=CARD)
         hdr.pack(fill="x")
@@ -623,7 +706,8 @@ class YouTubeDownloaderApp:
         tab_bar = tk.Frame(self.left_pane, bg=BG)
         tab_bar.pack(fill="x", pady=(0, 6))
         self._tab_btns = {}
-        for key, label in [("all", "전체"), ("video", "동영상"), ("audio", "오디오")]:
+        for key, label in [("all", "전체"), ("video", "동영상"), ("audio", "오디오"),
+                           ("active", "진행 중"), ("done", "완료"), ("err", "실패")]:
             b = tk.Button(
                 tab_bar, text=label, font=F_BTN,
                 bg=BG, fg=TEXT if key == "all" else TEXT2,
@@ -654,6 +738,29 @@ class YouTubeDownloaderApp:
             state="disabled", command=self._toggle_pause)
         self.pause_btn.pack(side="right")
 
+        # 검색 & 일괄 제어 바
+        action_bar = tk.Frame(self.left_pane, bg=BG)
+        action_bar.pack(fill="x", pady=(0, 6))
+        self.search_var = tk.StringVar()
+        self.search_var.trace_add("write", lambda *_: self._refresh_list_visibility())
+        tk.Label(action_bar, text="검색", font=F_TINY, bg=BG, fg=TEXT2).pack(side="left", padx=(0, 6))
+        search_entry = tk.Entry(
+            action_bar, textvariable=self.search_var, font=F_SMALL,
+            bg=INPUT, fg=TEXT, insertbackground=TEXT, relief="flat",
+            highlightbackground=BORDER, highlightthickness=1, width=24)
+        search_entry.pack(side="left", padx=(0, 8), ipady=2)
+
+        tk.Button(
+            action_bar, text="완료 정리", font=F_TINY, bg=CARD2, fg=TEXT2,
+            activebackground=BORDER, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=8, pady=3, bd=0,
+            command=self._clear_done_items).pack(side="right", padx=(4, 0))
+        tk.Button(
+            action_bar, text="실패 재시도", font=F_TINY, bg=CARD2, fg=AMBER,
+            activebackground=BORDER, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=8, pady=3, bd=0,
+            command=self._retry_all_failed).pack(side="right")
+
         # 스크롤 가능한 다운로드 목록
         list_wrap = tk.Frame(self.left_pane, bg=SURFACE, highlightbackground=BORDER, highlightthickness=1)
         list_wrap.pack(fill="both", expand=True)
@@ -669,11 +776,31 @@ class YouTubeDownloaderApp:
         scrollbar.pack(side="right", fill="y")
         self.canvas.bind_all("<MouseWheel>", lambda e: self.canvas.yview_scroll(int(-1 * (e.delta / 120)), "units"))
 
-        self.empty_label = tk.Label(
-            self.list_frame,
-            text="상단의 '링크 붙여넣기'를 누르거나 URL을 직접 입력해 다운로드를 시작하세요.",
-            font=F_SMALL, bg=SURFACE, fg=TEXT2, pady=40)
-        self.empty_label.pack(fill="x")
+        self.empty_frame = tk.Frame(self.list_frame, bg=SURFACE, pady=48, padx=24)
+        tk.Label(
+            self.empty_frame, text="다운로드 대기열이 비어 있습니다",
+            font=("맑은 고딕", 12, "bold"), bg=SURFACE, fg=TEXT).pack(pady=(0, 6))
+        tk.Label(
+            self.empty_frame,
+            text="Ctrl+V 로 링크를 바로 붙여넣거나 아래 버튼을 눌러 시작하세요.\n단일 영상 · 재생목록 · 채널 · 여러 줄 동시 입력 지원",
+            font=F_SMALL, bg=SURFACE, fg=TEXT2, justify="center").pack(pady=(0, 16))
+        empty_btns = tk.Frame(self.empty_frame, bg=SURFACE)
+        empty_btns.pack()
+        eb1 = tk.Button(
+            empty_btns, text=" 클립보드에서 바로 다운로드", image=self._icons.get("paste"), compound="left",
+            font=F_BTN, bg=ACCENT, fg=TEXT, activebackground=ACCENT2, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=14, pady=8, bd=0,
+            command=self._paste_and_download)
+        eb1.pack(side="left", padx=(0, 8))
+        self._bind_hover(eb1, ACCENT, ACCENT2)
+        eb2 = tk.Button(
+            empty_btns, text="직접 URL 입력",
+            font=F_SMALL, bg=CARD2, fg=TEXT2, activebackground=HOVER, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=12, pady=8, bd=0,
+            command=self._toggle_url_bar)
+        eb2.pack(side="left")
+        self._bind_hover(eb2, CARD2, HOVER)
+        self.empty_frame.pack(fill="x")
 
         # 하단 상태 바
         status_bar = tk.Frame(self.left_pane, bg=BG, pady=4)
@@ -786,6 +913,10 @@ class YouTubeDownloaderApp:
             "상단 툴바에 로그 버튼을 표시합니다. (기본값: OFF)",
             on_change=lambda: self._set_log_feature(self.cfg_log_var.get())
         )
+        add_toggle(
+            p_gen, "창을 닫을 때 시스템 트레이로 최소화", self.cfg_minimize_to_tray,
+            "X 버튼을 눌러도 앱이 종료되지 않고 백그라운드에서 계속 실행됩니다."
+        )
 
         # 화면 테마 선택 (다크 / 화이트 버튼)
         t_row = tk.Frame(p_gen, bg=CARD, pady=8)
@@ -852,6 +983,7 @@ class YouTubeDownloaderApp:
         w_combo.pack(side="right")
         w_combo.bind("<<ComboboxSelected>>", lambda e: self._save_config())
         add_toggle(p_adv, "H.264 코덱 우선 사용 (호환성)", self.cfg_prefer_h264, "MP4 다운로드 시 대부분의 플레이어와 호환되는 코덱을 우선합니다.")
+        add_toggle(p_adv, "자막(SRT) 함께 다운로드", self.cfg_subtitles, "한국어/영어 자막이 있는 경우 SRT 파일로 함께 저장합니다.")
         add_toggle(p_adv, "재생목록/채널 하위 폴더 생성", self.cfg_playlist_sub, "여러 영상을 받을 때 저장 경로 아래에 정리합니다.")
         pages["advanced"] = p_adv
 
@@ -929,16 +1061,64 @@ class YouTubeDownloaderApp:
 
     def _refresh_list_visibility(self):
         f = self.filter_var.get()
+        q = self.search_var.get().strip().lower() if hasattr(self, "search_var") else ""
         visible_count = 0
         for item in self._items:
             item["frame"].pack_forget()
-            if f == "all" or item["kind"] == f:
+            is_active = bool(item.get("active", False))
+            has_files = bool(item.get("files"))
+            if f == "all":
+                match_filter = True
+            elif f in ("video", "audio"):
+                match_filter = (item["kind"] == f)
+            elif f == "active":
+                match_filter = is_active
+            elif f == "done":
+                match_filter = (not is_active and has_files)
+            elif f == "err":
+                match_filter = (not is_active and not has_files)
+            else:
+                match_filter = True
+            if match_filter and q:
+                title_txt = item["title"].cget("text").lower()
+                if q not in title_txt:
+                    match_filter = False
+            if match_filter:
                 item["frame"].pack(fill="x", padx=8, pady=4)
                 visible_count += 1
         if visible_count == 0:
-            self.empty_label.pack(fill="x")
+            self.empty_frame.pack(fill="x")
         else:
-            self.empty_label.pack_forget()
+            self.empty_frame.pack_forget()
+
+    def _check_clipboard_banner(self):
+        try:
+            txt = self.root.clipboard_get().strip()
+        except Exception:
+            return
+        if not txt or txt == self._dismissed_clip:
+            return
+        first_line = txt.splitlines()[0].strip()
+        if "youtube.com/" not in first_line and "youtu.be/" not in first_line:
+            return
+        if any(it.get("url") == first_line and it.get("status") in ("wait", "dl") for it in self._items):
+            return
+        self._detected_clip_url = txt
+        preview = first_line if len(first_line) <= 62 else first_line[:59] + "..."
+        self.clip_banner_lbl.config(text=f"복사된 링크 감지: {preview}")
+        if not self.clip_banner.winfo_ismapped():
+            self.clip_banner.pack(fill="x", before=self.body)
+
+    def _dismiss_clip_banner(self):
+        self._dismissed_clip = self._detected_clip_url
+        self.clip_banner.pack_forget()
+
+    def _download_clip_banner(self):
+        txt = self._detected_clip_url
+        self._dismissed_clip = txt
+        self.clip_banner.pack_forget()
+        if txt:
+            self._enqueue_urls(txt)
 
     def _add_download_item(self, url: str, fmt: str, quality: str, save_path: str):
         kind = "audio" if fmt == "mp3" else "video"
@@ -1003,9 +1183,61 @@ class YouTubeDownloaderApp:
         thumb_lbl.bind("<Button-1>", lambda e, it=item: self._play_item(it))
         retry_btn.config(command=lambda it=item: self._retry_item(it))
         del_btn.config(command=lambda it=item, b=del_btn: self._on_item_x(it, b))
+        for w in (card, thumb_lbl, title_lbl, meta_lbl):
+            w.bind("<Button-3>", lambda e, it=item: self._show_card_context_menu(e, it))
         self._items.insert(0, item)
         self._refresh_list_visibility()
         return item
+
+    def _show_card_context_menu(self, event, item):
+        menu = tk.Menu(self.root, tearoff=0, bg=CARD2, fg=TEXT, activebackground=ACCENT, activeforeground=TEXT)
+        has_files = bool(item.get("files"))
+        is_active = bool(item.get("active", False))
+        menu.add_command(
+            label="영상 재생", state="normal" if has_files else "disabled",
+            command=lambda: self._play_item(item))
+        menu.add_command(
+            label="폴더에서 파일 선택", state="normal" if has_files else "disabled",
+            command=lambda: self._open_item_location(item))
+        menu.add_command(label="URL 복사", command=lambda: self._copy_item_url(item))
+        menu.add_separator()
+        menu.add_command(
+            label="다시 시도", state="normal" if (not is_active and not has_files) else "disabled",
+            command=lambda: self._retry_item(item))
+        menu.add_command(label="목록에서 제거", command=lambda: self._remove_item_only(item))
+        menu.add_command(label="목록 및 파일 삭제", command=lambda: self._remove_item_files(item))
+        try:
+            menu.tk_popup(event.x_root, event.y_root)
+        finally:
+            menu.grab_release()
+
+    def _copy_item_url(self, item):
+        try:
+            self.root.clipboard_clear()
+            self.root.clipboard_append(item["url"])
+            self.status_label.config(text="URL이 클립보드에 복사되었습니다.")
+        except Exception:
+            pass
+
+    def _retry_all_failed(self):
+        failed = [it for it in list(self._items) if not it.get("active", False) and not it.get("files")]
+        if not failed:
+            self.status_label.config(text="재시도할 실패 항목이 없습니다.")
+            return
+        for it in failed:
+            self._retry_item(it)
+
+    def _clear_done_items(self):
+        done_items = [it for it in list(self._items) if not it.get("active", False) and it.get("files")]
+        if not done_items:
+            self.status_label.config(text="정리할 완료 항목이 없습니다.")
+            return
+        for it in done_items:
+            it["frame"].destroy()
+            if it in self._items:
+                self._items.remove(it)
+        self._refresh_list_visibility()
+        self.status_label.config(text=f"완료 항목 {len(done_items)}개를 목록에서 정리했습니다.")
 
     def _show_clear_all_menu(self):
         if not self._items:
@@ -1040,6 +1272,10 @@ class YouTubeDownloaderApp:
                 it["pause_event"].set()
             if delete_files:
                 self._remove_item_files(it)
+            for tk_key in ("thumb_normal", "thumb_play"):
+                ref = it.get(tk_key)
+                if ref in self._thumb_refs:
+                    self._thumb_refs.remove(ref)
             it["frame"].destroy()
         self._items.clear()
         self._refresh_list_visibility()
@@ -1083,6 +1319,10 @@ class YouTubeDownloaderApp:
             self._remove_item_files(item)
         if item in self._items:
             self._items.remove(item)
+        for tk_key in ("thumb_normal", "thumb_play"):
+            ref = item.get(tk_key)
+            if ref in self._thumb_refs:
+                self._thumb_refs.remove(ref)
         item["frame"].destroy()
         self._refresh_list_visibility()
 
@@ -1418,6 +1658,16 @@ class YouTubeDownloaderApp:
             ico = get_icon_path("icon.png")
             if not os.path.exists(ico):
                 ico = get_icon_path("icon.ico")
+            if os.path.exists(ico):
+                try:
+                    from PIL import Image
+                    toast_ico = os.path.join(tempfile.gettempdir(), "clipdock_toast_96.png")
+                    if not os.path.exists(toast_ico):
+                        with Image.open(ico) as im:
+                            im.convert("RGBA").resize((96, 96), Image.Resampling.LANCZOS).save(toast_ico, "PNG")
+                    ico = toast_ico
+                except Exception:
+                    pass
             toast = Notification(
                 app_id="ClipDock",
                 title=title,
@@ -1463,30 +1713,26 @@ class YouTubeDownloaderApp:
 
             url = item["url"]
             downloaded_files = []
-
-            # 메타데이터 & 썸네일 먼저 가져오기
-            try:
-                with yt_dlp.YoutubeDL(_base_opts()) as ydl_info:
-                    info = ydl_info.extract_info(url, download=False)
-                    if info:
-                        title = info.get("title") or url
-                        uploader = info.get("uploader") or ""
-                        thumb_url = info.get("thumbnail") or ""
-                        self.root.after(0, lambda it=item, ti=title: it["title"].config(text=ti))
-                        if uploader:
-                            self.root.after(0, lambda it=item, u=uploader: it["meta"].config(text=f"{fmt.upper()} · {quality} · {u}"))
-                        if thumb_url:
-                            self._set_item_thumb(item, thumb_url)
-            except Exception:
-                pass
+            meta_loaded = False
 
             def hook(d, it=item):
+                nonlocal meta_loaded
                 if self._cancel_event.is_set() or it["cancel_event"].is_set():
                     raise yt_dlp.utils.DownloadCancelled("사용자 취소")
                 self._pause_event.wait()
                 it["pause_event"].wait()
                 if self._cancel_event.is_set() or it["cancel_event"].is_set():
                     raise yt_dlp.utils.DownloadCancelled("사용자 취소")
+
+                if not meta_loaded:
+                    info = d.get("info_dict")
+                    if info:
+                        meta_loaded = True
+                        title = info.get("title") or url
+                        thumb_url = info.get("thumbnail") or ""
+                        self.root.after(0, lambda it2=it, ti=title: it2["title"].config(text=ti))
+                        if thumb_url:
+                            self._set_item_thumb(it, thumb_url)
 
                 if d["status"] == "downloading":
                     for k in ("tmpfilename", "filename"):
@@ -1535,6 +1781,11 @@ class YouTubeDownloaderApp:
 
             opts = _make_opts(extra)
             opts["postprocessor_hooks"] = [pp_hook]
+            if self.cfg_subtitles.get():
+                opts["writesubtitles"] = True
+                opts["writeautomaticsub"] = True
+                opts["subtitleslangs"] = ["ko", "en"]
+                opts["subtitlesformat"] = "srt"
 
             try:
                 try:
@@ -1645,11 +1896,67 @@ class YouTubeDownloaderApp:
             self._set_dl_controls(False)
 
 
-def on_closing(app, root):
+    def _show_tray_icon(self):
+        if self._tray_icon is not None:
+            return
+        try:
+            import pystray
+            from PIL import Image
+        except Exception:
+            self.root.destroy()
+            return
+        ico_path = resource_path("icon.png")
+        try:
+            img = Image.open(ico_path)
+        except Exception:
+            img = Image.new("RGBA", (64, 64), (124, 58, 237, 255))
+
+        def _restore(icon=None, item=None):
+            if self._tray_icon:
+                try:
+                    self._tray_icon.stop()
+                except Exception:
+                    pass
+                self._tray_icon = None
+            self.root.after(0, lambda: (self.root.deiconify(), self.root.lift()))
+
+        def _quit(icon=None, item=None):
+            if self._tray_icon:
+                try:
+                    self._tray_icon.stop()
+                except Exception:
+                    pass
+                self._tray_icon = None
+            self.root.after(0, lambda: _force_close(self, self.root))
+
+        menu = pystray.Menu(
+            pystray.MenuItem("ClipDock 열기", _restore, default=True),
+            pystray.MenuItem("종료", _quit),
+        )
+        self._tray_icon = pystray.Icon("ClipDock", img, "ClipDock", menu)
+        threading.Thread(target=self._tray_icon.run, daemon=True).start()
+
+
+def _force_close(app, root):
     app._save_config()
+    app._save_history()
     app._cancel_event.set()
     app._pause_event.set()
     root.destroy()
+
+
+def on_closing(app, root):
+    if app.cfg_minimize_to_tray.get():
+        try:
+            import pystray  # noqa: F401
+            app._save_config()
+            app._save_history()
+            root.withdraw()
+            app._show_tray_icon()
+            return
+        except Exception:
+            pass
+    _force_close(app, root)
 
 
 if __name__ == "__main__":
