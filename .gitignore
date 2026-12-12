@@ -3,3 +3,5 @@ __pycache__/
 dist/
 build/
 README_ADMIN.md
+release.ps1
+release.bat
