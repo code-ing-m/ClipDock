@@ -242,13 +242,57 @@ class YouTubeDownloaderApp:
             threading.Thread(target=self._download_and_apply_update, args=(zip_url,), daemon=True).start()
 
     def _download_and_apply_update(self, zip_url):
+        win = None
+        pbar = None
+        lbl = None
+
+        def create_popup():
+            nonlocal win, pbar, lbl
+            win = tk.Toplevel(self.root)
+            win.title("ClipDock 업데이트")
+            win.geometry("360x130")
+            win.resizable(False, False)
+            win.configure(bg=CARD)
+            win.transient(self.root)
+            win.grab_set()
+            try:
+                p = get_icon_path("icon.ico")
+                if os.path.exists(p):
+                    win.iconbitmap(p)
+            except Exception:
+                pass
+            tk.Label(win, text="새 버전을 다운로드하고 있습니다...", font=F_BTN, bg=CARD, fg=TEXT).pack(pady=(16, 6))
+            pbar = ttk.Progressbar(win, mode="determinate", maximum=100, style="Modern.Horizontal.TProgressbar")
+            pbar.pack(fill="x", padx=24, pady=4)
+            lbl = tk.Label(win, text="0%", font=F_SMALL, bg=CARD, fg=TEXT2)
+            lbl.pack(pady=(2, 10))
+            win.update_idletasks()
+            rx = self.root.winfo_x() + (self.root.winfo_width() - 360) // 2
+            ry = self.root.winfo_y() + (self.root.winfo_height() - 130) // 2
+            win.geometry(f"+{rx}+{ry}")
+
+        self.root.after(0, create_popup)
         self.root.after(0, lambda: self._set_status("업데이트 다운로드 중...", AMBER))
         self.root.after(0, lambda: self.paste_btn.config(state="disabled"))
+
         try:
             import tempfile
-            temp_dir = tempfile.gettempdir()
+            temp_dir = tempfile.mkdtemp(prefix="clipdock_upd_")
             zip_path = os.path.join(temp_dir, "ClipDock_update.zip")
-            urllib.request.urlretrieve(zip_url, zip_path)
+            extract_dir = os.path.join(temp_dir, "extracted")
+
+            def reporthook(block_num, block_size, total_size):
+                if total_size > 0 and pbar and lbl:
+                    dl = min(block_num * block_size, total_size)
+                    pct = int(dl * 100 / total_size)
+                    mb_dl = dl / (1024 * 1024)
+                    mb_tot = total_size / (1024 * 1024)
+                    self.root.after(0, lambda p=pct, d=mb_dl, t=mb_tot: (
+                        pbar.config(value=p),
+                        lbl.config(text=f"{p}%  ({d:.1f} / {t:.1f} MB)")
+                    ))
+
+            urllib.request.urlretrieve(zip_url, zip_path, reporthook=reporthook)
 
             bat_path = os.path.join(temp_dir, "update_clipdock.bat")
             current_dir = os.path.dirname(os.path.abspath(sys.executable)) if is_frozen() else os.path.dirname(os.path.abspath(__file__))
@@ -256,10 +300,9 @@ class YouTubeDownloaderApp:
             with open(bat_path, "w", encoding="utf-8") as f:
                 f.write("@echo off\n")
                 f.write("timeout /t 2 /nobreak > nul\n")
-                f.write(f'powershell -command "Expand-Archive -Force \'{zip_path}\' \'{temp_dir}\\ClipDock_extracted\'"\n')
-                f.write(f'if exist "{temp_dir}\\ClipDock_extracted\\ClipDock\\*" (xcopy /y /e /q "{temp_dir}\\ClipDock_extracted\\ClipDock\\*" "{current_dir}\\") else (xcopy /y /e /q "{temp_dir}\\ClipDock_extracted\\*" "{current_dir}\\")\n')
-                f.write(f'del "{zip_path}"\n')
-                f.write(f'rd /s /q "{temp_dir}\\ClipDock_extracted"\n')
+                f.write(f'powershell -command "Expand-Archive -Force \'{zip_path}\' \'{extract_dir}\'"\n')
+                f.write(f'if exist "{extract_dir}\\ClipDock\\*" (xcopy /y /e /q "{extract_dir}\\ClipDock\\*" "{current_dir}\\") else (xcopy /y /e /q "{extract_dir}\\*" "{current_dir}\\")\n')
+                f.write(f'rd /s /q "{temp_dir}"\n')
                 f.write(f'start "" "{sys.executable}"\n')
                 f.write('del "%~f0"\n')
 
@@ -267,6 +310,8 @@ class YouTubeDownloaderApp:
             os._exit(0)
         except Exception as e:
             err_msg = str(e)
+            if win:
+                self.root.after(0, win.destroy)
             self.root.after(0, lambda m=err_msg: messagebox.showerror("오류", f"업그레이드 실패: {m}"))
             self.root.after(0, lambda: self._set_status("업데이트 실패", RED))
             self.root.after(0, lambda: self.paste_btn.config(state="normal"))

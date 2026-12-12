@@ -22,19 +22,28 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install yt-dlp imageio-ffmpeg pyinstaller
+          pip install yt-dlp imageio-ffmpeg pillow pyinstaller
 
-      - name: Build EXE
+      - name: Build EXE (onefile)
         run: |
-          pyinstaller --noconfirm --windowed --name "ClipDock" --icon="icon.ico" main.py
+          pyinstaller --noconfirm --onefile --windowed --name "ClipDock" --icon="icon.ico" --add-data "icon.ico;." main.py
 
-      - name: Package Release
+      - name: Package Auto-Update ZIP
         shell: pwsh
         run: |
-          Compress-Archive -Path "dist/ClipDock/*" -DestinationPath "dist/ClipDock.zip" -Force
+          Compress-Archive -Path "dist/ClipDock.exe" -DestinationPath "dist/ClipDock.zip" -Force
+
+      - name: Build Windows Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          choco install innosetup -y
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          & $iscc installer.iss
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/ClipDock.zip
+          files: |
+            dist/ClipDock.zip
+            dist/ClipDock_Setup.exe
           generate_release_notes: true

@@ -1,0 +1,32 @@
+[Setup]
+AppName=ClipDock
+AppVersion=1.0.2
+AppPublisher=ClipDock
+AppPublisherURL=https://github.com/code-ing-m/ClipDock
+DefaultDirName={autopf}\ClipDock
+DefaultGroupName=ClipDock
+AllowNoIcons=yes
+OutputDir=dist
+OutputBaseFilename=ClipDock_Setup
+SetupIconFile=icon.ico
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+UninstallDisplayIcon={app}\ClipDock.exe
+
+[Languages]
+Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+
+[Files]
+Source: "dist\ClipDock.exe"; DestDir: "{app}"; Flags: ignoreversion
+
+[Icons]
+Name: "{group}\ClipDock"; Filename: "{app}\ClipDock.exe"
+Name: "{autodesktop}\ClipDock"; Filename: "{app}\ClipDock.exe"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\ClipDock.exe"; Description: "{cm:LaunchProgram,ClipDock}"; Flags: nowait postinstall skipifsilent
