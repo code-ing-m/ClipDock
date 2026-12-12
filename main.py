@@ -2,7 +2,7 @@
 import urllib.request, json, io
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-CURRENT_VERSION = "v1.2.4"
+CURRENT_VERSION = "v1.3.0"
 
 def _parse_ver(v: str):
     nums = [int(x) for x in re.findall(r'\d+', v or "")]
@@ -34,7 +34,7 @@ yt_dlp = None
 FFMPEG_EXE = None
 
 import tkinter as tk
-from tkinter import ttk, filedialog, messagebox
+from tkinter import ttk, filedialog, messagebox, colorchooser
 
 try:
     from PIL import Image, ImageDraw, ImageTk
@@ -157,7 +157,7 @@ class YouTubeDownloaderApp:
         self._pause_event.set()
         self._cancel_event = threading.Event()
         self._last_save_path = ""
-        self._log_visible = True
+        self._log_visible = False
         self._saved_log_width = 320
         self._url_bar_visible = False
         self._items = []
@@ -169,6 +169,8 @@ class YouTubeDownloaderApp:
         self.cfg_prefer_h264 = tk.BooleanVar(value=True)
         self.cfg_playlist_sub = tk.BooleanVar(value=False)
         self.cfg_light_mode = tk.BooleanVar(value=False)
+        self.cfg_accent = tk.StringVar(value="#7c3aed")
+        self.cfg_log_var = tk.BooleanVar(value=False)
         self.cfg_max_workers = tk.IntVar(value=2)
 
         self._load_config()
@@ -188,7 +190,11 @@ class YouTubeDownloaderApp:
         threading.Thread(target=self._load_modules, daemon=True).start()
 
     def _apply_palette(self):
-        global BG, SURFACE, CARD, CARD2, HOVER, TEXT, TEXT2, BORDER, INPUT
+        global BG, SURFACE, CARD, CARD2, HOVER, ACCENT, ACCENT2, ACCENT3, TEXT, TEXT2, BORDER, INPUT
+        base_hex = self.cfg_accent.get() or "#7c3aed"
+        ACCENT = base_hex
+        ACCENT2 = base_hex
+        ACCENT3 = base_hex
         if self.cfg_light_mode.get():
             BG      = "#f3f4f6"
             SURFACE = "#ffffff"
@@ -405,6 +411,9 @@ class YouTubeDownloaderApp:
                     self.quality_var.set(cfg["quality"])
                 if isinstance(cfg.get("log_visible"), bool):
                     self._log_visible = cfg["log_visible"]
+                    self.cfg_log_var.set(cfg["log_visible"])
+                if isinstance(cfg.get("accent_color"), str) and cfg["accent_color"].startswith("#"):
+                    self.cfg_accent.set(cfg["accent_color"])
                 if isinstance(cfg.get("auto_update"), bool):
                     self.cfg_auto_update.set(cfg["auto_update"])
                 if isinstance(cfg.get("notify_done"), bool):
@@ -435,6 +444,7 @@ class YouTubeDownloaderApp:
                 "prefer_h264": self.cfg_prefer_h264.get(),
                 "playlist_sub": self.cfg_playlist_sub.get(),
                 "light_mode": self.cfg_light_mode.get(),
+                "accent_color": self.cfg_accent.get(),
                 "max_workers": self.cfg_max_workers.get(),
             }
             with open(self._config_path(), "w", encoding="utf-8") as f:
@@ -769,11 +779,56 @@ class YouTubeDownloaderApp:
         p_gen = tk.Frame(content, bg=CARD)
         tk.Label(p_gen, text="일반", font=F_TITLE, bg=CARD, fg=TEXT, anchor="w").pack(fill="x", pady=(0, 14))
         add_toggle(p_gen, "앱 시작 시 새 버전 자동 확인", self.cfg_auto_update, "GitHub Releases에서 최신 버전을 확인합니다.")
+        self.cfg_log_var.set(self._log_visible)
         add_toggle(
-            p_gen, "화이트(라이트) 모드", self.cfg_light_mode,
-            "라이트 테마와 다크 테마를 즉시 전환합니다.",
-            on_change=lambda: self._switch_theme_live(win)
+            p_gen, "실행 로그 패널 표시", self.cfg_log_var,
+            "우측에 실시간 실행 로그 창을 표시합니다. (기본값: OFF)",
+            on_change=lambda: self._toggle_log_panel()
         )
+
+        # 화면 테마 선택 (다크 / 화이트 버튼)
+        t_row = tk.Frame(p_gen, bg=CARD, pady=8)
+        t_row.pack(fill="x")
+        tk.Label(t_row, text="화면 테마", font=F_LABEL, bg=CARD, fg=TEXT).pack(side="left")
+        t_btns = tk.Frame(t_row, bg=CARD)
+        t_btns.pack(side="right")
+        is_light = self.cfg_light_mode.get()
+        tk.Button(
+            t_btns, text="다크", font=F_SMALL,
+            bg=CARD2 if is_light else ACCENT, fg=TEXT2 if is_light else "#ffffff",
+            relief="flat", cursor="hand2", padx=12, pady=4, bd=0,
+            command=lambda: (self.cfg_light_mode.set(False), self._save_config(), self._switch_theme_live(win)) if self.cfg_light_mode.get() else None
+        ).pack(side="left", padx=(0, 4))
+        tk.Button(
+            t_btns, text="화이트", font=F_SMALL,
+            bg=ACCENT if is_light else CARD2, fg="#ffffff" if is_light else TEXT2,
+            relief="flat", cursor="hand2", padx=12, pady=4, bd=0,
+            command=lambda: (self.cfg_light_mode.set(True), self._save_config(), self._switch_theme_live(win)) if not self.cfg_light_mode.get() else None
+        ).pack(side="left")
+
+        # 메인 테마 색 변경 & 초기화
+        c_row = tk.Frame(p_gen, bg=CARD, pady=8)
+        c_row.pack(fill="x")
+        tk.Label(c_row, text="메인 테마 색상", font=F_LABEL, bg=CARD, fg=TEXT).pack(side="left")
+        c_btns = tk.Frame(c_row, bg=CARD)
+        c_btns.pack(side="right")
+        tk.Button(
+            c_btns, text="초기화", font=F_TINY, bg=CARD2, fg=TEXT2,
+            relief="flat", cursor="hand2", padx=8, pady=4, bd=0,
+            command=lambda: (self.cfg_accent.set("#7c3aed"), self._save_config(), self._switch_theme_live(win))
+        ).pack(side="right", padx=(6, 0))
+        def pick_color():
+            col = colorchooser.askcolor(color=self.cfg_accent.get(), title="메인 테마 색상 선택", parent=win)
+            if col and col[1]:
+                self.cfg_accent.set(col[1])
+                self._save_config()
+                self._switch_theme_live(win)
+        tk.Button(
+            c_btns, text="색상 선택", font=F_SMALL, bg=ACCENT, fg="#ffffff",
+            relief="flat", cursor="hand2", padx=10, pady=4, bd=0,
+            command=pick_color
+        ).pack(side="right")
+
         upd_row = tk.Frame(p_gen, bg=CARD, pady=12)
         upd_row.pack(fill="x")
         tk.Label(upd_row, text=f"현재 버전: {CURRENT_VERSION}", font=F_SMALL, bg=CARD, fg=TEXT2).pack(side="left")
