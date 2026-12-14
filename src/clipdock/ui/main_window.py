@@ -14,6 +14,7 @@ from clipdock.core.config import (
     get_icon_path,
     silent_install as _silent_install,
 )
+from clipdock.i18n.translations import LANG_OPTIONS
 from clipdock.core.downloader import (
     yt_dlp,
     FFMPEG_EXE,
@@ -758,17 +759,6 @@ class YouTubeDownloaderApp:
         self.empty_frame.pack(fill="x")
 
         # 하단 상태 바
-        search_bar = tk.Frame(self.left_pane, bg=BG, pady=4)
-        search_bar.pack(fill="x")
-        self.search_var = tk.StringVar()
-        self.search_var.trace_add("write", self._filter_items)
-        self.search_entry = tk.Entry(
-            search_bar, textvariable=self.search_var, font=F_SMALL,
-            bg=INPUT, fg=TEXT, insertbackground=TEXT, relief="flat",
-            highlightbackground=BORDER, highlightthickness=1,
-        )
-        self.search_entry.pack(fill="x", ipady=4)
-
         status_bar = tk.Frame(self.left_pane, bg=BG, pady=4)
         status_bar.pack(fill="x")
         self.status_label = tk.Label(status_bar, text="", font=F_STATUS, bg=BG, fg=TEXT2)
