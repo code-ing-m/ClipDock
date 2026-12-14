@@ -2,7 +2,7 @@
 import urllib.request, json, io
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-CURRENT_VERSION = "v1.3.12"
+CURRENT_VERSION = "v1.3.13"
 
 def _parse_ver(v: str):
     nums = [int(x) for x in re.findall(r'\d+', v or "")]
@@ -1777,7 +1777,21 @@ class YouTubeDownloaderApp:
                     ))
 
             def pp_hook(d):
-                if d["status"] == "finished":
+                st = d.get("status")
+                if st in ("started", "processing"):
+                    pp_name = d.get("postprocessor", "")
+                    if "Merger" in pp_name:
+                        msg = "병합 중..."
+                    elif "ExtractAudio" in pp_name:
+                        msg = "오디오 추출 중..."
+                    elif "Thumbnail" in pp_name:
+                        msg = "썸네일 적용 중..."
+                    elif "Subtitle" in pp_name:
+                        msg = "자막 변환 중..."
+                    else:
+                        msg = "변환 중..."
+                    self.root.after(0, lambda m=msg: it["meta"].config(text=f"{fmt.upper()} · {quality} · {m}"))
+                elif st == "finished":
                     fp = d.get("info_dict", {}).get("filepath")
                     if fp:
                         downloaded_files.append(fp)
@@ -1795,7 +1809,7 @@ class YouTubeDownloaderApp:
                 extra = {"format": quality_map.get(quality, h264_fmt(None)),
                          "outtmpl": outtmpl, "progress_hooks": [hook],
                          "merge_output_format": "mp4",
-                         "postprocessor_args": {"merger": ["-c:v", "copy", "-c:a", "copy", "-movflags", "+faststart"]}}
+                         "postprocessor_args": {"merger": ["-c:v", "copy", "-c:a", "copy"]}}
 
             opts = _make_opts(extra)
             opts["postprocessor_hooks"] = [pp_hook]
