@@ -2,7 +2,88 @@
 import urllib.request, json, io
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-CURRENT_VERSION = "v1.3.14"
+CURRENT_VERSION = "v1.4.0"
+
+I18N = {
+    "ko": {
+        "paste": " 링크 붙여넣기", "format": "포맷", "quality": "화질",
+        "direct_input": "직접 입력", "upgrade": " 업그레이드", "log": " 로그",
+        "clip_detected": "복사된 링크 감지: ", "dl_now": "바로 다운로드", "close": "닫기",
+        "url_hint": "YouTube URL (여러 개는 줄바꿈으로 구분)", "download": " 다운로드", "clear": "지우기",
+        "empty_title": "다운로드 대기열이 비어 있습니다",
+        "empty_desc": "Ctrl+V 로 링크를 바로 붙여넣거나 아래 버튼을 눌러 시작하세요.\n단일 영상 · 재생목록 · 채널 · 여러 줄 동시 입력 지원",
+        "empty_paste": " 클립보드에서 바로 다운로드", "empty_direct": "직접 URL 입력",
+        "tab_all": "전체", "tab_video": "동영상", "tab_audio": "오디오",
+        "tab_active": "진행 중", "tab_done": "완료", "tab_err": "실패",
+        "pause": " 일시 중지", "cancel": " 취소", "clear_all": "전체 삭제",
+        "search": "검색", "retry_failed": "실패 재시도", "clear_done": "완료 정리",
+        "log_title": "실행 로그", "save_prefix": "저장: ",
+        "settings_title": "ClipDock 설정",
+        "tab_general": "일반", "tab_theme": "테마 / 색상", "tab_adv": "고급 설정", "tab_noti": "알림",
+        "lang_label": "언어 (Language)",
+        "auto_update": "앱 시작 시 새 버전 자동 확인",
+        "auto_update_desc": "GitHub Releases에서 최신 버전을 확인합니다.",
+        "log_feature": "실행 로그 기능 사용",
+        "log_feature_desc": "상단 툴바에 로그 버튼을 표시합니다. (기본값: OFF)",
+        "tray_minimize": "창을 닫을 때 시스템 트레이로 최소화",
+        "tray_minimize_desc": "X 버튼을 눌러도 앱이 종료되지 않고 백그라운드에서 계속 실행됩니다.",
+        "check_update_now": "지금 새 버전 확인",
+        "theme_mode": "화면 모드", "dark_mode": "다크 모드", "light_mode": "라이트 모드",
+        "accent_color": "메인 테마 색상", "choose_color": "색상 선택...", "reset_color": "기본 색상 초기화",
+        "max_workers": "동시 다운로드 스레드 수",
+        "prefer_h264": "H.264 코덱 우선 사용 (호환성)",
+        "prefer_h264_desc": "MP4 다운로드 시 대부분의 플레이어와 호환되는 코덱을 우선합니다.",
+        "subtitles": "자막(SRT) 함께 다운로드",
+        "subtitles_desc": "한국어/영어 자막이 있는 경우 SRT 파일로 함께 저장합니다.",
+        "embed_thumb": "영상/오디오 파일에 썸네일 포함",
+        "embed_thumb_desc": "Windows 탐색기 등에서 유튜브 썸네일이 파일 커버로 표시됩니다.",
+        "playlist_sub": "재생목록/채널 하위 폴더 생성",
+        "playlist_sub_desc": "여러 영상을 받을 때 저장 경로 아래에 정리합니다.",
+        "notify_done": "다운로드 완료 시 알림창 표시",
+        "notify_done_desc": "모든 대기열 작업이 끝나면 완료 알림을 띄웁니다.",
+        "sound_done": "완료 시 알림음 재생",
+        "sound_done_desc": "Windows 기본 알림음을 함께 재생합니다.",
+    },
+    "en": {
+        "paste": " Paste Link", "format": "Format", "quality": "Quality",
+        "direct_input": "Enter URL", "upgrade": " Upgrade", "log": " Log",
+        "clip_detected": "Link detected: ", "dl_now": "Download Now", "close": "Close",
+        "url_hint": "YouTube URLs (one per line for multiple)", "download": " Download", "clear": "Clear",
+        "empty_title": "Download queue is empty",
+        "empty_desc": "Press Ctrl+V to paste a link or click a button below.\nSupports single videos, playlists, channels, and multiple lines",
+        "empty_paste": " Download from Clipboard", "empty_direct": "Enter URL Manually",
+        "tab_all": "All", "tab_video": "Video", "tab_audio": "Audio",
+        "tab_active": "Active", "tab_done": "Done", "tab_err": "Failed",
+        "pause": " Pause", "cancel": " Cancel", "clear_all": "Clear All",
+        "search": "Search", "retry_failed": "Retry Failed", "clear_done": "Clear Done",
+        "log_title": "Execution Log", "save_prefix": "Save: ",
+        "settings_title": "ClipDock Settings",
+        "tab_general": "General", "tab_theme": "Theme / Color", "tab_adv": "Advanced", "tab_noti": "Notifications",
+        "lang_label": "Language (언어)",
+        "auto_update": "Check for updates on startup",
+        "auto_update_desc": "Checks GitHub Releases for the latest version.",
+        "log_feature": "Show Execution Log button",
+        "log_feature_desc": "Displays the Log button in the top toolbar. (Default: OFF)",
+        "tray_minimize": "Minimize to system tray on close",
+        "tray_minimize_desc": "Keeps running in the background when clicking the X button.",
+        "check_update_now": "Check for Updates Now",
+        "theme_mode": "Appearance", "dark_mode": "Dark Mode", "light_mode": "Light Mode",
+        "accent_color": "Accent Color", "choose_color": "Choose Color...", "reset_color": "Reset Default",
+        "max_workers": "Concurrent Downloads",
+        "prefer_h264": "Prefer H.264 codec (Compatibility)",
+        "prefer_h264_desc": "Prioritizes H.264 for wider player compatibility on MP4.",
+        "subtitles": "Download Subtitles (SRT)",
+        "subtitles_desc": "Saves Korean/English subtitles as SRT files if available.",
+        "embed_thumb": "Embed thumbnail in media file",
+        "embed_thumb_desc": "Shows the YouTube thumbnail as file cover in Explorer.",
+        "playlist_sub": "Create subfolder for playlists/channels",
+        "playlist_sub_desc": "Organizes batch downloads under the save folder.",
+        "notify_done": "Show notification on completion",
+        "notify_done_desc": "Displays a Windows toast when all downloads finish.",
+        "sound_done": "Play notification sound",
+        "sound_done_desc": "Plays the default Windows notification sound.",
+    },
+}
 
 def _parse_ver(v: str):
     nums = [int(x) for x in re.findall(r'\d+', v or "")]
@@ -182,6 +263,7 @@ class YouTubeDownloaderApp:
         self.cfg_log_var = tk.BooleanVar(value=False)
         self.cfg_max_workers = tk.IntVar(value=2)
         self.cfg_minimize_to_tray = tk.BooleanVar(value=False)
+        self.cfg_lang = tk.StringVar(value="ko")
         self._tray_icon = None
 
         self._load_config()
@@ -450,6 +532,8 @@ class YouTubeDownloaderApp:
                     self.cfg_max_workers.set(cfg["max_workers"])
                 if isinstance(cfg.get("minimize_to_tray"), bool):
                     self.cfg_minimize_to_tray.set(cfg["minimize_to_tray"])
+                if cfg.get("lang") in ("ko", "en"):
+                    self.cfg_lang.set(cfg["lang"])
                 geom = cfg.get("window_geometry")
                 if isinstance(geom, str) and "x" in geom:
                     try:
@@ -477,6 +561,7 @@ class YouTubeDownloaderApp:
                 "accent_color": self.cfg_accent.get(),
                 "max_workers": self.cfg_max_workers.get(),
                 "minimize_to_tray": self.cfg_minimize_to_tray.get(),
+                "lang": self.cfg_lang.get(),
                 "window_geometry": self.root.geometry(),
             }
             with open(self._config_path(), "w", encoding="utf-8") as f:
@@ -579,6 +664,9 @@ class YouTubeDownloaderApp:
         widget.bind("<Leave>", lambda e: widget.config(bg=normal_bg))
 
     # ── UI 빌드 (4K Video Downloader+ 스타일 상단 툴바 + 리스트 + 로그 패널) ──
+    def _tr(self, key: str) -> str:
+        return I18N.get(self.cfg_lang.get(), I18N["ko"]).get(key, key)
+
     def _build_ui(self):
         self._apply_ttk_theme()
         outer = tk.Frame(self.root, bg=BG)
@@ -592,7 +680,7 @@ class YouTubeDownloaderApp:
         toolbar.pack(fill="x")
 
         self.paste_btn = tk.Button(
-            toolbar, text=" 링크 붙여넣기", image=self._icons.get("paste"), compound="left",
+            toolbar, text=self._tr("paste"), image=self._icons.get("paste"), compound="left",
             font=F_BTN, bg=ACCENT, fg=TEXT, activebackground=ACCENT2, activeforeground=TEXT,
             relief="flat", cursor="hand2", padx=16, pady=8, bd=0,
             command=self._paste_and_download)
@@ -600,14 +688,14 @@ class YouTubeDownloaderApp:
         self._bind_hover(self.paste_btn, ACCENT, ACCENT2)
 
         # 포맷 선택
-        tk.Label(toolbar, text="포맷", font=F_SMALL, bg=SURFACE, fg=TEXT2).pack(side="left", padx=(4, 6))
+        tk.Label(toolbar, text=self._tr("format"), font=F_SMALL, bg=SURFACE, fg=TEXT2).pack(side="left", padx=(4, 6))
         fmt_menu = ttk.Combobox(toolbar, textvariable=self.format_var, values=["mp4", "mp3", "mkv", "webm"],
                                 state="readonly", width=6, font=F_SMALL, style="Dark.TCombobox")
         fmt_menu.pack(side="left", padx=(0, 12))
         fmt_menu.bind("<<ComboboxSelected>>", lambda e: self._on_fmt())
 
         # 화질 선택
-        tk.Label(toolbar, text="화질", font=F_SMALL, bg=SURFACE, fg=TEXT2).pack(side="left", padx=(0, 6))
+        tk.Label(toolbar, text=self._tr("quality"), font=F_SMALL, bg=SURFACE, fg=TEXT2).pack(side="left", padx=(0, 6))
         self.qual_menu = ttk.Combobox(toolbar, textvariable=self.quality_var,
                                       values=["최고 화질", "1080p", "720p", "480p", "360p"],
                                       state="readonly", width=9, font=F_SMALL, style="Dark.TCombobox")
@@ -633,7 +721,7 @@ class YouTubeDownloaderApp:
         self._bind_hover(self.settings_btn, CARD2, HOVER)
 
         self.log_toggle_btn = tk.Button(
-            toolbar, text=" 로그", image=self._icons.get("log"), compound="left",
+            toolbar, text=self._tr("log"), image=self._icons.get("log"), compound="left",
             font=F_SMALL, bg=CARD2, fg=TEXT2, activebackground=HOVER, activeforeground=TEXT,
             relief="flat", cursor="hand2", padx=11, pady=7, bd=0,
             command=self._toggle_log_panel)
@@ -642,7 +730,7 @@ class YouTubeDownloaderApp:
             self._bind_hover(self.log_toggle_btn, CARD2, HOVER)
 
         self.upgrade_btn = tk.Button(
-            toolbar, text=" 업그레이드", image=self._icons.get("upgrade"), compound="left",
+            toolbar, text=self._tr("upgrade"), image=self._icons.get("upgrade"), compound="left",
             font=F_SMALL, bg=CARD2, fg=ACCENT3, activebackground=HOVER, activeforeground=TEXT,
             relief="flat", cursor="hand2", padx=11, pady=7, bd=0,
             command=self._start_self_upgrade)
@@ -651,7 +739,7 @@ class YouTubeDownloaderApp:
             self._bind_hover(self.upgrade_btn, CARD2, HOVER)
 
         self.url_toggle_btn = tk.Button(
-            toolbar, text="직접 입력", font=F_SMALL,
+            toolbar, text=self._tr("direct_input"), font=F_SMALL,
             bg=CARD2, fg=TEXT2, activebackground=HOVER, activeforeground=TEXT,
             relief="flat", cursor="hand2", padx=11, pady=7, bd=0,
             command=self._toggle_url_bar)
@@ -665,11 +753,11 @@ class YouTubeDownloaderApp:
         self.clip_banner_lbl = tk.Label(self.clip_banner, text="", font=F_SMALL, bg=CARD2, fg=TEXT, anchor="w")
         self.clip_banner_lbl.pack(side="left", fill="x", expand=True)
         tk.Button(
-            self.clip_banner, text="닫기", font=F_TINY, bg=CARD, fg=TEXT2,
+            self.clip_banner, text=self._tr("close"), font=F_TINY, bg=CARD, fg=TEXT2,
             activebackground=BORDER, activeforeground=TEXT, relief="flat", cursor="hand2",
             padx=8, pady=3, bd=0, command=self._dismiss_clip_banner).pack(side="right", padx=(6, 0))
         tk.Button(
-            self.clip_banner, text="바로 다운로드", font=F_TINY, bg=ACCENT, fg=TEXT,
+            self.clip_banner, text=self._tr("dl_now"), font=F_TINY, bg=ACCENT, fg=TEXT,
             activebackground=ACCENT2, activeforeground=TEXT, relief="flat", cursor="hand2",
             padx=10, pady=3, bd=0, command=self._download_clip_banner).pack(side="right")
         self.root.bind("<FocusIn>", lambda e: self.root.after(120, self._check_clipboard_banner), add="+")
@@ -717,8 +805,8 @@ class YouTubeDownloaderApp:
         tab_bar = tk.Frame(self.left_pane, bg=BG)
         tab_bar.pack(fill="x", pady=(0, 6))
         self._tab_btns = {}
-        for key, label in [("all", "전체"), ("video", "동영상"), ("audio", "오디오"),
-                           ("active", "진행 중"), ("done", "완료"), ("err", "실패")]:
+        for key, label in [("all", self._tr("tab_all")), ("video", self._tr("tab_video")), ("audio", self._tr("tab_audio")),
+                           ("active", self._tr("tab_active")), ("done", self._tr("tab_done")), ("err", self._tr("tab_err"))]:
             b = tk.Button(
                 tab_bar, text=label, font=F_BTN,
                 bg=BG, fg=TEXT if key == "all" else TEXT2,
@@ -729,21 +817,21 @@ class YouTubeDownloaderApp:
             self._tab_btns[key] = b
 
         self.clear_all_btn = tk.Button(
-            tab_bar, text="전체 삭제", font=F_SMALL, bg=CARD2, fg=TEXT2,
+            tab_bar, text=self._tr("clear_all"), font=F_SMALL, bg=CARD2, fg=TEXT2,
             activebackground=RED, activeforeground=TEXT,
             relief="flat", cursor="hand2", padx=8, pady=4, bd=0,
             command=self._show_clear_all_menu)
         self.clear_all_btn.pack(side="right", padx=(4, 0))
 
         self.cancel_btn = tk.Button(
-            tab_bar, text=" 취소", image=self._icons.get("cancel"), compound="left",
+            tab_bar, text=self._tr("cancel"), image=self._icons.get("cancel"), compound="left",
             font=F_SMALL, bg=CARD2, fg=TEXT2, activebackground=RED, activeforeground=TEXT,
             relief="flat", cursor="hand2", padx=8, pady=4, bd=0,
             state="disabled", command=self._cancel_download)
         self.cancel_btn.pack(side="right", padx=(4, 0))
 
         self.pause_btn = tk.Button(
-            tab_bar, text=" 일시 중지", image=self._icons.get("pause"), compound="left",
+            tab_bar, text=self._tr("pause"), image=self._icons.get("pause"), compound="left",
             font=F_SMALL, bg=CARD2, fg=TEXT2, activebackground=BORDER, activeforeground=TEXT,
             relief="flat", cursor="hand2", padx=8, pady=4, bd=0,
             state="disabled", command=self._toggle_pause)
@@ -754,7 +842,7 @@ class YouTubeDownloaderApp:
         action_bar.pack(fill="x", pady=(0, 6))
         self.search_var = tk.StringVar()
         self.search_var.trace_add("write", lambda *_: self._refresh_list_visibility())
-        tk.Label(action_bar, text="검색", font=F_TINY, bg=BG, fg=TEXT2).pack(side="left", padx=(0, 6))
+        tk.Label(action_bar, text=self._tr("search"), font=F_TINY, bg=BG, fg=TEXT2).pack(side="left", padx=(0, 6))
         search_entry = tk.Entry(
             action_bar, textvariable=self.search_var, font=F_SMALL,
             bg=INPUT, fg=TEXT, insertbackground=TEXT, relief="flat",
@@ -768,12 +856,12 @@ class YouTubeDownloaderApp:
         ), add="+")
 
         tk.Button(
-            action_bar, text="완료 정리", font=F_TINY, bg=CARD2, fg=TEXT2,
+            action_bar, text=self._tr("clear_done"), font=F_TINY, bg=CARD2, fg=TEXT2,
             activebackground=BORDER, activeforeground=TEXT,
             relief="flat", cursor="hand2", padx=8, pady=3, bd=0,
             command=self._clear_done_items).pack(side="right", padx=(4, 0))
         tk.Button(
-            action_bar, text="실패 재시도", font=F_TINY, bg=CARD2, fg=AMBER,
+            action_bar, text=self._tr("retry_failed"), font=F_TINY, bg=CARD2, fg=AMBER,
             activebackground=BORDER, activeforeground=TEXT,
             relief="flat", cursor="hand2", padx=8, pady=3, bd=0,
             command=self._retry_all_failed).pack(side="right")
@@ -795,23 +883,23 @@ class YouTubeDownloaderApp:
 
         self.empty_frame = tk.Frame(self.list_frame, bg=SURFACE, pady=48, padx=24)
         tk.Label(
-            self.empty_frame, text="다운로드 대기열이 비어 있습니다",
+            self.empty_frame, text=self._tr("empty_title"),
             font=("맑은 고딕", 12, "bold"), bg=SURFACE, fg=TEXT).pack(pady=(0, 6))
         tk.Label(
             self.empty_frame,
-            text="Ctrl+V 로 링크를 바로 붙여넣거나 아래 버튼을 눌러 시작하세요.\n단일 영상 · 재생목록 · 채널 · 여러 줄 동시 입력 지원",
+            text=self._tr("empty_desc"),
             font=F_SMALL, bg=SURFACE, fg=TEXT2, justify="center").pack(pady=(0, 16))
         empty_btns = tk.Frame(self.empty_frame, bg=SURFACE)
         empty_btns.pack()
         eb1 = tk.Button(
-            empty_btns, text=" 클립보드에서 바로 다운로드", image=self._icons.get("paste"), compound="left",
+            empty_btns, text=self._tr("empty_paste"), image=self._icons.get("paste"), compound="left",
             font=F_BTN, bg=ACCENT, fg=TEXT, activebackground=ACCENT2, activeforeground=TEXT,
             relief="flat", cursor="hand2", padx=14, pady=8, bd=0,
             command=self._paste_and_download)
         eb1.pack(side="left", padx=(0, 8))
         self._bind_hover(eb1, ACCENT, ACCENT2)
         eb2 = tk.Button(
-            empty_btns, text="직접 URL 입력",
+            empty_btns, text=self._tr("empty_direct"),
             font=F_SMALL, bg=CARD2, fg=TEXT2, activebackground=HOVER, activeforeground=TEXT,
             relief="flat", cursor="hand2", padx=12, pady=8, bd=0,
             command=self._toggle_url_bar)
@@ -856,7 +944,7 @@ class YouTubeDownloaderApp:
 
     def _open_settings(self):
         win = tk.Toplevel(self.root)
-        win.title("ClipDock 설정")
+        win.title(self._tr("settings_title"))
         win.geometry("620x400")
         win.resizable(False, False)
         win.configure(bg=BG)
@@ -924,15 +1012,36 @@ class YouTubeDownloaderApp:
         # 일반 페이지
         p_gen = tk.Frame(content, bg=CARD)
         tk.Label(p_gen, text="일반", font=F_TITLE, bg=CARD, fg=TEXT, anchor="w").pack(fill="x", pady=(0, 14))
-        add_toggle(p_gen, "앱 시작 시 새 버전 자동 확인", self.cfg_auto_update, "GitHub Releases에서 최신 버전을 확인합니다.")
         add_toggle(
-            p_gen, "실행 로그 기능 사용", self.cfg_log_var,
-            "상단 툴바에 로그 버튼을 표시합니다. (기본값: OFF)",
+            p_gen, self._tr("auto_update"), self.cfg_auto_update,
+            self._tr("auto_update_desc")
+        )
+        lang_row = tk.Frame(p_gen, bg=CARD)
+        lang_row.pack(fill="x", pady=(6, 4))
+        tk.Label(lang_row, text=self._tr("lang_label"), font=F_LABEL, bg=CARD, fg=TEXT).pack(side="left")
+        lang_display = tk.StringVar(value="English" if self.cfg_lang.get() == "en" else "한국어")
+        lang_cb = ttk.Combobox(
+            lang_row, textvariable=lang_display, values=["한국어", "English"],
+            state="readonly", width=10, font=F_SMALL, style="Dark.TCombobox"
+        )
+        lang_cb.pack(side="right")
+
+        def _on_lang_change(_e=None):
+            new_lang = "en" if lang_display.get() == "English" else "ko"
+            if new_lang != self.cfg_lang.get():
+                self.cfg_lang.set(new_lang)
+                self._save_config()
+                self._switch_theme_live(win)
+
+        lang_cb.bind("<<ComboboxSelected>>", _on_lang_change)
+        add_toggle(
+            p_gen, self._tr("log_feature"), self.cfg_log_var,
+            self._tr("log_feature_desc"),
             on_change=lambda: self._set_log_feature(self.cfg_log_var.get())
         )
         add_toggle(
-            p_gen, "창을 닫을 때 시스템 트레이로 최소화", self.cfg_minimize_to_tray,
-            "X 버튼을 눌러도 앱이 종료되지 않고 백그라운드에서 계속 실행됩니다."
+            p_gen, self._tr("tray_minimize"), self.cfg_minimize_to_tray,
+            self._tr("tray_minimize_desc")
         )
 
         # 화면 테마 선택 (다크 / 화이트 버튼)
@@ -999,17 +1108,17 @@ class YouTubeDownloaderApp:
                                state="readonly", width=4, font=F_SMALL, style="Dark.TCombobox")
         w_combo.pack(side="right")
         w_combo.bind("<<ComboboxSelected>>", lambda e: self._save_config())
-        add_toggle(p_adv, "H.264 코덱 우선 사용 (호환성)", self.cfg_prefer_h264, "MP4 다운로드 시 대부분의 플레이어와 호환되는 코덱을 우선합니다.")
-        add_toggle(p_adv, "자막(SRT) 함께 다운로드", self.cfg_subtitles, "한국어/영어 자막이 있는 경우 SRT 파일로 함께 저장합니다.")
-        add_toggle(p_adv, "영상/오디오 파일에 썸네일 포함", self.cfg_embed_thumb, "Windows 탐색기 등에서 유튜브 썸네일이 파일 커버로 표시됩니다.")
-        add_toggle(p_adv, "재생목록/채널 하위 폴더 생성", self.cfg_playlist_sub, "여러 영상을 받을 때 저장 경로 아래에 정리합니다.")
+        add_toggle(p_adv, self._tr("prefer_h264"), self.cfg_prefer_h264, self._tr("prefer_h264_desc"))
+        add_toggle(p_adv, self._tr("subtitles"), self.cfg_subtitles, self._tr("subtitles_desc"))
+        add_toggle(p_adv, self._tr("embed_thumb"), self.cfg_embed_thumb, self._tr("embed_thumb_desc"))
+        add_toggle(p_adv, self._tr("playlist_sub"), self.cfg_playlist_sub, self._tr("playlist_sub_desc"))
         pages["advanced"] = p_adv
 
         # 알림 페이지
         p_noti = tk.Frame(content, bg=CARD)
         tk.Label(p_noti, text="알림", font=F_TITLE, bg=CARD, fg=TEXT, anchor="w").pack(fill="x", pady=(0, 14))
-        add_toggle(p_noti, "다운로드 완료 시 알림창 표시", self.cfg_notify_done, "모든 대기열 작업이 끝나면 완료 알림을 띄웁니다.")
-        add_toggle(p_noti, "완료 시 알림음 재생", self.cfg_sound_done, "Windows 기본 알림음을 함께 재생합니다.")
+        add_toggle(p_noti, self._tr("notify_done"), self.cfg_notify_done, self._tr("notify_done_desc"))
+        add_toggle(p_noti, self._tr("sound_done"), self.cfg_sound_done, self._tr("sound_done_desc"))
         pages["notify"] = p_noti
 
         for key, title in [("general", "일반"), ("advanced", "고급 설정"), ("notify", "알림")]:
