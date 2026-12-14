@@ -2,7 +2,7 @@
 import urllib.request, json, io
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-CURRENT_VERSION = "v1.6.1"
+CURRENT_VERSION = "v1.7.0"
 
 I18N = {
     "ko": {
@@ -62,6 +62,99 @@ I18N = {
         "yt_sync_target": "감시 대상 목록",
         "yt_sync_interval": "확인 주기",
         "yt_dl_now": "선택한 목록 지금 받기",
+        "status_loading": "모듈을 로딩 중입니다...",
+        "status_ready": "준비 완료",
+        "status_checking_update": "새 버전 확인 중...",
+        "status_latest": "최신 버전입니다.",
+        "status_update_fail": "업데이트 확인 실패",
+        "status_updating": "업데이트 다운로드 중...",
+        "status_update_err": "업데이트 실패",
+        "status_theme_changed": "테마가 변경되었습니다.",
+        "status_url_copied": "URL이 클립보드에 복사되었습니다.",
+        "status_no_retry": "재시도할 실패 항목이 없습니다.",
+        "status_no_done": "정리할 완료 항목이 없습니다.",
+        "status_cleared_done": "완료 항목 {n}개를 목록에서 정리했습니다.",
+        "status_fetching_list": "재생목록/채널 목록을 불러오는 중...",
+        "status_no_videos": "영상을 찾지 못했습니다.",
+        "status_cancelled": "취소됨",
+        "status_downloading": "다운로드 중 ({done}/{total})",
+        "status_building_list": "목록 구성 중 ({done}/{total})",
+        "status_resumed": "다운로드 재개됨",
+        "status_paused": "일시 중지됨",
+        "status_cancelling": "취소 중...",
+        "status_upgrading": "라이브러리 업그레이드 중...",
+        "status_upgrade_fail": "업그레이드 실패",
+        "status_downloading_workers": "다운로드 중 ({n}개, 동시 {w}스레드)",
+        "status_all_done": "작업 완료",
+        "status_error": "오류 발생",
+        "err_title": "오류",
+        "info_title": "안내",
+        "done_title": "완료",
+        "warn_busy_title": "작업 중",
+        "warn_busy_dl": "현재 다운로드가 진행 중입니다.",
+        "warn_busy_upgrade": "다운로드 중에는 업그레이드할 수 없습니다.",
+        "exe_upgrade_info": "EXE 실행 환경에서는 앱 업데이트를 통해 라이브러리가 함께 갱신됩니다.",
+        "upgrade_done_ver": "업그레이드 완료! (yt-dlp {ver})",
+        "upgrade_done": "업그레이드 완료!",
+        "upgrade_fail_msg": "업그레이드 실패:\n{m}",
+        "update_notice_title": "업데이트 알림",
+        "update_notice_msg": "새 버전({v})이 있습니다! (현재: {cur})\nGitHub Releases에서 다운로드할 수 있습니다.",
+        "update_check_title": "업데이트 확인",
+        "update_latest_msg": "현재 최신 버전({cur})을 사용 중입니다.",
+        "update_check_fail_msg": "버전 정보를 불러오지 못했습니다:\n{e}",
+        "update_ask_msg": "새로운 버전({v})이 있습니다.\n지금 업데이트 하시겠습니까?",
+        "update_win_title": "ClipDock 업데이트",
+        "update_downloading_msg": "새 버전을 다운로드하고 있습니다...",
+        "clip_invalid_title": "클립보드",
+        "clip_invalid_msg": "클립보드에 유효한 URL이 없습니다.\nURL을 복사한 뒤 다시 눌러주세요.",
+        "url_required_title": "URL 필요",
+        "url_required_msg": "YouTube URL을 먼저 입력해주세요.",
+        "path_error_title": "경로 오류",
+        "path_error_msg": "저장 경로가 올바르지 않습니다.",
+        "playlist_detected_title": "재생목록/채널 감지",
+        "playlist_detected_msg": "총 {n}개의 영상이 발견되었습니다.\n모두 다운로드할까요?",
+        "meta_done": "완료",
+        "meta_waiting": "대기 중",
+        "meta_resumed": "재개됨",
+        "meta_paused": "일시 중지됨",
+        "meta_cancelling": "취소 중...",
+        "meta_cancelled": "취소됨",
+        "meta_retrying": "재시도 중...",
+        "meta_converting": "변환 중...",
+        "meta_merging": "병합 중...",
+        "meta_extracting_audio": "오디오 추출 중...",
+        "meta_embedding_thumb": "썸네일 적용 중...",
+        "meta_converting_sub": "자막 변환 중...",
+        "meta_failed": "실패",
+        "btn_folder": " 폴더",
+        "btn_retry": "재시도",
+        "btn_pause": "일시중지",
+        "btn_resume": "재개",
+        "btn_resume_space": " 재개",
+        "menu_play": "영상 재생",
+        "menu_reveal": "폴더에서 파일 선택",
+        "menu_copy_url": "URL 복사",
+        "menu_retry": "다시 시도",
+        "menu_remove_only": "목록에서 제거",
+        "menu_remove_files": "목록 및 파일 삭제",
+        "menu_clear_only": "목록만 전체 비우기",
+        "menu_clear_files": "목록 + 저장된 파일 모두 삭제",
+        "menu_del_only": "목록에서만 지우기",
+        "menu_del_files": "목록 + 파일도 함께 삭제",
+        "theme_label": "화면 테마",
+        "theme_dark_short": "다크",
+        "theme_light_short": "화이트",
+        "btn_reset": "초기화",
+        "color_picker_title": "메인 테마 색상 선택",
+        "btn_choose_color": "색상 선택",
+        "cur_ver_prefix": "현재 버전: ",
+        "max_workers_desc": "동시 다운로드 수 (멀티 스레드)",
+        "audio_only": "오디오만",
+        "toast_play": "다운로드 항목 재생",
+        "toast_done_title": "ClipDock 다운로드 완료",
+        "toast_done_msg": "총 {n}개 항목의 다운로드가 완료되었습니다.",
+        "tray_open": "ClipDock 열기",
+        "tray_quit": "종료",
     },
     "en": {
         "paste": " Paste Link", "format": "Format", "quality": "Quality",
@@ -120,6 +213,99 @@ I18N = {
         "yt_sync_target": "Target List",
         "yt_sync_interval": "Check Interval",
         "yt_dl_now": "Download Selected List Now",
+        "status_loading": "Loading modules...",
+        "status_ready": "Ready",
+        "status_checking_update": "Checking for updates...",
+        "status_latest": "Up to date.",
+        "status_update_fail": "Update check failed",
+        "status_updating": "Downloading update...",
+        "status_update_err": "Update failed",
+        "status_theme_changed": "Theme updated.",
+        "status_url_copied": "URL copied to clipboard.",
+        "status_no_retry": "No failed items to retry.",
+        "status_no_done": "No completed items to clear.",
+        "status_cleared_done": "Cleared {n} completed items.",
+        "status_fetching_list": "Fetching playlist/channel list...",
+        "status_no_videos": "No videos found.",
+        "status_cancelled": "Cancelled",
+        "status_downloading": "Downloading ({done}/{total})",
+        "status_building_list": "Building list ({done}/{total})",
+        "status_resumed": "Download resumed",
+        "status_paused": "Paused",
+        "status_cancelling": "Cancelling...",
+        "status_upgrading": "Upgrading libraries...",
+        "status_upgrade_fail": "Upgrade failed",
+        "status_downloading_workers": "Downloading ({n} items, {w} threads)",
+        "status_all_done": "All done",
+        "status_error": "Error occurred",
+        "err_title": "Error",
+        "info_title": "Info",
+        "done_title": "Done",
+        "warn_busy_title": "Busy",
+        "warn_busy_dl": "A download is currently in progress.",
+        "warn_busy_upgrade": "Cannot upgrade while downloading.",
+        "exe_upgrade_info": "In the EXE build, libraries are updated together with app updates.",
+        "upgrade_done_ver": "Upgrade complete! (yt-dlp {ver})",
+        "upgrade_done": "Upgrade complete!",
+        "upgrade_fail_msg": "Upgrade failed:\n{m}",
+        "update_notice_title": "Update Available",
+        "update_notice_msg": "A new version ({v}) is available! (Current: {cur})\nYou can download it from GitHub Releases.",
+        "update_check_title": "Check for Updates",
+        "update_latest_msg": "You are using the latest version ({cur}).",
+        "update_check_fail_msg": "Failed to fetch version info:\n{e}",
+        "update_ask_msg": "A new version ({v}) is available.\nUpdate now?",
+        "update_win_title": "ClipDock Update",
+        "update_downloading_msg": "Downloading new version...",
+        "clip_invalid_title": "Clipboard",
+        "clip_invalid_msg": "No valid URL in clipboard.\nPlease copy a URL and try again.",
+        "url_required_title": "URL Required",
+        "url_required_msg": "Please enter a YouTube URL first.",
+        "path_error_title": "Path Error",
+        "path_error_msg": "The save path is invalid.",
+        "playlist_detected_title": "Playlist/Channel Detected",
+        "playlist_detected_msg": "Found {n} videos.\nDownload all of them?",
+        "meta_done": "Done",
+        "meta_waiting": "Waiting",
+        "meta_resumed": "Resumed",
+        "meta_paused": "Paused",
+        "meta_cancelling": "Cancelling...",
+        "meta_cancelled": "Cancelled",
+        "meta_retrying": "Retrying...",
+        "meta_converting": "Converting...",
+        "meta_merging": "Merging...",
+        "meta_extracting_audio": "Extracting audio...",
+        "meta_embedding_thumb": "Embedding thumbnail...",
+        "meta_converting_sub": "Converting subtitles...",
+        "meta_failed": "Failed",
+        "btn_folder": " Folder",
+        "btn_retry": "Retry",
+        "btn_pause": "Pause",
+        "btn_resume": "Resume",
+        "btn_resume_space": " Resume",
+        "menu_play": "Play Video",
+        "menu_reveal": "Show in Folder",
+        "menu_copy_url": "Copy URL",
+        "menu_retry": "Retry",
+        "menu_remove_only": "Remove from List",
+        "menu_remove_files": "Remove & Delete Files",
+        "menu_clear_only": "Clear List Only",
+        "menu_clear_files": "Clear List + Delete All Files",
+        "menu_del_only": "Remove from List Only",
+        "menu_del_files": "Remove + Delete Files",
+        "theme_label": "Theme",
+        "theme_dark_short": "Dark",
+        "theme_light_short": "Light",
+        "btn_reset": "Reset",
+        "color_picker_title": "Choose Accent Color",
+        "btn_choose_color": "Choose Color",
+        "cur_ver_prefix": "Current version: ",
+        "max_workers_desc": "Concurrent Downloads (Threads)",
+        "audio_only": "Audio Only",
+        "toast_play": "Play Downloaded Item",
+        "toast_done_title": "ClipDock Download Complete",
+        "toast_done_msg": "Finished downloading {n} item(s).",
+        "tray_open": "Open ClipDock",
+        "tray_quit": "Quit",
     },
     "ja": {
         "paste": " リンクを貼り付け", "format": "形式", "quality": "画質",
@@ -179,6 +365,99 @@ I18N = {
         "yt_sync_interval": "確認間隔",
         "yt_dl_now": "選択したリストを今すぐ取得",
         "best_quality": "最高画質",
+        "status_loading": "モジュールを読み込み中...",
+        "status_ready": "準備完了",
+        "status_checking_update": "新しいバージョンを確認中...",
+        "status_latest": "最新バージョンです。",
+        "status_update_fail": "更新確認に失敗しました",
+        "status_updating": "アップデートをダウンロード中...",
+        "status_update_err": "アップデート失敗",
+        "status_theme_changed": "テーマを変更しました。",
+        "status_url_copied": "URLをクリップボードにコピーしました。",
+        "status_no_retry": "再試行する失敗項目がありません。",
+        "status_no_done": "整理する完了項目がありません。",
+        "status_cleared_done": "完了項目 {n} 件をリストから整理しました。",
+        "status_fetching_list": "再生リスト/チャンネルを取得中...",
+        "status_no_videos": "動画が見つかりませんでした。",
+        "status_cancelled": "キャンセル",
+        "status_downloading": "ダウンロード中 ({done}/{total})",
+        "status_building_list": "リスト作成中 ({done}/{total})",
+        "status_resumed": "ダウンロード再開",
+        "status_paused": "一時停止中",
+        "status_cancelling": "キャンセル中...",
+        "status_upgrading": "ライブラリを更新中...",
+        "status_upgrade_fail": "更新失敗",
+        "status_downloading_workers": "ダウンロード中 ({n}件, 同時{w}スレッド)",
+        "status_all_done": "作業完了",
+        "status_error": "エラー発生",
+        "err_title": "エラー",
+        "info_title": "案内",
+        "done_title": "完了",
+        "warn_busy_title": "作業中",
+        "warn_busy_dl": "現在ダウンロードが進行中です。",
+        "warn_busy_upgrade": "ダウンロード中は更新できません。",
+        "exe_upgrade_info": "EXE版ではアプリのアップデート時にライブラリも一緒に更新されます。",
+        "upgrade_done_ver": "更新完了! (yt-dlp {ver})",
+        "upgrade_done": "更新完了!",
+        "upgrade_fail_msg": "更新失敗:\n{m}",
+        "update_notice_title": "アップデート通知",
+        "update_notice_msg": "新しいバージョン({v})があります! (現在: {cur})\nGitHub Releases からダウンロードできます。",
+        "update_check_title": "アップデート確認",
+        "update_latest_msg": "現在最新バージョン({cur})を使用しています。",
+        "update_check_fail_msg": "バージョン情報を取得できませんでした:\n{e}",
+        "update_ask_msg": "新しいバージョン({v})があります。\n今すぐアップデートしますか？",
+        "update_win_title": "ClipDock アップデート",
+        "update_downloading_msg": "新しいバージョンをダウンロードしています...",
+        "clip_invalid_title": "クリップボード",
+        "clip_invalid_msg": "クリップボードに有効なURLがありません。\nURLをコピーしてからもう一度押してください。",
+        "url_required_title": "URLが必要",
+        "url_required_msg": "先にYouTube URLを入力してください。",
+        "path_error_title": "パスエラー",
+        "path_error_msg": "保存先パスが正しくありません。",
+        "playlist_detected_title": "再生リスト/チャンネル検出",
+        "playlist_detected_msg": "合計 {n} 本の動画が見つかりました。\nすべてダウンロードしますか？",
+        "meta_done": "完了",
+        "meta_waiting": "待機中",
+        "meta_resumed": "再開",
+        "meta_paused": "一時停止",
+        "meta_cancelling": "キャンセル中...",
+        "meta_cancelled": "キャンセル",
+        "meta_retrying": "再試行中...",
+        "meta_converting": "変換中...",
+        "meta_merging": "結合中...",
+        "meta_extracting_audio": "音声抽出中...",
+        "meta_embedding_thumb": "サムネイル適用中...",
+        "meta_converting_sub": "字幕変換中...",
+        "meta_failed": "失敗",
+        "btn_folder": " フォルダ",
+        "btn_retry": "再試行",
+        "btn_pause": "一時停止",
+        "btn_resume": "再開",
+        "btn_resume_space": " 再開",
+        "menu_play": "動画を再生",
+        "menu_reveal": "フォルダでファイルを選択",
+        "menu_copy_url": "URLをコピー",
+        "menu_retry": "再試行",
+        "menu_remove_only": "リストから削除",
+        "menu_remove_files": "リストとファイルを削除",
+        "menu_clear_only": "リストのみ空にする",
+        "menu_clear_files": "リスト＋保存ファイルもすべて削除",
+        "menu_del_only": "リストからのみ削除",
+        "menu_del_files": "リスト＋ファイルも削除",
+        "theme_label": "画面テーマ",
+        "theme_dark_short": "ダーク",
+        "theme_light_short": "ライト",
+        "btn_reset": "リセット",
+        "color_picker_title": "メインテーマ色を選択",
+        "btn_choose_color": "色を選択",
+        "cur_ver_prefix": "現在のバージョン: ",
+        "max_workers_desc": "同時ダウンロード数 (マルチスレッド)",
+        "audio_only": "音声のみ",
+        "toast_play": "ダウンロード項目を再生",
+        "toast_done_title": "ClipDock ダウンロード完了",
+        "toast_done_msg": "合計 {n} 件のダウンロードが完了しました。",
+        "tray_open": "ClipDock を開く",
+        "tray_quit": "終了",
     },
     "zh-CN": {
         "paste": " 粘贴链接", "format": "格式", "quality": "画质",
@@ -238,6 +517,99 @@ I18N = {
         "yt_sync_interval": "检查间隔",
         "yt_dl_now": "立即下载所选列表",
         "best_quality": "最高画质",
+        "status_loading": "正在加载模块...",
+        "status_ready": "准备就绪",
+        "status_checking_update": "正在检查新版本...",
+        "status_latest": "已是最新版本。",
+        "status_update_fail": "检查更新失败",
+        "status_updating": "正在下载更新...",
+        "status_update_err": "更新失败",
+        "status_theme_changed": "主题已更改。",
+        "status_url_copied": "URL 已复制到剪贴板。",
+        "status_no_retry": "没有可重试的失败项。",
+        "status_no_done": "没有可清理的已完成项。",
+        "status_cleared_done": "已从列表中清理 {n} 个已完成项。",
+        "status_fetching_list": "正在获取播放列表/频道...",
+        "status_no_videos": "未找到视频。",
+        "status_cancelled": "已取消",
+        "status_downloading": "下载中 ({done}/{total})",
+        "status_building_list": "正在构建列表 ({done}/{total})",
+        "status_resumed": "下载已恢复",
+        "status_paused": "已暂停",
+        "status_cancelling": "正在取消...",
+        "status_upgrading": "正在升级组件...",
+        "status_upgrade_fail": "升级失败",
+        "status_downloading_workers": "下载中 ({n}个, {w}线程)",
+        "status_all_done": "全部完成",
+        "status_error": "发生错误",
+        "err_title": "错误",
+        "info_title": "提示",
+        "done_title": "完成",
+        "warn_busy_title": "忙碌",
+        "warn_busy_dl": "当前正在进行下载。",
+        "warn_busy_upgrade": "下载期间无法升级。",
+        "exe_upgrade_info": "在 EXE 版本中，组件会随应用更新一同更新。",
+        "upgrade_done_ver": "升级完成! (yt-dlp {ver})",
+        "upgrade_done": "升级完成!",
+        "upgrade_fail_msg": "升级失败:\n{m}",
+        "update_notice_title": "更新提醒",
+        "update_notice_msg": "发现新版本 ({v})! (当前: {cur})\n可前往 GitHub Releases 下载。",
+        "update_check_title": "检查更新",
+        "update_latest_msg": "当前已是最新版本 ({cur})。",
+        "update_check_fail_msg": "无法获取版本信息:\n{e}",
+        "update_ask_msg": "发现新版本 ({v})。\n是否立即更新？",
+        "update_win_title": "ClipDock 更新",
+        "update_downloading_msg": "正在下载新版本...",
+        "clip_invalid_title": "剪贴板",
+        "clip_invalid_msg": "剪贴板中没有有效的 URL。\n请复制 URL 后重试。",
+        "url_required_title": "需要 URL",
+        "url_required_msg": "请先输入 YouTube URL。",
+        "path_error_title": "路径错误",
+        "path_error_msg": "保存路径无效。",
+        "playlist_detected_title": "检测到播放列表/频道",
+        "playlist_detected_msg": "共发现 {n} 个视频。\n是否全部下载？",
+        "meta_done": "已完成",
+        "meta_waiting": "等待中",
+        "meta_resumed": "已恢复",
+        "meta_paused": "已暂停",
+        "meta_cancelling": "正在取消...",
+        "meta_cancelled": "已取消",
+        "meta_retrying": "重试中...",
+        "meta_converting": "转换中...",
+        "meta_merging": "合并中...",
+        "meta_extracting_audio": "提取音频中...",
+        "meta_embedding_thumb": "嵌入封面中...",
+        "meta_converting_sub": "转换字幕中...",
+        "meta_failed": "失败",
+        "btn_folder": " 文件夹",
+        "btn_retry": "重试",
+        "btn_pause": "暂停",
+        "btn_resume": "继续",
+        "btn_resume_space": " 继续",
+        "menu_play": "播放视频",
+        "menu_reveal": "在文件夹中显示",
+        "menu_copy_url": "复制 URL",
+        "menu_retry": "重试",
+        "menu_remove_only": "从列表中移除",
+        "menu_remove_files": "移除并删除文件",
+        "menu_clear_only": "仅清空列表",
+        "menu_clear_files": "清空列表并删除所有文件",
+        "menu_del_only": "仅从列表移除",
+        "menu_del_files": "移除并同时删除文件",
+        "theme_label": "界面主题",
+        "theme_dark_short": "深色",
+        "theme_light_short": "浅色",
+        "btn_reset": "重置",
+        "color_picker_title": "选择主题强调色",
+        "btn_choose_color": "选择颜色",
+        "cur_ver_prefix": "当前版本: ",
+        "max_workers_desc": "同时下载数 (多线程)",
+        "audio_only": "仅音频",
+        "toast_play": "播放下载项",
+        "toast_done_title": "ClipDock 下载完成",
+        "toast_done_msg": "已完成 {n} 个项目的下载。",
+        "tray_open": "打开 ClipDock",
+        "tray_quit": "退出",
     },
     "zh-TW": {
         "paste": " 貼上連結", "format": "格式", "quality": "畫質",
@@ -297,6 +669,99 @@ I18N = {
         "yt_sync_interval": "檢查間隔",
         "yt_dl_now": "立即下載所選清單",
         "best_quality": "最高畫質",
+        "status_loading": "正在載入模組...",
+        "status_ready": "準備就緒",
+        "status_checking_update": "正在檢查新版本...",
+        "status_latest": "已是最新版本。",
+        "status_update_fail": "檢查更新失敗",
+        "status_updating": "正在下載更新...",
+        "status_update_err": "更新失敗",
+        "status_theme_changed": "主題已變更。",
+        "status_url_copied": "URL 已複製到剪貼簿。",
+        "status_no_retry": "沒有可重試的失敗項目。",
+        "status_no_done": "沒有可清理的已完成項目。",
+        "status_cleared_done": "已從清單中清理 {n} 個已完成項目。",
+        "status_fetching_list": "正在取得播放清單/頻道...",
+        "status_no_videos": "找不到影片。",
+        "status_cancelled": "已取消",
+        "status_downloading": "下載中 ({done}/{total})",
+        "status_building_list": "正在建立清單 ({done}/{total})",
+        "status_resumed": "下載已恢復",
+        "status_paused": "已暫停",
+        "status_cancelling": "正在取消...",
+        "status_upgrading": "正在升級元件...",
+        "status_upgrade_fail": "升級失敗",
+        "status_downloading_workers": "下載中 ({n}個, {w}執行緒)",
+        "status_all_done": "全部完成",
+        "status_error": "發生錯誤",
+        "err_title": "錯誤",
+        "info_title": "提示",
+        "done_title": "完成",
+        "warn_busy_title": "忙碌中",
+        "warn_busy_dl": "目前正在進行下載。",
+        "warn_busy_upgrade": "下載期間無法升級。",
+        "exe_upgrade_info": "在 EXE 版本中，元件會隨應用程式更新一同更新。",
+        "upgrade_done_ver": "升級完成! (yt-dlp {ver})",
+        "upgrade_done": "升級完成!",
+        "upgrade_fail_msg": "升級失敗:\n{m}",
+        "update_notice_title": "更新提醒",
+        "update_notice_msg": "發現新版本 ({v})! (目前: {cur})\n可前往 GitHub Releases 下載。",
+        "update_check_title": "檢查更新",
+        "update_latest_msg": "目前已是最新版本 ({cur})。",
+        "update_check_fail_msg": "無法取得版本資訊:\n{e}",
+        "update_ask_msg": "發現新版本 ({v})。\n是否立即更新？",
+        "update_win_title": "ClipDock 更新",
+        "update_downloading_msg": "正在下載新版本...",
+        "clip_invalid_title": "剪貼簿",
+        "clip_invalid_msg": "剪貼簿中沒有有效的 URL。\n請複製 URL 後重試。",
+        "url_required_title": "需要 URL",
+        "url_required_msg": "請先輸入 YouTube URL。",
+        "path_error_title": "路徑錯誤",
+        "path_error_msg": "儲存路徑無效。",
+        "playlist_detected_title": "偵測到播放清單/頻道",
+        "playlist_detected_msg": "共發現 {n} 部影片。\n是否全部下載？",
+        "meta_done": "已完成",
+        "meta_waiting": "等待中",
+        "meta_resumed": "已恢復",
+        "meta_paused": "已暫停",
+        "meta_cancelling": "正在取消...",
+        "meta_cancelled": "已取消",
+        "meta_retrying": "重試中...",
+        "meta_converting": "轉換中...",
+        "meta_merging": "合併中...",
+        "meta_extracting_audio": "擷取音訊中...",
+        "meta_embedding_thumb": "嵌入縮圖中...",
+        "meta_converting_sub": "轉換字幕中...",
+        "meta_failed": "失敗",
+        "btn_folder": " 資料夾",
+        "btn_retry": "重試",
+        "btn_pause": "暫停",
+        "btn_resume": "繼續",
+        "btn_resume_space": " 繼續",
+        "menu_play": "播放影片",
+        "menu_reveal": "在資料夾中顯示",
+        "menu_copy_url": "複製 URL",
+        "menu_retry": "重試",
+        "menu_remove_only": "從清單移除",
+        "menu_remove_files": "移除並刪除檔案",
+        "menu_clear_only": "僅清空清單",
+        "menu_clear_files": "清空清單並刪除所有檔案",
+        "menu_del_only": "僅從清單移除",
+        "menu_del_files": "移除並同時刪除檔案",
+        "theme_label": "介面主題",
+        "theme_dark_short": "深色",
+        "theme_light_short": "淺色",
+        "btn_reset": "重設",
+        "color_picker_title": "選擇主題強調色",
+        "btn_choose_color": "選擇顏色",
+        "cur_ver_prefix": "目前版本: ",
+        "max_workers_desc": "同時下載數 (多執行緒)",
+        "audio_only": "僅音訊",
+        "toast_play": "播放下載項目",
+        "toast_done_title": "ClipDock 下載完成",
+        "toast_done_msg": "已完成 {n} 個項目的下載。",
+        "tray_open": "開啟 ClipDock",
+        "tray_quit": "結束",
     },
     "es": {
         "paste": " Pegar enlace", "format": "Formato", "quality": "Calidad",
@@ -356,6 +821,99 @@ I18N = {
         "yt_sync_interval": "Intervalo",
         "yt_dl_now": "Descargar lista ahora",
         "best_quality": "Mejor",
+        "status_loading": "Cargando módulos...",
+        "status_ready": "Listo",
+        "status_checking_update": "Buscando actualizaciones...",
+        "status_latest": "Actualizado.",
+        "status_update_fail": "Error al buscar actualizaciones",
+        "status_updating": "Descargando actualización...",
+        "status_update_err": "Error al actualizar",
+        "status_theme_changed": "Tema actualizado.",
+        "status_url_copied": "URL copiada al portapapeles.",
+        "status_no_retry": "No hay elementos fallidos para reintentar.",
+        "status_no_done": "No hay elementos completados para limpiar.",
+        "status_cleared_done": "Se limpiaron {n} elementos completados.",
+        "status_fetching_list": "Obteniendo lista de reproducción/canal...",
+        "status_no_videos": "No se encontraron videos.",
+        "status_cancelled": "Cancelado",
+        "status_downloading": "Descargando ({done}/{total})",
+        "status_building_list": "Creando lista ({done}/{total})",
+        "status_resumed": "Descarga reanudada",
+        "status_paused": "En pausa",
+        "status_cancelling": "Cancelando...",
+        "status_upgrading": "Actualizando librerías...",
+        "status_upgrade_fail": "Error al actualizar",
+        "status_downloading_workers": "Descargando ({n} elementos, {w} hilos)",
+        "status_all_done": "Completado",
+        "status_error": "Ocurrió un error",
+        "err_title": "Error",
+        "info_title": "Información",
+        "done_title": "Completado",
+        "warn_busy_title": "Ocupado",
+        "warn_busy_dl": "Hay una descarga en curso.",
+        "warn_busy_upgrade": "No se puede actualizar durante una descarga.",
+        "exe_upgrade_info": "En la versión EXE, las librerías se actualizan junto con la aplicación.",
+        "upgrade_done_ver": "¡Actualización completa! (yt-dlp {ver})",
+        "upgrade_done": "¡Actualización completa!",
+        "upgrade_fail_msg": "Error al actualizar:\n{m}",
+        "update_notice_title": "Actualización disponible",
+        "update_notice_msg": "¡Hay una nueva versión ({v})! (Actual: {cur})\nPuedes descargarla desde GitHub Releases.",
+        "update_check_title": "Buscar actualizaciones",
+        "update_latest_msg": "Estás usando la última versión ({cur}).",
+        "update_check_fail_msg": "No se pudo obtener la información de versión:\n{e}",
+        "update_ask_msg": "Hay una nueva versión ({v}).\n¿Actualizar ahora?",
+        "update_win_title": "Actualización de ClipDock",
+        "update_downloading_msg": "Descargando nueva versión...",
+        "clip_invalid_title": "Portapapeles",
+        "clip_invalid_msg": "No hay una URL válida en el portapapeles.\nCopia una URL e inténtalo de nuevo.",
+        "url_required_title": "URL requerida",
+        "url_required_msg": "Por favor, ingresa una URL de YouTube primero.",
+        "path_error_title": "Error de ruta",
+        "path_error_msg": "La ruta de guardado no es válida.",
+        "playlist_detected_title": "Lista/Canal detectado",
+        "playlist_detected_msg": "Se encontraron {n} videos.\n¿Descargarlos todos?",
+        "meta_done": "Completado",
+        "meta_waiting": "En espera",
+        "meta_resumed": "Reanudado",
+        "meta_paused": "Pausado",
+        "meta_cancelling": "Cancelando...",
+        "meta_cancelled": "Cancelado",
+        "meta_retrying": "Reintentando...",
+        "meta_converting": "Convirtiendo...",
+        "meta_merging": "Combinando...",
+        "meta_extracting_audio": "Extrayendo audio...",
+        "meta_embedding_thumb": "Incrustando miniatura...",
+        "meta_converting_sub": "Convirtiendo subtítulos...",
+        "meta_failed": "Fallido",
+        "btn_folder": " Carpeta",
+        "btn_retry": "Reintentar",
+        "btn_pause": "Pausar",
+        "btn_resume": "Reanudar",
+        "btn_resume_space": " Reanudar",
+        "menu_play": "Reproducir video",
+        "menu_reveal": "Mostrar en carpeta",
+        "menu_copy_url": "Copiar URL",
+        "menu_retry": "Reintentar",
+        "menu_remove_only": "Quitar de la lista",
+        "menu_remove_files": "Quitar y eliminar archivos",
+        "menu_clear_only": "Vaciar solo la lista",
+        "menu_clear_files": "Vaciar lista + eliminar todos los archivos",
+        "menu_del_only": "Quitar solo de la lista",
+        "menu_del_files": "Quitar + eliminar archivos",
+        "theme_label": "Tema",
+        "theme_dark_short": "Oscuro",
+        "theme_light_short": "Claro",
+        "btn_reset": "Restablecer",
+        "color_picker_title": "Elegir color principal",
+        "btn_choose_color": "Elegir color",
+        "cur_ver_prefix": "Versión actual: ",
+        "max_workers_desc": "Descargas simultáneas (Hilos)",
+        "audio_only": "Solo audio",
+        "toast_play": "Reproducir elemento",
+        "toast_done_title": "Descarga de ClipDock completada",
+        "toast_done_msg": "Se completó la descarga de {n} elemento(s).",
+        "tray_open": "Abrir ClipDock",
+        "tray_quit": "Salir",
     },
     "fr": {
         "paste": " Coller le lien", "format": "Format", "quality": "Qualité",
@@ -415,6 +973,99 @@ I18N = {
         "yt_sync_interval": "Intervalle",
         "yt_dl_now": "Télécharger la liste",
         "best_quality": "Meilleure",
+        "status_loading": "Chargement des modules...",
+        "status_ready": "Prêt",
+        "status_checking_update": "Recherche de mises à jour...",
+        "status_latest": "À jour.",
+        "status_update_fail": "Échec de la vérification",
+        "status_updating": "Téléchargement de la mise à jour...",
+        "status_update_err": "Échec de la mise à jour",
+        "status_theme_changed": "Thème modifié.",
+        "status_url_copied": "URL copiée dans le presse-papiers.",
+        "status_no_retry": "Aucun élément en échec à réessayer.",
+        "status_no_done": "Aucun élément terminé à nettoyer.",
+        "status_cleared_done": "{n} élément(s) terminé(s) nettoyé(s).",
+        "status_fetching_list": "Récupération de la playlist/chaîne...",
+        "status_no_videos": "Aucune vidéo trouvée.",
+        "status_cancelled": "Annulé",
+        "status_downloading": "Téléchargement ({done}/{total})",
+        "status_building_list": "Création de la liste ({done}/{total})",
+        "status_resumed": "Téléchargement repris",
+        "status_paused": "En pause",
+        "status_cancelling": "Annulation...",
+        "status_upgrading": "Mise à jour des bibliothèques...",
+        "status_upgrade_fail": "Échec de la mise à jour",
+        "status_downloading_workers": "Téléchargement ({n} éléments, {w} fils)",
+        "status_all_done": "Terminé",
+        "status_error": "Erreur survenue",
+        "err_title": "Erreur",
+        "info_title": "Info",
+        "done_title": "Terminé",
+        "warn_busy_title": "Occupé",
+        "warn_busy_dl": "Un téléchargement est en cours.",
+        "warn_busy_upgrade": "Impossible de mettre à jour pendant un téléchargement.",
+        "exe_upgrade_info": "Dans la version EXE, les bibliothèques sont mises à jour avec l'application.",
+        "upgrade_done_ver": "Mise à jour terminée ! (yt-dlp {ver})",
+        "upgrade_done": "Mise à jour terminée !",
+        "upgrade_fail_msg": "Échec de la mise à jour :\n{m}",
+        "update_notice_title": "Mise à jour disponible",
+        "update_notice_msg": "Une nouvelle version ({v}) est disponible ! (Actuelle : {cur})\nTéléchargeable sur GitHub Releases.",
+        "update_check_title": "Vérifier les mises à jour",
+        "update_latest_msg": "Vous utilisez la dernière version ({cur}).",
+        "update_check_fail_msg": "Impossible de récupérer les infos de version :\n{e}",
+        "update_ask_msg": "Une nouvelle version ({v}) est disponible.\nMettre à jour maintenant ?",
+        "update_win_title": "Mise à jour ClipDock",
+        "update_downloading_msg": "Téléchargement de la nouvelle version...",
+        "clip_invalid_title": "Presse-papiers",
+        "clip_invalid_msg": "Aucune URL valide dans le presse-papiers.\nCopiez une URL et réessayez.",
+        "url_required_title": "URL requise",
+        "url_required_msg": "Veuillez d'abord saisir une URL YouTube.",
+        "path_error_title": "Erreur de chemin",
+        "path_error_msg": "Le chemin d'enregistrement est invalide.",
+        "playlist_detected_title": "Playlist/Chaîne détectée",
+        "playlist_detected_msg": "{n} vidéos trouvées.\nTout télécharger ?",
+        "meta_done": "Terminé",
+        "meta_waiting": "En attente",
+        "meta_resumed": "Repris",
+        "meta_paused": "En pause",
+        "meta_cancelling": "Annulation...",
+        "meta_cancelled": "Annulé",
+        "meta_retrying": "Nouvelle tentative...",
+        "meta_converting": "Conversion...",
+        "meta_merging": "Fusion...",
+        "meta_extracting_audio": "Extraction audio...",
+        "meta_embedding_thumb": "Intégration miniature...",
+        "meta_converting_sub": "Conversion sous-titres...",
+        "meta_failed": "Échoué",
+        "btn_folder": " Dossier",
+        "btn_retry": "Réessayer",
+        "btn_pause": "Pause",
+        "btn_resume": "Reprendre",
+        "btn_resume_space": " Reprendre",
+        "menu_play": "Lire la vidéo",
+        "menu_reveal": "Afficher dans le dossier",
+        "menu_copy_url": "Copier l'URL",
+        "menu_retry": "Réessayer",
+        "menu_remove_only": "Retirer de la liste",
+        "menu_remove_files": "Retirer et supprimer les fichiers",
+        "menu_clear_only": "Vider la liste uniquement",
+        "menu_clear_files": "Vider la liste + supprimer tous les fichiers",
+        "menu_del_only": "Retirer de la liste uniquement",
+        "menu_del_files": "Retirer + supprimer les fichiers",
+        "theme_label": "Thème",
+        "theme_dark_short": "Sombre",
+        "theme_light_short": "Clair",
+        "btn_reset": "Réinitialiser",
+        "color_picker_title": "Choisir la couleur principale",
+        "btn_choose_color": "Choisir",
+        "cur_ver_prefix": "Version actuelle : ",
+        "max_workers_desc": "Téléchargements simultanés (Fils)",
+        "audio_only": "Audio seul",
+        "toast_play": "Lire l'élément",
+        "toast_done_title": "Téléchargement ClipDock terminé",
+        "toast_done_msg": "Téléchargement de {n} élément(s) terminé.",
+        "tray_open": "Ouvrir ClipDock",
+        "tray_quit": "Quitter",
     },
     "de": {
         "paste": " Link einfügen", "format": "Format", "quality": "Qualität",
@@ -474,6 +1125,99 @@ I18N = {
         "yt_sync_interval": "Prüfintervall",
         "yt_dl_now": "Ausgewählte Liste jetzt laden",
         "best_quality": "Beste",
+        "status_loading": "Module werden geladen...",
+        "status_ready": "Bereit",
+        "status_checking_update": "Suche nach Updates...",
+        "status_latest": "Aktuell.",
+        "status_update_fail": "Update-Prüfung fehlgeschlagen",
+        "status_updating": "Update wird heruntergeladen...",
+        "status_update_err": "Update fehlgeschlagen",
+        "status_theme_changed": "Design geändert.",
+        "status_url_copied": "URL in Zwischenablage kopiert.",
+        "status_no_retry": "Keine fehlgeschlagenen Elemente.",
+        "status_no_done": "Keine fertigen Elemente zum Bereinigen.",
+        "status_cleared_done": "{n} fertige Elemente entfernt.",
+        "status_fetching_list": "Playlist/Kanal wird abgerufen...",
+        "status_no_videos": "Keine Videos gefunden.",
+        "status_cancelled": "Abgebrochen",
+        "status_downloading": "Herunterladen ({done}/{total})",
+        "status_building_list": "Liste wird erstellt ({done}/{total})",
+        "status_resumed": "Download fortgesetzt",
+        "status_paused": "Pausiert",
+        "status_cancelling": "Wird abgebrochen...",
+        "status_upgrading": "Bibliotheken werden aktualisiert...",
+        "status_upgrade_fail": "Aktualisierung fehlgeschlagen",
+        "status_downloading_workers": "Herunterladen ({n} Elemente, {w} Threads)",
+        "status_all_done": "Fertig",
+        "status_error": "Fehler aufgetreten",
+        "err_title": "Fehler",
+        "info_title": "Info",
+        "done_title": "Fertig",
+        "warn_busy_title": "Beschäftigt",
+        "warn_busy_dl": "Ein Download läuft bereits.",
+        "warn_busy_upgrade": "Während des Downloads nicht möglich.",
+        "exe_upgrade_info": "In der EXE-Version werden Bibliotheken mit App-Updates aktualisiert.",
+        "upgrade_done_ver": "Aktualisierung fertig! (yt-dlp {ver})",
+        "upgrade_done": "Aktualisierung fertig!",
+        "upgrade_fail_msg": "Aktualisierung fehlgeschlagen:\n{m}",
+        "update_notice_title": "Update verfügbar",
+        "update_notice_msg": "Neue Version ({v}) verfügbar! (Aktuell: {cur})\nAuf GitHub Releases herunterladbar.",
+        "update_check_title": "Nach Updates suchen",
+        "update_latest_msg": "Sie verwenden die neueste Version ({cur}).",
+        "update_check_fail_msg": "Versionsinfo konnte nicht geladen werden:\n{e}",
+        "update_ask_msg": "Neue Version ({v}) verfügbar.\nJetzt aktualisieren?",
+        "update_win_title": "ClipDock Update",
+        "update_downloading_msg": "Neue Version wird heruntergeladen...",
+        "clip_invalid_title": "Zwischenablage",
+        "clip_invalid_msg": "Keine gültige URL in der Zwischenablage.\nBitte URL kopieren und erneut versuchen.",
+        "url_required_title": "URL erforderlich",
+        "url_required_msg": "Bitte zuerst eine YouTube-URL eingeben.",
+        "path_error_title": "Pfadfehler",
+        "path_error_msg": "Der Speicherpfad ist ungültig.",
+        "playlist_detected_title": "Playlist/Kanal erkannt",
+        "playlist_detected_msg": "{n} Videos gefunden.\nAlle herunterladen?",
+        "meta_done": "Fertig",
+        "meta_waiting": "Wartend",
+        "meta_resumed": "Fortgesetzt",
+        "meta_paused": "Pausiert",
+        "meta_cancelling": "Abbruch...",
+        "meta_cancelled": "Abgebrochen",
+        "meta_retrying": "Wiederholen...",
+        "meta_converting": "Konvertieren...",
+        "meta_merging": "Zusammenführen...",
+        "meta_extracting_audio": "Audio extrahieren...",
+        "meta_embedding_thumb": "Vorschaubild einbetten...",
+        "meta_converting_sub": "Untertitel konvertieren...",
+        "meta_failed": "Fehler",
+        "btn_folder": " Ordner",
+        "btn_retry": "Wiederholen",
+        "btn_pause": "Pause",
+        "btn_resume": "Fortsetzen",
+        "btn_resume_space": " Fortsetzen",
+        "menu_play": "Video abspielen",
+        "menu_reveal": "Im Ordner anzeigen",
+        "menu_copy_url": "URL kopieren",
+        "menu_retry": "Wiederholen",
+        "menu_remove_only": "Aus Liste entfernen",
+        "menu_remove_files": "Entfernen & Dateien löschen",
+        "menu_clear_only": "Nur Liste leeren",
+        "menu_clear_files": "Liste leeren + alle Dateien löschen",
+        "menu_del_only": "Nur aus Liste entfernen",
+        "menu_del_files": "Entfernen + Dateien löschen",
+        "theme_label": "Design",
+        "theme_dark_short": "Dunkel",
+        "theme_light_short": "Hell",
+        "btn_reset": "Zurücksetzen",
+        "color_picker_title": "Akzentfarbe wählen",
+        "btn_choose_color": "Farbe wählen",
+        "cur_ver_prefix": "Aktuelle Version: ",
+        "max_workers_desc": "Gleichzeitige Downloads (Threads)",
+        "audio_only": "Nur Audio",
+        "toast_play": "Element abspielen",
+        "toast_done_title": "ClipDock Download fertig",
+        "toast_done_msg": "{n} Element(e) heruntergeladen.",
+        "tray_open": "ClipDock öffnen",
+        "tray_quit": "Beenden",
     },
     "pt": {
         "paste": " Colar link", "format": "Formato", "quality": "Qualidade",
@@ -533,6 +1277,99 @@ I18N = {
         "yt_sync_interval": "Intervalo",
         "yt_dl_now": "Baixar lista agora",
         "best_quality": "Melhor",
+        "status_loading": "Carregando módulos...",
+        "status_ready": "Pronto",
+        "status_checking_update": "Verificando atualizações...",
+        "status_latest": "Atualizado.",
+        "status_update_fail": "Falha ao verificar atualizações",
+        "status_updating": "Baixando atualização...",
+        "status_update_err": "Falha na atualização",
+        "status_theme_changed": "Tema alterado.",
+        "status_url_copied": "URL copiada para a área de transferência.",
+        "status_no_retry": "Nenhum item com falha para tentar novamente.",
+        "status_no_done": "Nenhum item concluído para limpar.",
+        "status_cleared_done": "{n} item(ns) concluído(s) limpo(s).",
+        "status_fetching_list": "Obtendo playlist/canal...",
+        "status_no_videos": "Nenhum vídeo encontrado.",
+        "status_cancelled": "Cancelado",
+        "status_downloading": "Baixando ({done}/{total})",
+        "status_building_list": "Montando lista ({done}/{total})",
+        "status_resumed": "Download retomado",
+        "status_paused": "Pausado",
+        "status_cancelling": "Cancelando...",
+        "status_upgrading": "Atualizando bibliotecas...",
+        "status_upgrade_fail": "Falha ao atualizar",
+        "status_downloading_workers": "Baixando ({n} itens, {w} threads)",
+        "status_all_done": "Concluído",
+        "status_error": "Ocorreu um erro",
+        "err_title": "Erro",
+        "info_title": "Info",
+        "done_title": "Concluído",
+        "warn_busy_title": "Ocupado",
+        "warn_busy_dl": "Um download está em andamento.",
+        "warn_busy_upgrade": "Não é possível atualizar durante o download.",
+        "exe_upgrade_info": "Na versão EXE, as bibliotecas são atualizadas junto com o app.",
+        "upgrade_done_ver": "Atualização concluída! (yt-dlp {ver})",
+        "upgrade_done": "Atualização concluída!",
+        "upgrade_fail_msg": "Falha na atualização:\n{m}",
+        "update_notice_title": "Atualização disponível",
+        "update_notice_msg": "Nova versão ({v}) disponível! (Atual: {cur})\nBaixe no GitHub Releases.",
+        "update_check_title": "Verificar atualizações",
+        "update_latest_msg": "Você está usando a versão mais recente ({cur}).",
+        "update_check_fail_msg": "Falha ao obter informações da versão:\n{e}",
+        "update_ask_msg": "Nova versão ({v}) disponível.\nAtualizar agora?",
+        "update_win_title": "Atualização do ClipDock",
+        "update_downloading_msg": "Baixando nova versão...",
+        "clip_invalid_title": "Área de transferência",
+        "clip_invalid_msg": "Nenhuma URL válida na área de transferência.\nCopie uma URL e tente novamente.",
+        "url_required_title": "URL necessária",
+        "url_required_msg": "Insira uma URL do YouTube primeiro.",
+        "path_error_title": "Erro de caminho",
+        "path_error_msg": "O caminho de salvamento é inválido.",
+        "playlist_detected_title": "Playlist/Canal detectado",
+        "playlist_detected_msg": "{n} vídeos encontrados.\nBaixar todos?",
+        "meta_done": "Concluído",
+        "meta_waiting": "Aguardando",
+        "meta_resumed": "Retomado",
+        "meta_paused": "Pausado",
+        "meta_cancelling": "Cancelando...",
+        "meta_cancelled": "Cancelado",
+        "meta_retrying": "Tentando novamente...",
+        "meta_converting": "Convertendo...",
+        "meta_merging": "Mesclando...",
+        "meta_extracting_audio": "Extraindo áudio...",
+        "meta_embedding_thumb": "Incorporando miniatura...",
+        "meta_converting_sub": "Convertendo legendas...",
+        "meta_failed": "Falhou",
+        "btn_folder": " Pasta",
+        "btn_retry": "Tentar novamente",
+        "btn_pause": "Pausar",
+        "btn_resume": "Retomar",
+        "btn_resume_space": " Retomar",
+        "menu_play": "Reproduzir vídeo",
+        "menu_reveal": "Mostrar na pasta",
+        "menu_copy_url": "Copiar URL",
+        "menu_retry": "Tentar novamente",
+        "menu_remove_only": "Remover da lista",
+        "menu_remove_files": "Remover e excluir arquivos",
+        "menu_clear_only": "Limpar apenas a lista",
+        "menu_clear_files": "Limpar lista + excluir todos os arquivos",
+        "menu_del_only": "Remover apenas da lista",
+        "menu_del_files": "Remover + excluir arquivos",
+        "theme_label": "Tema",
+        "theme_dark_short": "Escuro",
+        "theme_light_short": "Claro",
+        "btn_reset": "Redefinir",
+        "color_picker_title": "Escolher cor principal",
+        "btn_choose_color": "Escolher cor",
+        "cur_ver_prefix": "Versão atual: ",
+        "max_workers_desc": "Downloads simultâneos (Threads)",
+        "audio_only": "Somente áudio",
+        "toast_play": "Reproduzir item",
+        "toast_done_title": "Download do ClipDock concluído",
+        "toast_done_msg": "Download de {n} item(ns) concluído.",
+        "tray_open": "Abrir ClipDock",
+        "tray_quit": "Sair",
     },
     "ru": {
         "paste": " Вставить ссылку", "format": "Формат", "quality": "Качество",
@@ -592,6 +1429,99 @@ I18N = {
         "yt_sync_interval": "Интервал",
         "yt_dl_now": "Скачать выбранный список",
         "best_quality": "Лучшее",
+        "status_loading": "Загрузка модулей...",
+        "status_ready": "Готово",
+        "status_checking_update": "Проверка обновлений...",
+        "status_latest": "Установлена последняя версия.",
+        "status_update_fail": "Ошибка проверки обновлений",
+        "status_updating": "Загрузка обновления...",
+        "status_update_err": "Ошибка обновления",
+        "status_theme_changed": "Тема изменена.",
+        "status_url_copied": "URL скопирован в буфер обмена.",
+        "status_no_retry": "Нет элементов с ошибками для повтора.",
+        "status_no_done": "Нет завершенных элементов для очистки.",
+        "status_cleared_done": "Очищено {n} завершенных элементов.",
+        "status_fetching_list": "Получение плейлиста/канала...",
+        "status_no_videos": "Видео не найдены.",
+        "status_cancelled": "Отменено",
+        "status_downloading": "Загрузка ({done}/{total})",
+        "status_building_list": "Создание списка ({done}/{total})",
+        "status_resumed": "Загрузка возобновлена",
+        "status_paused": "Приостановлено",
+        "status_cancelling": "Отмена...",
+        "status_upgrading": "Обновление библиотек...",
+        "status_upgrade_fail": "Ошибка обновления",
+        "status_downloading_workers": "Загрузка ({n} шт., {w} потоков)",
+        "status_all_done": "Готово",
+        "status_error": "Произошла ошибка",
+        "err_title": "Ошибка",
+        "info_title": "Информация",
+        "done_title": "Готово",
+        "warn_busy_title": "Занято",
+        "warn_busy_dl": "Сейчас идет загрузка.",
+        "warn_busy_upgrade": "Невозможно обновить во время загрузки.",
+        "exe_upgrade_info": "В EXE-версии библиотеки обновляются вместе с приложением.",
+        "upgrade_done_ver": "Обновление завершено! (yt-dlp {ver})",
+        "upgrade_done": "Обновление завершено!",
+        "upgrade_fail_msg": "Ошибка обновления:\n{m}",
+        "update_notice_title": "Доступно обновление",
+        "update_notice_msg": "Доступна новая версия ({v})! (Текущая: {cur})\nМожно скачать на GitHub Releases.",
+        "update_check_title": "Проверка обновлений",
+        "update_latest_msg": "У вас последняя версия ({cur}).",
+        "update_check_fail_msg": "Не удалось получить данные о версии:\n{e}",
+        "update_ask_msg": "Доступна новая версия ({v}).\nОбновить сейчас?",
+        "update_win_title": "Обновление ClipDock",
+        "update_downloading_msg": "Загрузка новой версии...",
+        "clip_invalid_title": "Буфер обмена",
+        "clip_invalid_msg": "В буфере обмена нет корректного URL.\nСкопируйте URL и повторите попытку.",
+        "url_required_title": "Требуется URL",
+        "url_required_msg": "Сначала введите URL YouTube.",
+        "path_error_title": "Ошибка пути",
+        "path_error_msg": "Неверный путь сохранения.",
+        "playlist_detected_title": "Обнаружен плейлист/канал",
+        "playlist_detected_msg": "Найдено {n} видео.\nСкачать все?",
+        "meta_done": "Готово",
+        "meta_waiting": "Ожидание",
+        "meta_resumed": "Возобновлено",
+        "meta_paused": "Пауза",
+        "meta_cancelling": "Отмена...",
+        "meta_cancelled": "Отменено",
+        "meta_retrying": "Повтор...",
+        "meta_converting": "Конвертация...",
+        "meta_merging": "Объединение...",
+        "meta_extracting_audio": "Извлечение аудио...",
+        "meta_embedding_thumb": "Встраивание обложки...",
+        "meta_converting_sub": "Конвертация субтитров...",
+        "meta_failed": "Ошибка",
+        "btn_folder": " Папка",
+        "btn_retry": "Повтор",
+        "btn_pause": "Пауза",
+        "btn_resume": "Продолжить",
+        "btn_resume_space": " Продолжить",
+        "menu_play": "Воспроизвести видео",
+        "menu_reveal": "Показать в папке",
+        "menu_copy_url": "Копировать URL",
+        "menu_retry": "Повторить",
+        "menu_remove_only": "Удалить из списка",
+        "menu_remove_files": "Удалить и стереть файлы",
+        "menu_clear_only": "Очистить только список",
+        "menu_clear_files": "Очистить список + удалить все файлы",
+        "menu_del_only": "Удалить только из списка",
+        "menu_del_files": "Удалить + стереть файлы",
+        "theme_label": "Тема",
+        "theme_dark_short": "Тёмная",
+        "theme_light_short": "Светлая",
+        "btn_reset": "Сброс",
+        "color_picker_title": "Выбор основного цвета",
+        "btn_choose_color": "Выбрать цвет",
+        "cur_ver_prefix": "Текущая версия: ",
+        "max_workers_desc": "Одновременных загрузок (Потоки)",
+        "audio_only": "Только аудио",
+        "toast_play": "Воспроизвести",
+        "toast_done_title": "Загрузка ClipDock завершена",
+        "toast_done_msg": "Завершена загрузка {n} элементов.",
+        "tray_open": "Открыть ClipDock",
+        "tray_quit": "Выход",
     },
     "vi": {
         "paste": " Dán liên kết", "format": "Định dạng", "quality": "Chất lượng",
@@ -651,6 +1581,99 @@ I18N = {
         "yt_sync_interval": "Chu kỳ kiểm tra",
         "yt_dl_now": "Tải danh sách đã chọn ngay",
         "best_quality": "Tốt nhất",
+        "status_loading": "Đang tải mô-đun...",
+        "status_ready": "Sẵn sàng",
+        "status_checking_update": "Đang kiểm tra cập nhật...",
+        "status_latest": "Đã là bản mới nhất.",
+        "status_update_fail": "Kiểm tra cập nhật thất bại",
+        "status_updating": "Đang tải bản cập nhật...",
+        "status_update_err": "Cập nhật thất bại",
+        "status_theme_changed": "Đã đổi giao diện.",
+        "status_url_copied": "Đã sao chép URL vào bảng nhớ tạm.",
+        "status_no_retry": "Không có mục lỗi để thử lại.",
+        "status_no_done": "Không có mục đã xong để dọn.",
+        "status_cleared_done": "Đã dọn {n} mục đã xong.",
+        "status_fetching_list": "Đang lấy danh sách phát/kênh...",
+        "status_no_videos": "Không tìm thấy video nào.",
+        "status_cancelled": "Đã hủy",
+        "status_downloading": "Đang tải ({done}/{total})",
+        "status_building_list": "Đang tạo danh sách ({done}/{total})",
+        "status_resumed": "Đã tiếp tục tải",
+        "status_paused": "Đã tạm dừng",
+        "status_cancelling": "Đang hủy...",
+        "status_upgrading": "Đang nâng cấp thư viện...",
+        "status_upgrade_fail": "Nâng cấp thất bại",
+        "status_downloading_workers": "Đang tải ({n} mục, {w} luồng)",
+        "status_all_done": "Hoàn tất",
+        "status_error": "Đã xảy ra lỗi",
+        "err_title": "Lỗi",
+        "info_title": "Thông báo",
+        "done_title": "Hoàn tất",
+        "warn_busy_title": "Đang bận",
+        "warn_busy_dl": "Hiện đang có quá trình tải xuống.",
+        "warn_busy_upgrade": "Không thể nâng cấp khi đang tải.",
+        "exe_upgrade_info": "Ở bản EXE, thư viện được cập nhật cùng với ứng dụng.",
+        "upgrade_done_ver": "Nâng cấp hoàn tất! (yt-dlp {ver})",
+        "upgrade_done": "Nâng cấp hoàn tất!",
+        "upgrade_fail_msg": "Nâng cấp thất bại:\n{m}",
+        "update_notice_title": "Có bản cập nhật",
+        "update_notice_msg": "Đã có phiên bản mới ({v})! (Hiện tại: {cur})\nCó thể tải tại GitHub Releases.",
+        "update_check_title": "Kiểm tra cập nhật",
+        "update_latest_msg": "Bạn đang dùng phiên bản mới nhất ({cur}).",
+        "update_check_fail_msg": "Không thể lấy thông tin phiên bản:\n{e}",
+        "update_ask_msg": "Đã có phiên bản mới ({v}).\nCập nhật ngay?",
+        "update_win_title": "Cập nhật ClipDock",
+        "update_downloading_msg": "Đang tải phiên bản mới...",
+        "clip_invalid_title": "Bảng nhớ tạm",
+        "clip_invalid_msg": "Không có URL hợp lệ trong bảng nhớ tạm.\nVui lòng sao chép URL và thử lại.",
+        "url_required_title": "Cần URL",
+        "url_required_msg": "Vui lòng nhập URL YouTube trước.",
+        "path_error_title": "Lỗi đường dẫn",
+        "path_error_msg": "Đường dẫn lưu không hợp lệ.",
+        "playlist_detected_title": "Phát hiện danh sách phát/kênh",
+        "playlist_detected_msg": "Tìm thấy {n} video.\nTải tất cả?",
+        "meta_done": "Hoàn tất",
+        "meta_waiting": "Đang chờ",
+        "meta_resumed": "Đã tiếp tục",
+        "meta_paused": "Tạm dừng",
+        "meta_cancelling": "Đang hủy...",
+        "meta_cancelled": "Đã hủy",
+        "meta_retrying": "Đang thử lại...",
+        "meta_converting": "Đang chuyển đổi...",
+        "meta_merging": "Đang ghép...",
+        "meta_extracting_audio": "Đang trích xuất âm thanh...",
+        "meta_embedding_thumb": "Đang nhúng ảnh thu nhỏ...",
+        "meta_converting_sub": "Đang chuyển phụ đề...",
+        "meta_failed": "Thất bại",
+        "btn_folder": " Thư mục",
+        "btn_retry": "Thử lại",
+        "btn_pause": "Tạm dừng",
+        "btn_resume": "Tiếp tục",
+        "btn_resume_space": " Tiếp tục",
+        "menu_play": "Phát video",
+        "menu_reveal": "Hiển thị trong thư mục",
+        "menu_copy_url": "Sao chép URL",
+        "menu_retry": "Thử lại",
+        "menu_remove_only": "Xóa khỏi danh sách",
+        "menu_remove_files": "Xóa & xóa tệp",
+        "menu_clear_only": "Chỉ xóa danh sách",
+        "menu_clear_files": "Xóa danh sách + xóa tất cả tệp",
+        "menu_del_only": "Chỉ xóa khỏi danh sách",
+        "menu_del_files": "Xóa + xóa tệp",
+        "theme_label": "Giao diện",
+        "theme_dark_short": "Tối",
+        "theme_light_short": "Sáng",
+        "btn_reset": "Đặt lại",
+        "color_picker_title": "Chọn màu chủ đạo",
+        "btn_choose_color": "Chọn màu",
+        "cur_ver_prefix": "Phiên bản hiện tại: ",
+        "max_workers_desc": "Số luồng tải đồng thời",
+        "audio_only": "Chỉ âm thanh",
+        "toast_play": "Phát mục đã tải",
+        "toast_done_title": "ClipDock tải xuống hoàn tất",
+        "toast_done_msg": "Đã tải xong {n} mục.",
+        "tray_open": "Mở ClipDock",
+        "tray_quit": "Thoát",
     },
     "id": {
         "paste": " Tempel Tautan", "format": "Format", "quality": "Kualitas",
@@ -710,6 +1733,99 @@ I18N = {
         "yt_sync_interval": "Interval Periksa",
         "yt_dl_now": "Unduh Daftar Sekarang",
         "best_quality": "Terbaik",
+        "status_loading": "Memuat modul...",
+        "status_ready": "Siap",
+        "status_checking_update": "Memeriksa pembaruan...",
+        "status_latest": "Versi terbaru.",
+        "status_update_fail": "Gagal memeriksa pembaruan",
+        "status_updating": "Mengunduh pembaruan...",
+        "status_update_err": "Pembaruan gagal",
+        "status_theme_changed": "Tema diperbarui.",
+        "status_url_copied": "URL disalin ke papan klip.",
+        "status_no_retry": "Tidak ada item gagal untuk diulang.",
+        "status_no_done": "Tidak ada item selesai untuk dibersihkan.",
+        "status_cleared_done": "Membersihkan {n} item selesai.",
+        "status_fetching_list": "Mengambil playlist/saluran...",
+        "status_no_videos": "Video tidak ditemukan.",
+        "status_cancelled": "Dibatalkan",
+        "status_downloading": "Mengunduh ({done}/{total})",
+        "status_building_list": "Menyusun daftar ({done}/{total})",
+        "status_resumed": "Unduhan dilanjutkan",
+        "status_paused": "Dijeda",
+        "status_cancelling": "Membatalkan...",
+        "status_upgrading": "Memperbarui pustaka...",
+        "status_upgrade_fail": "Pembaruan gagal",
+        "status_downloading_workers": "Mengunduh ({n} item, {w} thread)",
+        "status_all_done": "Selesai",
+        "status_error": "Terjadi kesalahan",
+        "err_title": "Kesalahan",
+        "info_title": "Info",
+        "done_title": "Selesai",
+        "warn_busy_title": "Sibuk",
+        "warn_busy_dl": "Unduhan sedang berlangsung.",
+        "warn_busy_upgrade": "Tidak dapat memperbarui saat mengunduh.",
+        "exe_upgrade_info": "Di versi EXE, pustaka diperbarui bersama pembaruan aplikasi.",
+        "upgrade_done_ver": "Pembaruan selesai! (yt-dlp {ver})",
+        "upgrade_done": "Pembaruan selesai!",
+        "upgrade_fail_msg": "Pembaruan gagal:\n{m}",
+        "update_notice_title": "Pembaruan Tersedia",
+        "update_notice_msg": "Versi baru ({v}) tersedia! (Saat ini: {cur})\nUnduh di GitHub Releases.",
+        "update_check_title": "Periksa Pembaruan",
+        "update_latest_msg": "Anda menggunakan versi terbaru ({cur}).",
+        "update_check_fail_msg": "Gagal mengambil info versi:\n{e}",
+        "update_ask_msg": "Versi baru ({v}) tersedia.\nPerbarui sekarang?",
+        "update_win_title": "Pembaruan ClipDock",
+        "update_downloading_msg": "Mengunduh versi baru...",
+        "clip_invalid_title": "Papan Klip",
+        "clip_invalid_msg": "Tidak ada URL valid di papan klip.\nSalin URL lalu coba lagi.",
+        "url_required_title": "URL Diperlukan",
+        "url_required_msg": "Masukkan URL YouTube terlebih dahulu.",
+        "path_error_title": "Kesalahan Jalur",
+        "path_error_msg": "Jalur penyimpanan tidak valid.",
+        "playlist_detected_title": "Playlist/Saluran Terdeteksi",
+        "playlist_detected_msg": "Ditemukan {n} video.\nUnduh semuanya?",
+        "meta_done": "Selesai",
+        "meta_waiting": "Menunggu",
+        "meta_resumed": "Dilanjutkan",
+        "meta_paused": "Dijeda",
+        "meta_cancelling": "Membatalkan...",
+        "meta_cancelled": "Dibatalkan",
+        "meta_retrying": "Mengulang...",
+        "meta_converting": "Mengonversi...",
+        "meta_merging": "Menggabungkan...",
+        "meta_extracting_audio": "Mengekstrak audio...",
+        "meta_embedding_thumb": "Menyematkan thumbnail...",
+        "meta_converting_sub": "Mengonversi subtitle...",
+        "meta_failed": "Gagal",
+        "btn_folder": " Folder",
+        "btn_retry": "Ulangi",
+        "btn_pause": "Jeda",
+        "btn_resume": "Lanjutkan",
+        "btn_resume_space": " Lanjutkan",
+        "menu_play": "Putar Video",
+        "menu_reveal": "Tampilkan di Folder",
+        "menu_copy_url": "Salin URL",
+        "menu_retry": "Ulangi",
+        "menu_remove_only": "Hapus dari Daftar",
+        "menu_remove_files": "Hapus & Hapus File",
+        "menu_clear_only": "Kosongkan Daftar Saja",
+        "menu_clear_files": "Kosongkan Daftar + Hapus Semua File",
+        "menu_del_only": "Hapus dari Daftar Saja",
+        "menu_del_files": "Hapus + Hapus File",
+        "theme_label": "Tema",
+        "theme_dark_short": "Gelap",
+        "theme_light_short": "Terang",
+        "btn_reset": "Reset",
+        "color_picker_title": "Pilih Warna Aksen",
+        "btn_choose_color": "Pilih Warna",
+        "cur_ver_prefix": "Versi saat ini: ",
+        "max_workers_desc": "Unduhan Bersamaan (Thread)",
+        "audio_only": "Hanya Audio",
+        "toast_play": "Putar Item",
+        "toast_done_title": "Unduhan ClipDock Selesai",
+        "toast_done_msg": "Selesai mengunduh {n} item.",
+        "tray_open": "Buka ClipDock",
+        "tray_quit": "Keluar",
     },
 }
 
@@ -939,7 +2055,7 @@ class YouTubeDownloaderApp:
 
         self.paste_btn.config(state="disabled")
         self.dl_btn.config(state="disabled")
-        self._set_status("모듈을 로딩 중입니다...", AMBER)
+        self._set_status(self._tr("status_loading"), AMBER)
         threading.Thread(target=self._load_modules, daemon=True).start()
 
     def _apply_palette(self):
@@ -995,7 +2111,7 @@ class YouTubeDownloaderApp:
         except Exception as ex:
             err_msg = str(ex)
             self._log(f"yt-dlp 로딩 실패: {err_msg}", "err")
-            self.root.after(0, lambda m=err_msg: messagebox.showerror("오류", f"yt-dlp 로딩 실패:\n{m}"))
+            self.root.after(0, lambda m=err_msg: messagebox.showerror(self._tr("err_title"), f"yt-dlp:\n{m}"))
             return
 
         try:
@@ -1013,7 +2129,7 @@ class YouTubeDownloaderApp:
         except Exception as ex:
             err_msg = str(ex)
             self._log(f"imageio-ffmpeg 로딩 실패: {err_msg}", "err")
-            self.root.after(0, lambda m=err_msg: messagebox.showerror("오류", f"imageio-ffmpeg 로딩 실패:\n{m}"))
+            self.root.after(0, lambda m=err_msg: messagebox.showerror(self._tr("err_title"), f"imageio-ffmpeg:\n{m}"))
             return
 
         self.root.after(0, self._on_modules_loaded)
@@ -1021,7 +2137,7 @@ class YouTubeDownloaderApp:
     def _on_modules_loaded(self):
         self.paste_btn.config(state="normal")
         self.dl_btn.config(state="normal")
-        self._set_status("준비 완료", GREEN)
+        self._set_status(self._tr("status_ready"), GREEN)
         self._log("모듈 및 FFmpeg 준비됨", "info")
         self._check_for_updates()
 
@@ -1029,7 +2145,7 @@ class YouTubeDownloaderApp:
         if not manual and (not is_frozen() or not self.cfg_auto_update.get()):
             return
         if manual:
-            self._set_status("새 버전 확인 중...", AMBER)
+            self._set_status(self._tr("status_checking_update"), AMBER)
 
         def checker():
             try:
@@ -1052,19 +2168,19 @@ class YouTubeDownloaderApp:
                             ))
                     elif manual:
                         self.root.after(0, lambda: (
-                            self._set_status("최신 버전입니다.", GREEN),
-                            messagebox.showinfo("업데이트 확인", f"현재 최신 버전({CURRENT_VERSION})을 사용 중입니다.")
+                            self._set_status(self._tr("status_latest"), GREEN),
+                            messagebox.showinfo(self._tr("update_check_title"), self._tr("update_latest_msg").format(cur=CURRENT_VERSION))
                         ))
             except Exception as ex:
                 if manual:
                     self.root.after(0, lambda e=str(ex): (
-                        self._set_status("업데이트 확인 실패", RED),
-                        messagebox.showerror("업데이트 확인 실패", f"버전 정보를 불러오지 못했습니다:\n{e}")
+                        self._set_status(self._tr("status_update_fail"), RED),
+                        messagebox.showerror(self._tr("status_update_fail"), self._tr("update_check_fail_msg").format(e=e))
                     ))
         threading.Thread(target=checker, daemon=True).start()
 
     def _prompt_update(self, version, zip_url):
-        if messagebox.askyesno("업데이트 알림", f"새로운 버전({version})이 있습니다.\n지금 업데이트 하시겠습니까?"):
+        if messagebox.askyesno(self._tr("update_notice_title"), self._tr("update_ask_msg").format(v=version)):
             threading.Thread(target=self._download_and_apply_update, args=(zip_url,), daemon=True).start()
 
     def _download_and_apply_update(self, zip_url):
@@ -1075,7 +2191,7 @@ class YouTubeDownloaderApp:
         def create_popup():
             nonlocal win, pbar, lbl
             win = tk.Toplevel(self.root)
-            win.title("ClipDock 업데이트")
+            win.title(self._tr("update_win_title"))
             win.geometry("360x130")
             win.resizable(False, False)
             win.configure(bg=CARD)
@@ -1087,7 +2203,7 @@ class YouTubeDownloaderApp:
                     win.iconbitmap(p)
             except Exception:
                 pass
-            tk.Label(win, text="새 버전을 다운로드하고 있습니다...", font=F_BTN, bg=CARD, fg=TEXT).pack(pady=(16, 6))
+            tk.Label(win, text=self._tr("update_downloading_msg"), font=F_BTN, bg=CARD, fg=TEXT).pack(pady=(16, 6))
             pbar = ttk.Progressbar(win, mode="determinate", maximum=100, style="Modern.Horizontal.TProgressbar")
             pbar.pack(fill="x", padx=24, pady=4)
             lbl = tk.Label(win, text="0%", font=F_SMALL, bg=CARD, fg=TEXT2)
@@ -1098,7 +2214,7 @@ class YouTubeDownloaderApp:
             win.geometry(f"+{rx}+{ry}")
 
         self.root.after(0, create_popup)
-        self.root.after(0, lambda: self._set_status("업데이트 다운로드 중...", AMBER))
+        self.root.after(0, lambda: self._set_status(self._tr("status_updating"), AMBER))
         self.root.after(0, lambda: self.paste_btn.config(state="disabled"))
 
         try:
@@ -1146,8 +2262,8 @@ class YouTubeDownloaderApp:
             err_msg = str(e)
             if win:
                 self.root.after(0, win.destroy)
-            self.root.after(0, lambda m=err_msg: messagebox.showerror("오류", f"업그레이드 실패: {m}"))
-            self.root.after(0, lambda: self._set_status("업데이트 실패", RED))
+            self.root.after(0, lambda m=err_msg: messagebox.showerror(self._tr("err_title"), self._tr("upgrade_fail_msg").format(m=m)))
+            self.root.after(0, lambda: self._set_status(self._tr("status_update_err"), RED))
             self.root.after(0, lambda: self.paste_btn.config(state="normal"))
 
     def _config_path(self):
@@ -1264,7 +2380,7 @@ class YouTubeDownloaderApp:
                 it["files"] = row.get("files", [])
                 it["title"].config(text=unicodedata.normalize("NFC", row.get("title") or row.get("url", "")))
                 it["pbar"].config(value=100)
-                it["meta"].config(text=f"{it['fmt'].upper()} · 완료", fg=GREEN)
+                it["meta"].config(text=f"{it['fmt'].upper()} · {self._tr('meta_done')}", fg=GREEN)
                 it["pause_btn"].pack_forget()
                 it["open_btn"].config(state="normal", fg=GREEN)
         except Exception:
@@ -1454,7 +2570,7 @@ class YouTubeDownloaderApp:
         self.url_bar = tk.Frame(outer, bg=CARD, padx=16, pady=8, highlightbackground=BORDER, highlightthickness=1)
         hdr = tk.Frame(self.url_bar, bg=CARD)
         hdr.pack(fill="x")
-        tk.Label(hdr, text="YouTube URL (여러 개는 줄바꿈으로 구분)", font=F_TINY, bg=CARD, fg=TEXT2).pack(side="left")
+        tk.Label(hdr, text=self._tr("url_hint"), font=F_TINY, bg=CARD, fg=TEXT2).pack(side="left")
 
         row = tk.Frame(self.url_bar, bg=CARD)
         row.pack(fill="x", pady=(4, 0))
@@ -1468,13 +2584,13 @@ class YouTubeDownloaderApp:
         self.url_entry.bind("<FocusOut>", self._ph_restore)
 
         self.dl_btn = tk.Button(
-            row, text=" 다운로드", image=self._icons.get("download"), compound="left",
+            row, text=self._tr("download"), image=self._icons.get("download"), compound="left",
             font=F_BTN, bg=ACCENT, fg=TEXT, activebackground=ACCENT2, activeforeground=TEXT,
             relief="flat", cursor="hand2", padx=12, bd=0,
             command=self._start_download)
         self.dl_btn.pack(side="left", fill="y", padx=(0, 4))
 
-        tk.Button(row, text="지우기", font=F_SMALL, bg=BORDER, fg=TEXT2,
+        tk.Button(row, text=self._tr("clear"), font=F_SMALL, bg=BORDER, fg=TEXT2,
                   activebackground=RED, activeforeground=TEXT,
                   relief="flat", cursor="hand2", padx=8,
                   command=self._clear_url).pack(side="left", fill="y")
@@ -1601,7 +2717,7 @@ class YouTubeDownloaderApp:
         self.status_label = tk.Label(status_bar, text="", font=F_STATUS, bg=BG, fg=TEXT2)
         self.status_label.pack(side="left")
         tk.Label(status_bar, text=f"  {CURRENT_VERSION}", font=F_TINY, bg=BG, fg=ACCENT3).pack(side="right")
-        self.path_label = tk.Label(status_bar, text=f"저장: {self.download_path.get()}", font=F_TINY, bg=BG, fg=TEXT2)
+        self.path_label = tk.Label(status_bar, text=f"{self._tr('save_prefix')}{self.download_path.get()}", font=F_TINY, bg=BG, fg=TEXT2)
         self.path_label.pack(side="right")
 
         # 오른쪽 로그 카드
@@ -1614,8 +2730,8 @@ class YouTubeDownloaderApp:
     def _ui_log(self, f):
         hdr = tk.Frame(f, bg=CARD)
         hdr.pack(fill="x", pady=(0, 6))
-        tk.Label(hdr, text="실행 로그", font=F_BTN, bg=CARD, fg=TEXT).pack(side="left")
-        tk.Button(hdr, text="지우기", font=F_TINY, bg=CARD2, fg=TEXT2,
+        tk.Label(hdr, text=self._tr("log_title"), font=F_BTN, bg=CARD, fg=TEXT).pack(side="left")
+        tk.Button(hdr, text=self._tr("clear"), font=F_TINY, bg=CARD2, fg=TEXT2,
                   activebackground=BORDER, activeforeground=TEXT,
                   relief="flat", cursor="hand2", padx=6, pady=2, bd=0,
                   command=self._clear_log).pack(side="right")
@@ -1737,18 +2853,18 @@ class YouTubeDownloaderApp:
         # 화면 테마 선택 (다크 / 화이트 버튼)
         t_row = tk.Frame(p_gen, bg=CARD, pady=8)
         t_row.pack(fill="x")
-        tk.Label(t_row, text="화면 테마", font=F_LABEL, bg=CARD, fg=TEXT).pack(side="left")
+        tk.Label(t_row, text=self._tr("theme_label"), font=F_LABEL, bg=CARD, fg=TEXT).pack(side="left")
         t_btns = tk.Frame(t_row, bg=CARD)
         t_btns.pack(side="right")
         is_light = self.cfg_light_mode.get()
         tk.Button(
-            t_btns, text="다크", font=F_SMALL,
+            t_btns, text=self._tr("theme_dark_short"), font=F_SMALL,
             bg=CARD2 if is_light else ACCENT, fg=TEXT2 if is_light else "#ffffff",
             relief="flat", cursor="hand2", padx=12, pady=4, bd=0,
             command=lambda: (self.cfg_light_mode.set(False), self._save_config(), self._switch_theme_live(win)) if self.cfg_light_mode.get() else None
         ).pack(side="left", padx=(0, 4))
         tk.Button(
-            t_btns, text="화이트", font=F_SMALL,
+            t_btns, text=self._tr("theme_light_short"), font=F_SMALL,
             bg=ACCENT if is_light else CARD2, fg="#ffffff" if is_light else TEXT2,
             relief="flat", cursor="hand2", padx=12, pady=4, bd=0,
             command=lambda: (self.cfg_light_mode.set(True), self._save_config(), self._switch_theme_live(win)) if not self.cfg_light_mode.get() else None
@@ -1761,25 +2877,25 @@ class YouTubeDownloaderApp:
         c_btns = tk.Frame(c_row, bg=CARD)
         c_btns.pack(side="right")
         tk.Button(
-            c_btns, text="초기화", font=F_TINY, bg=CARD2, fg=TEXT2,
+            c_btns, text=self._tr("btn_reset"), font=F_TINY, bg=CARD2, fg=TEXT2,
             relief="flat", cursor="hand2", padx=8, pady=4, bd=0,
             command=lambda: (self.cfg_accent.set("#7c3aed"), self._save_config(), self._switch_theme_live(win))
         ).pack(side="right", padx=(6, 0))
         def pick_color():
-            col = colorchooser.askcolor(color=self.cfg_accent.get(), title="메인 테마 색상 선택", parent=win)
+            col = colorchooser.askcolor(color=self.cfg_accent.get(), title=self._tr("color_picker_title"), parent=win)
             if col and col[1]:
                 self.cfg_accent.set(col[1])
                 self._save_config()
                 self._switch_theme_live(win)
         tk.Button(
-            c_btns, text="색상 선택", font=F_SMALL, bg=ACCENT, fg="#ffffff",
+            c_btns, text=self._tr("btn_choose_color"), font=F_SMALL, bg=ACCENT, fg="#ffffff",
             relief="flat", cursor="hand2", padx=10, pady=4, bd=0,
             command=pick_color
         ).pack(side="right")
 
         upd_row = tk.Frame(p_gen, bg=CARD, pady=12)
         upd_row.pack(fill="x")
-        tk.Label(upd_row, text=f"현재 버전: {CURRENT_VERSION}", font=F_SMALL, bg=CARD, fg=TEXT2).pack(side="left")
+        tk.Label(upd_row, text=f"{self._tr('cur_ver_prefix')}{CURRENT_VERSION}", font=F_SMALL, bg=CARD, fg=TEXT2).pack(side="left")
         tk.Button(
             upd_row, text=self._tr("check_update_now"), font=F_SMALL, bg=ACCENT, fg=TEXT,
             activebackground=ACCENT2, activeforeground=TEXT,
@@ -1793,7 +2909,7 @@ class YouTubeDownloaderApp:
         tk.Label(p_adv, text=self._tr("tab_adv"), font=F_TITLE, bg=CARD, fg=TEXT, anchor="w").pack(fill="x", pady=(0, 14))
         w_row = tk.Frame(p_adv, bg=CARD, pady=8)
         w_row.pack(fill="x")
-        tk.Label(w_row, text="동시 다운로드 수 (멀티 스레드)", font=F_LABEL, bg=CARD, fg=TEXT, anchor="w").pack(side="left")
+        tk.Label(w_row, text=self._tr("max_workers_desc"), font=F_LABEL, bg=CARD, fg=TEXT, anchor="w").pack(side="left")
         w_combo = ttk.Combobox(w_row, textvariable=self.cfg_max_workers, values=[1, 2, 3, 4],
                                state="readonly", width=4, font=F_SMALL, style="Dark.TCombobox")
         w_combo.pack(side="right")
@@ -1953,7 +3069,7 @@ class YouTubeDownloaderApp:
         if not self._log_visible:
             self._log_visible = True
             self._toggle_log_panel()
-        self._set_status("테마가 변경되었습니다.", GREEN)
+        self._set_status(self._tr("status_theme_changed"), GREEN)
         self._open_settings()
 
     def _toggle_url_bar(self):
@@ -2037,7 +3153,7 @@ class YouTubeDownloaderApp:
             return
         self._detected_clip_url = txt
         preview = first_line if len(first_line) <= 62 else first_line[:59] + "..."
-        self.clip_banner_lbl.config(text=f"복사된 링크 감지: {preview}")
+        self.clip_banner_lbl.config(text=f"{self._tr('clip_detected')}{preview}")
         if not self.clip_banner.winfo_ismapped():
             self.clip_banner.pack(fill="x", before=self.body)
 
@@ -2065,27 +3181,27 @@ class YouTubeDownloaderApp:
         title_lbl = tk.Label(info, text=unicodedata.normalize("NFC", url), font=F_BTN, bg=CARD, fg=TEXT, anchor="w")
         title_lbl.pack(fill="x")
 
-        meta_lbl = tk.Label(info, text=f"{fmt.upper()} · {quality} · 대기 중", font=F_TINY, bg=CARD, fg=TEXT2, anchor="w")
+        meta_lbl = tk.Label(info, text=f"{fmt.upper()} · {quality} · {self._tr('meta_waiting')}", font=F_TINY, bg=CARD, fg=TEXT2, anchor="w")
         meta_lbl.pack(fill="x", pady=(2, 4))
 
         pbar = ttk.Progressbar(info, mode="determinate", maximum=100, style="Modern.Horizontal.TProgressbar")
         pbar.pack(fill="x")
 
         open_btn = tk.Button(
-            card, text=" 폴더", image=self._icons.get("folder"), compound="left",
+            card, text=self._tr("btn_folder"), image=self._icons.get("folder"), compound="left",
             font=F_TINY, bg=CARD2, fg=TEXT2, activebackground=BORDER, activeforeground=TEXT,
             relief="flat", cursor="hand2", padx=8, pady=4, bd=0,
             state="disabled", command=lambda p=save_path: self._open_folder(p))
         open_btn.pack(side="right", padx=(6, 0))
 
         retry_btn = tk.Button(
-            card, text="재시도", font=F_TINY, bg=CARD2, fg=AMBER,
+            card, text=self._tr("btn_retry"), font=F_TINY, bg=CARD2, fg=AMBER,
             activebackground=BORDER, activeforeground=TEXT,
             relief="flat", cursor="hand2", padx=8, pady=4, bd=0)
         # 실패 시에만 pack
 
         pause_btn = tk.Button(
-            card, text="일시중지", font=F_TINY, bg=CARD2, fg=TEXT2,
+            card, text=self._tr("btn_pause"), font=F_TINY, bg=CARD2, fg=TEXT2,
             activebackground=BORDER, activeforeground=TEXT,
             relief="flat", cursor="hand2", padx=7, pady=4, bd=0)
         pause_btn.pack(side="right", padx=(6, 0))
@@ -2126,18 +3242,18 @@ class YouTubeDownloaderApp:
         has_files = bool(item.get("files"))
         is_active = bool(item.get("active", False))
         menu.add_command(
-            label="영상 재생", state="normal" if has_files else "disabled",
+            label=self._tr("menu_play"), state="normal" if has_files else "disabled",
             command=lambda: self._play_item(item))
         menu.add_command(
-            label="폴더에서 파일 선택", state="normal" if has_files else "disabled",
+            label=self._tr("menu_reveal"), state="normal" if has_files else "disabled",
             command=lambda: self._open_item_location(item))
-        menu.add_command(label="URL 복사", command=lambda: self._copy_item_url(item))
+        menu.add_command(label=self._tr("menu_copy_url"), command=lambda: self._copy_item_url(item))
         menu.add_separator()
         menu.add_command(
-            label="다시 시도", state="normal" if (not is_active and not has_files) else "disabled",
+            label=self._tr("menu_retry"), state="normal" if (not is_active and not has_files) else "disabled",
             command=lambda: self._retry_item(item))
-        menu.add_command(label="목록에서 제거", command=lambda: self._remove_item_only(item))
-        menu.add_command(label="목록 및 파일 삭제", command=lambda: self._remove_item_files(item))
+        menu.add_command(label=self._tr("menu_remove_only"), command=lambda: self._remove_item_only(item))
+        menu.add_command(label=self._tr("menu_remove_files"), command=lambda: self._remove_item_files(item))
         try:
             menu.tk_popup(event.x_root, event.y_root)
         finally:
@@ -2147,14 +3263,14 @@ class YouTubeDownloaderApp:
         try:
             self.root.clipboard_clear()
             self.root.clipboard_append(item["url"])
-            self.status_label.config(text="URL이 클립보드에 복사되었습니다.")
+            self.status_label.config(text=self._tr("status_url_copied"))
         except Exception:
             pass
 
     def _retry_all_failed(self):
         failed = [it for it in list(self._items) if not it.get("active", False) and not it.get("files")]
         if not failed:
-            self.status_label.config(text="재시도할 실패 항목이 없습니다.")
+            self.status_label.config(text=self._tr("status_no_retry"))
             return
         for it in failed:
             self._retry_item(it)
@@ -2162,14 +3278,14 @@ class YouTubeDownloaderApp:
     def _clear_done_items(self):
         done_items = [it for it in list(self._items) if not it.get("active", False) and it.get("files")]
         if not done_items:
-            self.status_label.config(text="정리할 완료 항목이 없습니다.")
+            self.status_label.config(text=self._tr("status_no_done"))
             return
         for it in done_items:
             it["frame"].destroy()
             if it in self._items:
                 self._items.remove(it)
         self._refresh_list_visibility()
-        self.status_label.config(text=f"완료 항목 {len(done_items)}개를 목록에서 정리했습니다.")
+        self.status_label.config(text=self._tr("status_cleared_done").format(n=len(done_items)))
 
     def _show_clear_all_menu(self):
         if not self._items:
@@ -2218,26 +3334,26 @@ class YouTubeDownloaderApp:
         if item["is_paused"]:
             item["pause_event"].set()
             item["is_paused"] = False
-            item["pause_btn"].config(text="일시중지", fg=TEXT2)
-            item["meta"].config(text=f"{item['fmt'].upper()} · 재개됨", fg=TEXT2)
+            item["pause_btn"].config(text=self._tr("btn_pause"), fg=TEXT2)
+            item["meta"].config(text=f"{item['fmt'].upper()} · {self._tr('meta_resumed')}", fg=TEXT2)
         else:
             item["pause_event"].clear()
             item["is_paused"] = True
-            item["pause_btn"].config(text="재개", fg=AMBER)
-            item["meta"].config(text=f"{item['fmt'].upper()} · 일시 중지됨", fg=AMBER)
+            item["pause_btn"].config(text=self._tr("btn_resume"), fg=AMBER)
+            item["meta"].config(text=f"{item['fmt'].upper()} · {self._tr('meta_paused')}", fg=AMBER)
 
     def _on_item_x(self, item, btn):
         if item.get("active"):
             item["cancel_event"].set()
             item["pause_event"].set()
-            item["meta"].config(text=f"{item['fmt'].upper()} · 취소 중...", fg=AMBER)
+            item["meta"].config(text=f"{item['fmt'].upper()} · {self._tr('meta_cancelling')}", fg=AMBER)
         else:
             self._show_delete_menu(item, btn)
 
     def _show_delete_menu(self, item, btn):
         menu = tk.Menu(self.root, tearoff=0, bg=CARD2, fg=TEXT, activebackground=ACCENT, activeforeground=TEXT)
-        menu.add_command(label="목록에서만 지우기", command=lambda: self._delete_item(item, delete_file=False))
-        menu.add_command(label="목록 + 파일도 함께 삭제", command=lambda: self._delete_item(item, delete_file=True))
+        menu.add_command(label=self._tr("menu_del_only"), command=lambda: self._delete_item(item, delete_file=False))
+        menu.add_command(label=self._tr("menu_del_files"), command=lambda: self._delete_item(item, delete_file=True))
         try:
             menu.tk_popup(btn.winfo_rootx(), btn.winfo_rooty() + btn.winfo_height())
         finally:
@@ -2260,11 +3376,11 @@ class YouTubeDownloaderApp:
 
     def _retry_item(self, item):
         if self.is_running:
-            messagebox.showwarning("작업 중", "현재 다운로드가 진행 중입니다.")
+            messagebox.showwarning(self._tr("warn_busy_title"), self._tr("warn_busy_dl"))
             return
         item["retry_btn"].pack_forget()
         item["pbar"].config(value=0)
-        item["meta"].config(text=f"{item['fmt'].upper()} · {item['quality']} · 재시도 중...", fg=TEXT2)
+        item["meta"].config(text=f"{item['fmt'].upper()} · {item['quality']} · {self._tr('meta_retrying')}", fg=TEXT2)
         self.is_running = True
         self.is_paused = False
         self._pause_event.set()
@@ -2366,14 +3482,14 @@ class YouTubeDownloaderApp:
             self.download_path.set(p)
             short = os.path.basename(p.rstrip("\\/")) or p
             self.path_btn.config(text=f" {short}")
-            self.path_label.config(text=f"저장: {p}")
+            self.path_label.config(text=f"{self._tr('save_prefix')}{p}")
 
     def _on_fmt(self):
         if self.format_var.get() == "mp3":
-            self.qual_menu.set("오디오만")
+            self.qual_menu.set(self._tr("audio_only"))
             self.qual_menu.config(state="disabled")
         else:
-            if self.qual_menu.get() == "오디오만":
+            if self.qual_menu.get() in {d.get("audio_only", "오디오만") for d in I18N.values()}:
                 self.qual_menu.set("최고 화질")
             self.qual_menu.config(state="readonly")
 
@@ -2505,21 +3621,21 @@ class YouTubeDownloaderApp:
         except Exception:
             clip = ""
         if not clip or not re.search(r'https?://', clip):
-            messagebox.showinfo("클립보드", "클립보드에 유효한 URL이 없습니다.\nURL을 복사한 뒤 다시 눌러주세요.")
+            messagebox.showinfo(self._tr("clip_invalid_title"), self._tr("clip_invalid_msg"))
             return
         self._begin_urls(clip)
 
     def _start_download(self):
         url = self._get_url()
         if not url:
-            messagebox.showwarning("URL 필요", "YouTube URL을 먼저 입력해주세요.")
+            messagebox.showwarning(self._tr("url_required_title"), self._tr("url_required_msg"))
             return
         self._begin_urls(url)
 
     def _begin_urls(self, raw_text: str):
         save_path = self.download_path.get()
         if not os.path.isdir(save_path):
-            messagebox.showerror("경로 오류", "저장 경로가 올바르지 않습니다.")
+            messagebox.showerror(self._tr("path_error_title"), self._tr("path_error_msg"))
             return
         urls = [u.strip() for u in re.split(r'[\s,]+', raw_text) if u.strip()]
         if not urls:
@@ -2530,7 +3646,7 @@ class YouTubeDownloaderApp:
             for u in urls
         )
         if has_collection:
-            self._set_status("재생목록/채널 목록을 불러오는 중...", AMBER)
+            self._set_status(self._tr("status_fetching_list"), AMBER)
             self._log("재생목록/채널 URL 감지: 개별 영상 목록 추출 중...", "info")
             self.paste_btn.config(state="disabled")
             self.dl_btn.config(state="disabled")
@@ -2578,11 +3694,11 @@ class YouTubeDownloaderApp:
                     self.paste_btn.config(state="normal")
                     self.dl_btn.config(state="normal")
                     if not expanded:
-                        self._set_status("영상을 찾지 못했습니다.", RED)
+                        self._set_status(self._tr("status_no_videos"), RED)
                         return
                     if len(expanded) > 1:
-                        if not messagebox.askyesno("재생목록/채널 감지", f"총 {len(expanded)}개의 영상이 발견되었습니다.\n모두 다운로드할까요?"):
-                            self._set_status("취소됨", TEXT2)
+                        if not messagebox.askyesno(self._tr("playlist_detected_title"), self._tr("playlist_detected_msg").format(n=len(expanded))):
+                            self._set_status(self._tr("status_cancelled"), TEXT2)
                             return
                     self._start_queue(expanded, save_path)
 
@@ -2600,7 +3716,7 @@ class YouTubeDownloaderApp:
         self._cancel_event.clear()
         self._last_save_path = save_path
         self._set_dl_controls(True)
-        self._set_status(f"다운로드 중 (0/{len(urls)})", AMBER)
+        self._set_status(self._tr("status_downloading").format(done=0, total=len(urls)), AMBER)
         self._log(f"시작 ({len(urls)}개): {urls[0]}" + (" 외" if len(urls) > 1 else ""), "warn")
 
         fmt = self.format_var.get()
@@ -2619,7 +3735,7 @@ class YouTubeDownloaderApp:
                 for u in urls[start_idx:end_idx]:
                     items.append(self._add_download_item(u, fmt, quality, save_path))
                 if end_idx < len(urls):
-                    self._set_status(f"목록 구성 중 ({end_idx}/{len(urls)})", AMBER)
+                    self._set_status(self._tr("status_building_list").format(done=end_idx, total=len(urls)), AMBER)
                     self.root.after(20, lambda: add_batch(end_idx))
                 else:
                     threading.Thread(target=self._worker, args=(items, save_path, fmt, quality), daemon=True).start()
@@ -2631,7 +3747,7 @@ class YouTubeDownloaderApp:
         st_ctl = "normal" if running else "disabled"
         self.root.after(0, lambda: self.paste_btn.config(state=st_run))
         self.root.after(0, lambda: self.dl_btn.config(state=st_run))
-        self.root.after(0, lambda: self.pause_btn.config(state=st_ctl, text=" 일시 중지"))
+        self.root.after(0, lambda: self.pause_btn.config(state=st_ctl, text=self._tr("pause")))
         self.root.after(0, lambda: self.cancel_btn.config(state=st_ctl))
 
     def _toggle_pause(self):
@@ -2640,31 +3756,31 @@ class YouTubeDownloaderApp:
         if self.is_paused:
             self._pause_event.set()
             self.is_paused = False
-            self.pause_btn.config(text=" 일시 중지")
-            self._set_status("다운로드 재개됨", AMBER)
+            self.pause_btn.config(text=self._tr("pause"))
+            self._set_status(self._tr("status_resumed"), AMBER)
         else:
             self._pause_event.clear()
             self.is_paused = True
-            self.pause_btn.config(text=" 재개")
-            self._set_status("일시 중지됨", AMBER)
+            self.pause_btn.config(text=self._tr("btn_resume_space"))
+            self._set_status(self._tr("status_paused"), AMBER)
 
     def _cancel_download(self):
         if not self.is_running:
             return
         self._cancel_event.set()
         self._pause_event.set()
-        self._set_status("취소 중...", RED)
+        self._set_status(self._tr("status_cancelling"), RED)
 
     def _start_self_upgrade(self):
         if self.is_running:
-            messagebox.showwarning("작업 중", "다운로드 중에는 업그레이드할 수 없습니다.")
+            messagebox.showwarning(self._tr("warn_busy_title"), self._tr("warn_busy_upgrade"))
             return
         if is_frozen():
-            messagebox.showinfo("안내", "EXE 실행 환경에서는 앱 업데이트를 통해 라이브러리가 함께 갱신됩니다.")
+            messagebox.showinfo(self._tr("info_title"), self._tr("exe_upgrade_info"))
             return
 
         self.upgrade_btn.config(state="disabled")
-        self._set_status("라이브러리 업그레이드 중...", AMBER)
+        self._set_status(self._tr("status_upgrading"), AMBER)
         self._log("yt-dlp / imageio-ffmpeg 업그레이드 시작...", "info")
 
         def worker():
@@ -2680,15 +3796,15 @@ class YouTubeDownloaderApp:
                 FFMPEG_EXE = iio.get_ffmpeg_exe()
                 ver = getattr(yt_dlp, "version", None)
                 ver_str = getattr(ver, "__version__", "") if ver else ""
-                msg = f"업그레이드 완료! (yt-dlp {ver_str})" if ver_str else "업그레이드 완료!"
+                msg = self._tr("upgrade_done_ver").format(ver=ver_str) if ver_str else self._tr("upgrade_done")
                 self._log(msg, "ok")
                 self.root.after(0, lambda m=msg: self._set_status(m, GREEN))
-                self.root.after(0, lambda m=msg: messagebox.showinfo("완료", m))
+                self.root.after(0, lambda m=msg: messagebox.showinfo(self._tr("done_title"), m))
             except Exception as e:
                 err_msg = str(e)
                 self._log(f"라이브러리 업그레이드 실패: {err_msg}", "err")
-                self.root.after(0, lambda: self._set_status("업그레이드 실패", RED))
-                self.root.after(0, lambda m=err_msg: messagebox.showerror("오류", f"업그레이드 실패:\n{m}"))
+                self.root.after(0, lambda: self._set_status(self._tr("status_upgrade_fail"), RED))
+                self.root.after(0, lambda m=err_msg: messagebox.showerror(self._tr("err_title"), self._tr("upgrade_fail_msg").format(m=m)))
             finally:
                 self.root.after(0, lambda: self.upgrade_btn.config(state="normal"))
 
@@ -2720,7 +3836,7 @@ class YouTubeDownloaderApp:
                 launch=sys.executable if is_frozen() else ""
             )
             if file_path and os.path.exists(file_path):
-                toast.add_actions(label="다운로드 항목 재생", launch=file_path)
+                toast.add_actions(label=self._tr("toast_play"), launch=file_path)
             toast.show()
             return
         except Exception:
@@ -2800,7 +3916,7 @@ class YouTubeDownloaderApp:
                         downloaded_files.append(fn)
                     self.root.after(0, lambda: (
                         it["pbar"].config(value=98),
-                        it["meta"].config(text=f"{fmt.upper()} · 변환 중...")
+                        it["meta"].config(text=f"{fmt.upper()} · {self._tr('meta_converting')}")
                     ))
 
             def pp_hook(d):
@@ -2808,15 +3924,15 @@ class YouTubeDownloaderApp:
                 if st in ("started", "processing"):
                     pp_name = d.get("postprocessor", "")
                     if "Merger" in pp_name:
-                        msg = "병합 중..."
+                        msg = self._tr("meta_merging")
                     elif "ExtractAudio" in pp_name:
-                        msg = "오디오 추출 중..."
+                        msg = self._tr("meta_extracting_audio")
                     elif "Thumbnail" in pp_name:
-                        msg = "썸네일 적용 중..."
+                        msg = self._tr("meta_embedding_thumb")
                     elif "Subtitle" in pp_name:
-                        msg = "자막 변환 중..."
+                        msg = self._tr("meta_converting_sub")
                     else:
-                        msg = "변환 중..."
+                        msg = self._tr("meta_converting")
                     self.root.after(0, lambda m=msg: it["meta"].config(text=f"{fmt.upper()} · {quality} · {m}"))
                 elif st == "finished":
                     fp = d.get("info_dict", {}).get("filepath")
@@ -2899,7 +4015,7 @@ class YouTubeDownloaderApp:
 
                 self.root.after(0, lambda it=item: (
                     it["pbar"].config(value=100),
-                    it["meta"].config(text=f"{fmt.upper()} · 완료", fg=GREEN),
+                    it["meta"].config(text=f"{fmt.upper()} · {self._tr('meta_done')}", fg=GREEN),
                     it["pause_btn"].pack_forget(),
                     it["open_btn"].config(state="normal", fg=GREEN)
                 ))
@@ -2910,7 +4026,7 @@ class YouTubeDownloaderApp:
                 if "취소" in err or "DownloadCancelled" in err or "cancelled" in err.lower():
                     self.root.after(0, lambda it=item: (
                         it["pause_btn"].pack_forget(),
-                        it["meta"].config(text=f"{fmt.upper()} · 취소됨", fg=AMBER),
+                        it["meta"].config(text=f"{fmt.upper()} · {self._tr('meta_cancelled')}", fg=AMBER),
                         it["retry_btn"].pack(side="right", padx=(6, 0))
                     ))
                     return
@@ -2918,19 +4034,19 @@ class YouTubeDownloaderApp:
                 self.root.after(0, lambda it=item, e=err: (
                     it["pause_btn"].pack_forget(),
                     it["pbar"].config(value=0),
-                    it["meta"].config(text=f"실패: {e[:45]}", fg=RED),
+                    it["meta"].config(text=f"{self._tr('meta_failed')}: {e[:45]}", fg=RED),
                     it["retry_btn"].pack(side="right", padx=(6, 0))
                 ))
 
         try:
             workers = max(1, min(4, int(self.cfg_max_workers.get())))
-            self.root.after(0, lambda t=len(items), w=workers: self._set_status(f"다운로드 중 ({t}개, 동시 {w}스레드)", AMBER))
+            self.root.after(0, lambda t=len(items), w=workers: self._set_status(self._tr("status_downloading_workers").format(n=t, w=w), AMBER))
             with ThreadPoolExecutor(max_workers=workers) as executor:
                 futures = [executor.submit(download_one, it) for it in items]
                 for fut in as_completed(futures):
                     fut.result()
 
-            self._set_status("작업 완료", GREEN)
+            self._set_status(self._tr("status_all_done"), GREEN)
             if self.cfg_sound_done.get() and os.name == "nt":
                 try:
                     import winsound
@@ -2943,16 +4059,16 @@ class YouTubeDownloaderApp:
                     if it.get("files"):
                         first_file = it["files"][0]
                         break
-                self._send_windows_toast("ClipDock 다운로드 완료", f"총 {len(items)}개 항목의 다운로드가 완료되었습니다.", first_file)
+                self._send_windows_toast(self._tr("toast_done_title"), self._tr("toast_done_msg").format(n=len(items)), first_file)
 
         except Exception as ex:
             err = re.sub(r'\x1b\[[0-9;]*m', '', str(ex))
             if "취소" in err or "DownloadCancelled" in err or "cancelled" in err.lower():
                 self._log("다운로드 취소됨", "err")
-                self.root.after(0, lambda: self._set_status("취소됨", RED))
+                self.root.after(0, lambda: self._set_status(self._tr("status_cancelled"), RED))
             else:
                 self._log(f"오류: {err}", "err")
-                self.root.after(0, lambda: self._set_status("오류 발생", RED))
+                self.root.after(0, lambda: self._set_status(self._tr("status_error"), RED))
         finally:
             self.is_running = False
             self.is_paused = False
@@ -2994,8 +4110,8 @@ class YouTubeDownloaderApp:
             self.root.after(0, lambda: _force_close(self, self.root))
 
         menu = pystray.Menu(
-            pystray.MenuItem("ClipDock 열기", _restore, default=True),
-            pystray.MenuItem("종료", _quit),
+            pystray.MenuItem(self._tr("tray_open"), _restore, default=True),
+            pystray.MenuItem(self._tr("tray_quit"), _quit),
         )
         self._tray_icon = pystray.Icon("ClipDock", img, "ClipDock", menu)
         threading.Thread(target=self._tray_icon.run, daemon=True).start()

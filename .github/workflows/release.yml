@@ -22,11 +22,16 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install yt-dlp imageio-ffmpeg mutagen pillow winotify pystray pyinstaller
+          pip install -r requirements.txt
+          pip install imageio-ffmpeg mutagen winotify pyinstaller pytest
+
+      - name: Run tests
+        run: |
+          pytest -v
 
       - name: Build EXE (onefile)
         run: |
-          pyinstaller --noconfirm --onefile --windowed --name "ClipDock" --icon="icon.ico" --add-data "icon.ico;." --add-data "icon.png;." main.py
+          pyinstaller --noconfirm --onefile --windowed --name "ClipDock" --icon="assets/icon.ico" --add-data "assets/icon.ico;assets" --add-data "assets/icon.png;assets" main.py
 
       - name: Package Auto-Update ZIP
         shell: pwsh
@@ -44,10 +49,18 @@ jobs:
           $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
           & $iscc installer.iss
 
+      - name: Generate SHA-256 Checksums
+        shell: pwsh
+        run: |
+          (Get-FileHash "dist/ClipDock.zip" -Algorithm SHA256).Hash.ToLower() | Out-File -FilePath "dist/ClipDock.zip.sha256" -Encoding ascii -NoNewline
+          (Get-FileHash "dist/ClipDock_Setup.exe" -Algorithm SHA256).Hash.ToLower() | Out-File -FilePath "dist/ClipDock_Setup.exe.sha256" -Encoding ascii -NoNewline
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: |
             dist/ClipDock.zip
+            dist/ClipDock.zip.sha256
             dist/ClipDock_Setup.exe
+            dist/ClipDock_Setup.exe.sha256
           generate_release_notes: true

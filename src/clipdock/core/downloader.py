@@ -19,8 +19,25 @@ def base_opts():
     }
 
 
-def make_opts(extra: dict) -> dict:
+def make_opts(
+    extra: dict,
+    *,
+    embed_subtitles: bool = False,
+    embed_metadata: bool = False,
+    embed_chapters: bool = False,
+    resume: bool = True,
+) -> dict:
     o = base_opts()
+    if resume:
+        o["continuedl"] = True
+    if embed_subtitles:
+        o["writesubtitles"] = True
+        o["writeautomaticsub"] = True
+        o["embedsubtitles"] = True
+    if embed_metadata:
+        o["addmetadata"] = True
+    if embed_chapters:
+        o["embedchapters"] = True
     if "ffmpeg_location" not in o or not o["ffmpeg_location"]:
         exe_dir = (
             os.path.dirname(os.path.abspath(sys.executable))
