@@ -2,7 +2,7 @@
 import urllib.request, json, io
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-CURRENT_VERSION = "v1.5.0"
+CURRENT_VERSION = "v1.5.1"
 
 I18N = {
     "ko": {
@@ -1025,7 +1025,7 @@ class YouTubeDownloaderApp:
     def _open_settings(self):
         win = tk.Toplevel(self.root)
         win.title(self._tr("settings_title"))
-        win.geometry("620x480")
+        win.geometry("680x480")
         win.resizable(False, False)
         win.configure(bg=BG)
         win.transient(self.root)
@@ -1327,7 +1327,7 @@ class YouTubeDownloaderApp:
 
         show_page("general")
         win.update_idletasks()
-        rx = self.root.winfo_x() + (self.root.winfo_width() - 620) // 2
+        rx = self.root.winfo_x() + (self.root.winfo_width() - 680) // 2
         ry = self.root.winfo_y() + (self.root.winfo_height() - 400) // 2
         win.geometry(f"+{rx}+{ry}")
 
