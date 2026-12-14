@@ -18,12 +18,23 @@ YouTube 동영상을 MP4, MP3, MKV, WEBM 포맷으로 간편하게 다운로드�
 
 ---
 
+## 📦 설치 방법
+
+### 1. 설치 마법사 사용 (권장)
+1. [Releases](https://github.com/code-ing-m/ClipDock/releases)에서 최신 **`ClipDock_Setup.exe`**를 다운로드합니다.
+2. 설치 마법사를 실행해 설치를 완료합니다.
+   - `ffmpeg`가 함께 포함되어 있어 별도 프로그램 설치 없이 바로 1080p 이상 고화질, MP3 변환, 썸네일 임베딩이 동작합니다.
+   - 기본 저장 폴더로 `비디오\ClipDock` 폴더가 자동 생성됩니다.
+
+### 2. 무설치 포터블 실행
+1. [Releases](https://github.com/code-ing-m/ClipDock/releases)에서 **`ClipDock.zip`**을 다운로드해 원하는 폴더에 압축을 풉니다.
+2. `ClipDock.exe`를 실행합니다.
+
 ## ▶ 사용 방법
 
-1. [Releases](https://github.com/code-ing-m/ClipDock/releases)에서 최신 `ClipDock.zip`을 다운로드해 압축을 풉니다.
-2. `ClipDock.exe`를 실행합니다.
-3. YouTube 영상 링크를 복사한 뒤 상단의 **`링크 붙여넣기`** 버튼을 누르면 다운로드가 시작됩니다.
+1. YouTube 영상, 재생목록 또는 채널 링크를 복사한 뒤 앱에서 **`Ctrl+V`**를 누르거나 상단의 **`링크 붙여넣기`** 버튼을 클릭합니다.
    - 여러 링크를 한 번에 받으려면 **`직접 입력`** 버튼을 눌러 줄바꿈으로 구분해 입력할 수 있습니다.
+   - 링크를 복사한 뒤 앱 창을 선택하면 상단에 **복사된 링크 감지 배너**가 자동으로 표시됩니다.
 
 ---
 

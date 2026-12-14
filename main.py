@@ -2,7 +2,7 @@
 import urllib.request, json, io
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-CURRENT_VERSION = "v1.4.0"
+CURRENT_VERSION = "v1.4.1"
 
 I18N = {
     "ko": {
@@ -696,8 +696,11 @@ class YouTubeDownloaderApp:
 
         # 화질 선택
         tk.Label(toolbar, text=self._tr("quality"), font=F_SMALL, bg=SURFACE, fg=TEXT2).pack(side="left", padx=(0, 6))
+        best_q = "Best" if self.cfg_lang.get() == "en" else "최고 화질"
+        if self.quality_var.get() in ("최고 화질", "Best"):
+            self.quality_var.set(best_q)
         self.qual_menu = ttk.Combobox(toolbar, textvariable=self.quality_var,
-                                      values=["최고 화질", "1080p", "720p", "480p", "360p"],
+                                      values=[best_q, "1080p", "720p", "480p", "360p"],
                                       state="readonly", width=9, font=F_SMALL, style="Dark.TCombobox")
         self.qual_menu.pack(side="left", padx=(0, 12))
 
@@ -1011,7 +1014,7 @@ class YouTubeDownloaderApp:
 
         # 일반 페이지
         p_gen = tk.Frame(content, bg=CARD)
-        tk.Label(p_gen, text="일반", font=F_TITLE, bg=CARD, fg=TEXT, anchor="w").pack(fill="x", pady=(0, 14))
+        tk.Label(p_gen, text=self._tr("tab_general"), font=F_TITLE, bg=CARD, fg=TEXT, anchor="w").pack(fill="x", pady=(0, 14))
         add_toggle(
             p_gen, self._tr("auto_update"), self.cfg_auto_update,
             self._tr("auto_update_desc")
@@ -1067,7 +1070,7 @@ class YouTubeDownloaderApp:
         # 메인 테마 색 변경 & 초기화
         c_row = tk.Frame(p_gen, bg=CARD, pady=8)
         c_row.pack(fill="x")
-        tk.Label(c_row, text="메인 테마 색상", font=F_LABEL, bg=CARD, fg=TEXT).pack(side="left")
+        tk.Label(c_row, text=self._tr("accent_color"), font=F_LABEL, bg=CARD, fg=TEXT).pack(side="left")
         c_btns = tk.Frame(c_row, bg=CARD)
         c_btns.pack(side="right")
         tk.Button(
@@ -1100,7 +1103,7 @@ class YouTubeDownloaderApp:
 
         # 고급 설정 페이지
         p_adv = tk.Frame(content, bg=CARD)
-        tk.Label(p_adv, text="고급 설정", font=F_TITLE, bg=CARD, fg=TEXT, anchor="w").pack(fill="x", pady=(0, 14))
+        tk.Label(p_adv, text=self._tr("tab_adv"), font=F_TITLE, bg=CARD, fg=TEXT, anchor="w").pack(fill="x", pady=(0, 14))
         w_row = tk.Frame(p_adv, bg=CARD, pady=8)
         w_row.pack(fill="x")
         tk.Label(w_row, text="동시 다운로드 수 (멀티 스레드)", font=F_LABEL, bg=CARD, fg=TEXT, anchor="w").pack(side="left")
@@ -1116,7 +1119,7 @@ class YouTubeDownloaderApp:
 
         # 알림 페이지
         p_noti = tk.Frame(content, bg=CARD)
-        tk.Label(p_noti, text="알림", font=F_TITLE, bg=CARD, fg=TEXT, anchor="w").pack(fill="x", pady=(0, 14))
+        tk.Label(p_noti, text=self._tr("tab_noti"), font=F_TITLE, bg=CARD, fg=TEXT, anchor="w").pack(fill="x", pady=(0, 14))
         add_toggle(p_noti, self._tr("notify_done"), self.cfg_notify_done, self._tr("notify_done_desc"))
         add_toggle(p_noti, self._tr("sound_done"), self.cfg_sound_done, self._tr("sound_done_desc"))
         pages["notify"] = p_noti
