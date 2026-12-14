@@ -1,6 +1,6 @@
 # ClipDock
 
-[한국어](README.md) | **English**
+[한국어](README_ko.md) | **English**
 
 A simple Windows desktop app for downloading YouTube videos in MP4, MP3, MKV, and WEBM formats.
 
