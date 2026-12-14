@@ -2,7 +2,7 @@
 import urllib.request, json, io
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-CURRENT_VERSION = "v1.4.1"
+CURRENT_VERSION = "v1.4.2"
 
 I18N = {
     "ko": {
@@ -948,7 +948,7 @@ class YouTubeDownloaderApp:
     def _open_settings(self):
         win = tk.Toplevel(self.root)
         win.title(self._tr("settings_title"))
-        win.geometry("620x400")
+        win.geometry("620x480")
         win.resizable(False, False)
         win.configure(bg=BG)
         win.transient(self.root)
@@ -1094,7 +1094,7 @@ class YouTubeDownloaderApp:
         upd_row.pack(fill="x")
         tk.Label(upd_row, text=f"현재 버전: {CURRENT_VERSION}", font=F_SMALL, bg=CARD, fg=TEXT2).pack(side="left")
         tk.Button(
-            upd_row, text="새 버전 확인", font=F_SMALL, bg=ACCENT, fg=TEXT,
+            upd_row, text=self._tr("check_update_now"), font=F_SMALL, bg=ACCENT, fg=TEXT,
             activebackground=ACCENT2, activeforeground=TEXT,
             relief="flat", cursor="hand2", padx=12, pady=5, bd=0,
             command=lambda: self._check_for_updates(manual=True)
