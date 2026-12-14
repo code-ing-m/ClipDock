@@ -1,12 +1,27 @@
 # -*- mode: python ; coding: utf-8 -*-
+import os
 
+ROOT_DIR = os.path.abspath(os.path.join(SPECPATH, '..'))
+SRC_DIR = os.path.join(ROOT_DIR, 'src')
 
 a = Analysis(
-    ['../main.py'],
-    pathex=['../src'],
+    [os.path.join(ROOT_DIR, 'main.py')],
+    pathex=[SRC_DIR, ROOT_DIR],
     binaries=[],
-    datas=[('../assets/icon.ico', 'assets')],
-    hiddenimports=[],
+    datas=[('../assets/icon.ico', 'assets'), ('../assets/icon.png', 'assets')],
+    hiddenimports=[
+        'clipdock',
+        'clipdock.ui',
+        'clipdock.ui.main_window',
+        'clipdock.ui.theme',
+        'clipdock.core',
+        'clipdock.core.config',
+        'clipdock.core.downloader',
+        'clipdock.core.updater',
+        'clipdock.core.history',
+        'clipdock.i18n',
+        'clipdock.i18n.translations',
+    ],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
