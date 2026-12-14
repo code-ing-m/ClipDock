@@ -1126,7 +1126,21 @@ class YouTubeDownloaderApp:
         render_account_page()
         pages["account"] = p_acc
 
-        for key, title in [("general", self._tr("tab_general")), ("advanced", self._tr("tab_adv")), ("notify", self._tr("tab_noti")), ("account", self._tr("tab_account"))]:
+        p_shortcuts = tk.Frame(content, bg=CARD)
+        tk.Label(p_shortcuts, text="키보드 단축키", font=("맑은 고딕", 12, "bold"), bg=CARD, fg=TEXT).pack(anchor="w", pady=(0, 12))
+        for shortcut_key, shortcut_desc in [
+            ("Ctrl + V", "클립보드 링크 바로 다운로드"),
+            ("Ctrl + F", "다운로드 목록 검색"),
+            ("Ctrl + L", "URL 직접 입력 바 열기/닫기"),
+            ("Ctrl + S / Ctrl + ,", "설정 창 열기"),
+        ]:
+            s_row = tk.Frame(p_shortcuts, bg=SURFACE, padx=12, pady=8, highlightbackground=BORDER, highlightthickness=1)
+            s_row.pack(fill="x", pady=(0, 6))
+            tk.Label(s_row, text=shortcut_key, font=F_BTN, bg=SURFACE, fg=ACCENT3).pack(side="left")
+            tk.Label(s_row, text=shortcut_desc, font=F_SMALL, bg=SURFACE, fg=TEXT2).pack(side="right")
+        pages["shortcuts"] = p_shortcuts
+
+        for key, title in [("general", self._tr("tab_general")), ("advanced", self._tr("tab_adv")), ("notify", self._tr("tab_noti")), ("shortcuts", "단축키"), ("account", self._tr("tab_account"))]:
             b = tk.Button(
                 sidebar, text=f"  {title}", font=F_LABEL, bg=SURFACE, fg=TEXT2,
                 activebackground=CARD2, activeforeground=TEXT, anchor="w",

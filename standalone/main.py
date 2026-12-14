@@ -2,7 +2,7 @@
 import urllib.request, json, io
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-CURRENT_VERSION = "v1.7.8"
+CURRENT_VERSION = "v1.7.9"
 
 I18N = {
     "ko": {
