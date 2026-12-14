@@ -10,7 +10,7 @@
 [![Release](https://img.shields.io/github/v/release/code-ing-m/ClipDock?style=for-the-badge&color=ff0000&logo=github)](https://github.com/code-ing-m/ClipDock/releases)
 [![License](https://img.shields.io/github/license/code-ing-m/ClipDock?style=for-the-badge&color=2ea44f)](LICENSE)
 
-[🇰🇷 한국어](docs/README.ko.md) · [🇺🇸 English](docs/README.en.md)
+[🇰🇷 한국어](docs/README/README.ko.md) · [🇺🇸 English](docs/README/README.en.md) · [🇯🇵 日本語](docs/README/README.ja.md) · [🇨🇳 简体中文](docs/README/README.zh-CN.md) · [🇹🇼 繁體中文](docs/README/README.zh-TW.md) · [🇪🇸 Español](docs/README/README.es.md) · [🇫🇷 Français](docs/README/README.fr.md) · [🇩🇪 Deutsch](docs/README/README.de.md) · [🇧🇷 Português](docs/README/README.pt.md) · [🇷🇺 Русский](docs/README/README.ru.md) · [🇻🇳 Tiếng Việt](docs/README/README.vi.md) · [🇮🇩 Bahasa Indonesia](docs/README/README.id.md)
 
 </div>
 
