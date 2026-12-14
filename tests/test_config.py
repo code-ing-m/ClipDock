@@ -4,7 +4,14 @@ import sys
 # Ensure src is importable
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(__file__)), "src"))
 
-from clipdock.core.config import get_icon_path, get_project_root, is_frozen, parse_ver
+from clipdock.core.config import (
+    export_config,
+    get_icon_path,
+    get_project_root,
+    import_config,
+    is_frozen,
+    parse_ver,
+)
 
 
 def test_parse_ver():
@@ -28,3 +35,17 @@ def test_get_project_root_exists():
 def test_get_icon_path():
     path = get_icon_path("icon.ico")
     assert path.endswith("icon.ico")
+
+
+def test_export_and_import_config(tmp_path):
+    cfg = tmp_path / "config.json"
+    backup = tmp_path / "backup" / "config_bak.json"
+    restored = tmp_path / "restored.json"
+
+    cfg.write_text('{"theme": "dark", "quality": "1080p"}', encoding="utf-8")
+    export_config(str(cfg), str(backup))
+    assert backup.is_file()
+
+    data = import_config(str(backup), str(restored))
+    assert data["theme"] == "dark"
+    assert restored.is_file()

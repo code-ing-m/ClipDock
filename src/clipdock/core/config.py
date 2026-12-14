@@ -1,5 +1,7 @@
+import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -43,3 +45,26 @@ def silent_install(*packages):
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
+
+
+def export_config(config_path: str, backup_path: str) -> None:
+    """Export configuration JSON to a backup file."""
+    if not os.path.isfile(config_path):
+        raise FileNotFoundError(f"Config file not found: {config_path}")
+    parent = os.path.dirname(backup_path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    shutil.copy2(config_path, backup_path)
+
+
+def import_config(backup_path: str, config_path: str) -> dict:
+    """Validate and restore configuration JSON from a backup file."""
+    with open(backup_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    if not isinstance(data, dict):
+        raise ValueError("Invalid config backup: expected a JSON object.")
+    parent = os.path.dirname(config_path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    shutil.copy2(backup_path, config_path)
+    return data

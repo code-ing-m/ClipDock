@@ -69,3 +69,15 @@
 Made with ❤️ for simple & fast offline viewing · [기여하기 (Contributing)](CONTRIBUTING.md)
 
 </div>
+
+
+---
+
+## FAQ & 문제 해결 (Troubleshooting)
+
+- **Q. FFmpeg를 찾을 수 없다는 오류가 발생합니다.**
+  - `ClipDock_Setup.exe` 설치 버전을 사용하거나, 실행 파일(`ClipDock.exe`)과 같은 폴더에 `ffmpeg.exe`를 두면 자동으로 인식합니다.
+- **Q. Windows Defender / 백신에서 경고가 뜹니다.**
+  - PyInstaller로 패키징된 개인/오픈소스 실행 파일은 코드 서명이 없어 오탐이 발생할 수 있습니다. 릴리스 페이지의 `.sha256` 체크섬 파일로 무결성을 검증한 뒤 실행해 주세요.
+- **Q. 자동 업데이트 중 다운로드가 멈추거나 실패합니다.**
+  - 다운로드가 진행 중일 때는 안전을 위해 업데이트가 차단되며, 업데이트 실패 시 기존 파일(`.bak`)로 자동 롤백됩니다.
