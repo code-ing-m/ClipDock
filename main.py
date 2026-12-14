@@ -2,7 +2,7 @@
 import urllib.request, json, io
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-CURRENT_VERSION = "v1.3.11"
+CURRENT_VERSION = "v1.3.12"
 
 def _parse_ver(v: str):
     nums = [int(x) for x in re.findall(r'\d+', v or "")]
@@ -51,7 +51,7 @@ def _make_opts(extra):
         exe_dir = os.path.dirname(os.path.abspath(sys.executable)) if getattr(sys, "frozen", False) else os.path.dirname(os.path.abspath(__file__))
         local_ff = os.path.join(exe_dir, "ffmpeg.exe")
         if os.path.exists(local_ff):
-            o["ffmpeg_location"] = local_ff
+            o["ffmpeg_location"] = exe_dir
     o.update(extra)
     return o
 
