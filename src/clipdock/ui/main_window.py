@@ -7,6 +7,8 @@ from tkinter import ttk, filedialog, messagebox, colorchooser
 from clipdock import CURRENT_VERSION
 from clipdock.i18n import I18N, BEST_QUALITY_LABELS
 from clipdock.core.config import (
+    export_config,
+    import_config,
     parse_ver as _parse_ver,
     is_frozen,
     get_icon_path,
@@ -756,6 +758,17 @@ class YouTubeDownloaderApp:
         self.empty_frame.pack(fill="x")
 
         # 하단 상태 바
+        search_bar = tk.Frame(self.left_pane, bg=BG, pady=4)
+        search_bar.pack(fill="x")
+        self.search_var = tk.StringVar()
+        self.search_var.trace_add("write", self._filter_items)
+        self.search_entry = tk.Entry(
+            search_bar, textvariable=self.search_var, font=F_SMALL,
+            bg=INPUT, fg=TEXT, insertbackground=TEXT, relief="flat",
+            highlightbackground=BORDER, highlightthickness=1,
+        )
+        self.search_entry.pack(fill="x", ipady=4)
+
         status_bar = tk.Frame(self.left_pane, bg=BG, pady=4)
         status_bar.pack(fill="x")
         self.status_label = tk.Label(status_bar, text="", font=F_STATUS, bg=BG, fg=TEXT2)
@@ -770,6 +783,30 @@ class YouTubeDownloaderApp:
         log_inner = tk.Frame(self.log_card, bg=CARD, padx=10, pady=8)
         log_inner.pack(fill="both", expand=True)
         self._ui_log(log_inner)
+
+        # 키보드 단축키 바인딩
+        self.root.bind("<Control-f>", lambda _e: self._focus_search())
+        self.root.bind("<Control-s>", lambda _e: self._open_settings())
+        self.root.bind("<Control-comma>", lambda _e: self._open_settings())
+        self.root.bind("<Control-l>", lambda _e: self._toggle_url_bar())
+
+    def _focus_search(self):
+        if hasattr(self, "search_entry"):
+            self.search_entry.focus_set()
+            self.search_entry.select_range(0, "end")
+
+    def _filter_items(self, *_args):
+        q = self.search_var.get().strip().lower() if hasattr(self, "search_var") else ""
+        for it in getattr(self, "_items", []):
+            card = it.get("card")
+            if not card:
+                continue
+            title = it["title"].cget("text").lower() if it.get("title") else ""
+            url = (it.get("url") or "").lower()
+            if not q or q in title or q in url:
+                card.pack(fill="x", pady=(0, 8))
+            else:
+                card.pack_forget()
 
     def _ui_log(self, f):
         hdr = tk.Frame(f, bg=CARD)
@@ -1094,6 +1131,42 @@ class YouTubeDownloaderApp:
                 command=lambda k=key: show_page(k))
             b.pack(fill="x", padx=8, pady=(8 if key == "general" else 2, 2))
             tab_btns[key] = b
+
+        def _backup_cfg():
+            dst = filedialog.asksaveasfilename(
+                parent=win, defaultextension=".json",
+                filetypes=[("JSON", "*.json")], initialfile="clipdock_config_backup.json",
+            )
+            if dst:
+                try:
+                    self._save_config()
+                    export_config(self._config_path(), dst)
+                    messagebox.showinfo("ClipDock", "설정이 백업되었습니다.", parent=win)
+                except Exception as exc:
+                    messagebox.showerror("ClipDock", f"백업 실패: {exc}", parent=win)
+
+        def _restore_cfg():
+            src = filedialog.askopenfilename(
+                parent=win, filetypes=[("JSON", "*.json")],
+            )
+            if src:
+                try:
+                    import_config(src, self._config_path())
+                    self._load_config()
+                    messagebox.showinfo("ClipDock", "설정이 복원되었습니다.", parent=win)
+                except Exception as exc:
+                    messagebox.showerror("ClipDock", f"복원 실패: {exc}", parent=win)
+
+        cfg_io_row = tk.Frame(sidebar, bg=SURFACE)
+        cfg_io_row.pack(side="bottom", fill="x", padx=8, pady=8)
+        tk.Button(
+            cfg_io_row, text="백업", font=F_TINY, bg=CARD2, fg=TEXT,
+            relief="flat", cursor="hand2", padx=8, pady=4, bd=0, command=_backup_cfg,
+        ).pack(side="left", expand=True, fill="x", padx=(0, 4))
+        tk.Button(
+            cfg_io_row, text="복원", font=F_TINY, bg=CARD2, fg=TEXT,
+            relief="flat", cursor="hand2", padx=8, pady=4, bd=0, command=_restore_cfg,
+        ).pack(side="left", expand=True, fill="x")
 
         show_page("general")
         win.update_idletasks()
