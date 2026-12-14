@@ -2,7 +2,7 @@
 import urllib.request, json, io
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-CURRENT_VERSION = "v1.3.8"
+CURRENT_VERSION = "v1.3.9"
 
 def _parse_ver(v: str):
     nums = [int(x) for x in re.findall(r'\d+', v or "")]
@@ -171,6 +171,7 @@ class YouTubeDownloaderApp:
         self.cfg_prefer_h264 = tk.BooleanVar(value=True)
         self.cfg_playlist_sub = tk.BooleanVar(value=False)
         self.cfg_subtitles = tk.BooleanVar(value=False)
+        self.cfg_embed_thumb = tk.BooleanVar(value=True)
         self.cfg_light_mode = tk.BooleanVar(value=False)
         self.cfg_accent = tk.StringVar(value="#7c3aed")
         self.cfg_log_var = tk.BooleanVar(value=False)
@@ -436,6 +437,8 @@ class YouTubeDownloaderApp:
                     self.cfg_playlist_sub.set(cfg["playlist_sub"])
                 if isinstance(cfg.get("subtitles"), bool):
                     self.cfg_subtitles.set(cfg["subtitles"])
+                if isinstance(cfg.get("embed_thumb"), bool):
+                    self.cfg_embed_thumb.set(cfg["embed_thumb"])
                 if isinstance(cfg.get("light_mode"), bool):
                     self.cfg_light_mode.set(cfg["light_mode"])
                 if isinstance(cfg.get("max_workers"), int) and 1 <= cfg["max_workers"] <= 4:
@@ -464,6 +467,7 @@ class YouTubeDownloaderApp:
                 "prefer_h264": self.cfg_prefer_h264.get(),
                 "playlist_sub": self.cfg_playlist_sub.get(),
                 "subtitles": self.cfg_subtitles.get(),
+                "embed_thumb": self.cfg_embed_thumb.get(),
                 "light_mode": self.cfg_light_mode.get(),
                 "accent_color": self.cfg_accent.get(),
                 "max_workers": self.cfg_max_workers.get(),
@@ -992,6 +996,7 @@ class YouTubeDownloaderApp:
         w_combo.bind("<<ComboboxSelected>>", lambda e: self._save_config())
         add_toggle(p_adv, "H.264 코덱 우선 사용 (호환성)", self.cfg_prefer_h264, "MP4 다운로드 시 대부분의 플레이어와 호환되는 코덱을 우선합니다.")
         add_toggle(p_adv, "자막(SRT) 함께 다운로드", self.cfg_subtitles, "한국어/영어 자막이 있는 경우 SRT 파일로 함께 저장합니다.")
+        add_toggle(p_adv, "영상/오디오 파일에 썸네일 포함", self.cfg_embed_thumb, "Windows 탐색기 등에서 유튜브 썸네일이 파일 커버로 표시됩니다.")
         add_toggle(p_adv, "재생목록/채널 하위 폴더 생성", self.cfg_playlist_sub, "여러 영상을 받을 때 저장 경로 아래에 정리합니다.")
         pages["advanced"] = p_adv
 
@@ -1138,7 +1143,7 @@ class YouTubeDownloaderApp:
         info = tk.Frame(card, bg=CARD)
         info.pack(side="left", fill="x", expand=True)
 
-        title_lbl = tk.Label(info, text=url, font=F_BTN, bg=CARD, fg=TEXT, anchor="w")
+        title_lbl = tk.Label(info, text=unicodedata.normalize("NFC", url), font=F_BTN, bg=CARD, fg=TEXT, anchor="w")
         title_lbl.pack(fill="x")
 
         meta_lbl = tk.Label(info, text=f"{fmt.upper()} · {quality} · 대기 중", font=F_TINY, bg=CARD, fg=TEXT2, anchor="w")
@@ -1794,6 +1799,12 @@ class YouTubeDownloaderApp:
                 opts["writeautomaticsub"] = True
                 opts["subtitleslangs"] = ["ko", "en"]
                 opts["subtitlesformat"] = "srt"
+            if self.cfg_embed_thumb.get() and fmt != "webm":
+                opts["writethumbnail"] = True
+                pps = list(opts.get("postprocessors") or [])
+                pps.append({"key": "FFmpegThumbnailsConvertor", "format": "jpg"})
+                pps.append({"key": "EmbedThumbnail"})
+                opts["postprocessors"] = pps
 
             try:
                 try:
