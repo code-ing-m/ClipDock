@@ -1,0 +1,36 @@
+name: 💡 새 아이디어 / 기능 건의 (Feature Request)
+description: ClipDock에 추가되었으면 하는 기능이나 개선 아이디어를 제안합니다.
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        새로운 아이디어를 제안해 주셔서 감사합니다! 어떤 기능인지 편하게 적어주세요.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: 아이디어 요약
+      description: 제안하고 싶은 기능이나 개선점을 한눈에 알 수 있게 적어주세요.
+      placeholder: 예) 다운로드 완료 시 Windows 알림(토스트)을 띄워주는 기능이 있으면 좋겠습니다.
+    validations:
+      required: true
+
+  - type: textarea
+    id: motivation
+    attributes:
+      label: 제안 배경 / 해결하려는 문제
+      description: 이 기능이 왜 필요한지, 어떤 불편함을 해결해 주는지 알려주세요.
+      placeholder: 예) 여러 영상을 걸어두고 다른 작업을 할 때 완료 여부를 바로 알기 어렵습니다.
+    validations:
+      required: false
+
+  - type: textarea
+    id: details
+    attributes:
+      label: 구체적인 동작 방식 (선택)
+      description: 화면 구성이나 동작 방식에 대한 아이디어가 있다면 자유롭게 적어주세요.
+      placeholder: 예) 설정에서 '완료 시 알림' 옵션을 켜고 끌 수 있으면 좋겠습니다.
+    validations:
+      required: false

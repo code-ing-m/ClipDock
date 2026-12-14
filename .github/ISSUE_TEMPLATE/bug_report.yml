@@ -1,0 +1,66 @@
+name: 🐛 버그 제보 (Bug Report)
+description: 앱 사용 중 발생한 오류나 예상치 못한 동작을 제보합니다.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        버그를 제보해 주셔서 감사합니다! 아래 항목을 채워주시면 원인을 빠르게 파악하는 데 큰 도움이 됩니다.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: 버그 설명
+      description: 어떤 문제가 발생했는지 간단명료하게 설명해 주세요.
+      placeholder: 예) 특정 재생목록 링크를 붙여넣으면 다운로드가 시작되지 않고 멈춥니다.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 재현 방법
+      description: 문제를 다시 발생시키는 순서를 적어주세요.
+      placeholder: |
+        1. ClipDock 실행
+        2. '...' 버튼 클릭
+        3. '...' 입력 후 오류 발생
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 예상 동작
+      description: 원래 어떻게 동작해야 한다고 생각하시나요?
+      placeholder: 예) 정상적으로 다운로드 목록에 추가되고 진행률이 올라가야 합니다.
+    validations:
+      required: false
+
+  - type: input
+    id: app_version
+    attributes:
+      label: ClipDock 버전
+      description: 사용 중인 앱 버전 또는 설치 방식(설치형 / 포터블)을 적어주세요.
+      placeholder: 예) v1.0.0 (설치형)
+    validations:
+      required: true
+
+  - type: input
+    id: os_version
+    attributes:
+      label: Windows 버전
+      description: 사용 중인 운영체제 버전을 적어주세요.
+      placeholder: 예) Windows 11 23H2
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 실행 로그 또는 스크린샷
+      description: 앱 우측 실행 로그 내용이나 오류 화면 스크린샷이 있다면 붙여넣어 주세요.
+      render: text
+    validations:
+      required: false
