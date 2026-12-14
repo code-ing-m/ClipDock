@@ -2,7 +2,7 @@
 import urllib.request, json, io
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-CURRENT_VERSION = "v1.3.13"
+CURRENT_VERSION = "v1.3.14"
 
 def _parse_ver(v: str):
     nums = [int(x) for x in re.findall(r'\d+', v or "")]
@@ -1136,7 +1136,7 @@ class YouTubeDownloaderApp:
         self._dismissed_clip = txt
         self.clip_banner.pack_forget()
         if txt:
-            self._enqueue_urls(txt)
+            self._paste_and_download()
 
     def _add_download_item(self, url: str, fmt: str, quality: str, save_path: str):
         kind = "audio" if fmt == "mp3" else "video"
