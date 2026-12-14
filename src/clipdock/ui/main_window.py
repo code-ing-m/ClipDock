@@ -31,6 +31,19 @@ from clipdock.ui.theme import (
     create_icon as _create_icon,
 )
 
+def _contrast_fg(hex_color: str) -> str:
+    """Return #ffffff or #111827 depending on background luminance."""
+    c = (hex_color or "").lstrip("#")
+    if len(c) != 6:
+        return "#ffffff"
+    try:
+        r, g, b = int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16)
+        lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
+        return "#111827" if lum > 0.6 else "#ffffff"
+    except ValueError:
+        return "#ffffff"
+
+
 class YouTubeDownloaderApp:
     def __init__(self, root: tk.Tk):
         self.root = root
@@ -959,7 +972,7 @@ class YouTubeDownloaderApp:
                 self._save_config()
                 self._switch_theme_live(win)
         tk.Button(
-            c_btns, text=self._tr("btn_choose_color"), font=F_SMALL, bg=ACCENT, fg="#ffffff",
+            c_btns, text=self._tr("btn_choose_color"), font=F_SMALL, bg=ACCENT, fg=_contrast_fg(ACCENT),
             relief="flat", cursor="hand2", padx=10, pady=4, bd=0,
             command=pick_color
         ).pack(side="right")
@@ -1040,7 +1053,7 @@ class YouTubeDownloaderApp:
                     self._refresh_yt_lib_btn()
                     render_account_page()
 
-                b_link = tk.Button(row, text=self._tr("yt_link_btn"), font=F_SMALL, bg=ACCENT, fg="#ffffff",
+                b_link = tk.Button(row, text=self._tr("yt_link_btn"), font=F_SMALL, bg=ACCENT, fg=_contrast_fg(ACCENT),
                                    activebackground=ACCENT2, activeforeground="#ffffff", relief="flat",
                                    cursor="hand2", padx=12, pady=5, bd=0, command=do_link)
                 b_link.pack(side="right")
@@ -1103,7 +1116,7 @@ class YouTubeDownloaderApp:
                     self._schedule_yt_watcher()
                 iv_cb.bind("<<ComboboxSelected>>", on_iv_sel)
 
-                b_now = tk.Button(acc_body, text=self._tr("yt_dl_now"), font=F_SMALL, bg=ACCENT, fg="#ffffff",
+                b_now = tk.Button(acc_body, text=self._tr("yt_dl_now"), font=F_SMALL, bg=ACCENT, fg=_contrast_fg(ACCENT),
                                   activebackground=ACCENT2, activeforeground="#ffffff", relief="flat",
                                   cursor="hand2", padx=12, pady=6, bd=0,
                                   command=lambda: self._download_yt_target(self.cfg_yt_sync_target.get()))
