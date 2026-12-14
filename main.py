@@ -2,7 +2,7 @@
 import urllib.request, json, io
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-CURRENT_VERSION = "v1.3.7"
+CURRENT_VERSION = "v1.3.8"
 
 def _parse_ver(v: str):
     nums = [int(x) for x in re.findall(r'\d+', v or "")]
@@ -147,7 +147,9 @@ class YouTubeDownloaderApp:
         except Exception:
             pass
 
-        self.download_path = tk.StringVar(value=os.path.expanduser("~/Downloads"))
+        clipdock_dl = os.path.join(os.path.expanduser("~"), "Videos", "ClipDock")
+        default_dl = clipdock_dl if os.path.isdir(clipdock_dl) else os.path.expanduser("~/Downloads")
+        self.download_path = tk.StringVar(value=default_dl)
         self.format_var    = tk.StringVar(value="mp4")
         self.quality_var   = tk.StringVar(value="최고 화질")
         self.filter_var    = tk.StringVar(value="all")

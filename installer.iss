@@ -1,6 +1,8 @@
+﻿#define MyAppVersion "1.3.8"
+
 [Setup]
 AppName=ClipDock
-AppVersion=1.0.2
+AppVersion={#MyAppVersion}
 AppPublisher=ClipDock
 AppPublisherURL=https://github.com/code-ing-m/ClipDock
 DefaultDirName={autopf}\ClipDock
@@ -24,6 +26,9 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "dist\ClipDock.exe"; DestDir: "{app}"; Flags: ignoreversion
+
+[Dirs]
+Name: "{reg:HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders,My Video|{userdocs}\..\Videos}\ClipDock"
 
 [Icons]
 Name: "{group}\ClipDock"; Filename: "{app}\ClipDock.exe"
