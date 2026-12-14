@@ -2,7 +2,7 @@
 import urllib.request, json, io
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-CURRENT_VERSION = "v1.3.9"
+CURRENT_VERSION = "v1.3.10"
 
 def _parse_ver(v: str):
     nums = [int(x) for x in re.findall(r'\d+', v or "")]
@@ -497,7 +497,7 @@ class YouTubeDownloaderApp:
                 )
                 it["active"] = False
                 it["files"] = row.get("files", [])
-                it["title"].config(text=row.get("title") or row.get("url", ""))
+                it["title"].config(text=unicodedata.normalize("NFC", row.get("title") or row.get("url", "")))
                 it["pbar"].config(value=100)
                 it["meta"].config(text=f"{it['fmt'].upper()} · 완료", fg=GREEN)
                 it["pause_btn"].pack_forget()
@@ -1743,7 +1743,7 @@ class YouTubeDownloaderApp:
                         meta_loaded = True
                         title = info.get("title") or url
                         thumb_url = info.get("thumbnail") or ""
-                        self.root.after(0, lambda it2=it, ti=title: it2["title"].config(text=ti))
+                        self.root.after(0, lambda it2=it, ti=unicodedata.normalize("NFC", title): it2["title"].config(text=ti))
                         if thumb_url:
                             self._set_item_thumb(it, thumb_url)
 
@@ -1790,7 +1790,7 @@ class YouTubeDownloaderApp:
                 extra = {"format": quality_map.get(quality, h264_fmt(None)),
                          "outtmpl": outtmpl, "progress_hooks": [hook],
                          "merge_output_format": "mp4",
-                         "postprocessor_args": {"ffmpeg": ["-c:v", "copy", "-c:a", "copy", "-movflags", "+faststart"]}}
+                         "postprocessor_args": {"merger": ["-c:v", "copy", "-c:a", "copy", "-movflags", "+faststart"]}}
 
             opts = _make_opts(extra)
             opts["postprocessor_hooks"] = [pp_hook]
@@ -1802,7 +1802,6 @@ class YouTubeDownloaderApp:
             if self.cfg_embed_thumb.get() and fmt != "webm":
                 opts["writethumbnail"] = True
                 pps = list(opts.get("postprocessors") or [])
-                pps.append({"key": "FFmpegThumbnailsConvertor", "format": "jpg"})
                 pps.append({"key": "EmbedThumbnail"})
                 opts["postprocessors"] = pps
 
