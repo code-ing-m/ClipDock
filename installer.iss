@@ -1,4 +1,4 @@
-﻿#define MyAppVersion "1.3.10"
+﻿#define MyAppVersion "1.3.11"
 
 [Setup]
 AppName=ClipDock
@@ -26,6 +26,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "dist\ClipDock.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "ffmpeg.exe"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 
 [Dirs]
 Name: "{reg:HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders,My Video|{userdocs}\..\Videos}\ClipDock"
