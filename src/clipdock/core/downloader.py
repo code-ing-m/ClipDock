@@ -1,0 +1,40 @@
+import os
+import sys
+
+yt_dlp = None
+FFMPEG_EXE = None
+
+YT_COOKIE_CFG = {"source": "", "file": ""}
+
+
+def base_opts():
+    return {
+        "quiet": True,
+        "no_warnings": True,
+        "retries": 10,
+        "fragment_retries": 10,
+        "ignoreerrors": False,
+        "ffmpeg_location": FFMPEG_EXE,
+        "cachedir": False,
+    }
+
+
+def make_opts(extra: dict) -> dict:
+    o = base_opts()
+    if "ffmpeg_location" not in o or not o["ffmpeg_location"]:
+        exe_dir = (
+            os.path.dirname(os.path.abspath(sys.executable))
+            if getattr(sys, "frozen", False)
+            else os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+        )
+        local_ff = os.path.join(exe_dir, "ffmpeg.exe")
+        if os.path.exists(local_ff):
+            o["ffmpeg_location"] = exe_dir
+    src = YT_COOKIE_CFG.get("source", "")
+    cfile = YT_COOKIE_CFG.get("file", "")
+    if src in ("chrome", "edge", "firefox", "whale", "brave"):
+        o["cookiesfrombrowser"] = (src,)
+    elif src == "file" and cfile and os.path.isfile(cfile):
+        o["cookiefile"] = cfile
+    o.update(extra)
+    return o

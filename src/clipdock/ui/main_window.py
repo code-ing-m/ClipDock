@@ -1,0 +1,2190 @@
+import sys, os, multiprocessing, threading, subprocess, re, unicodedata
+import urllib.request, json, io
+from concurrent.futures import ThreadPoolExecutor, as_completed
+import tkinter as tk
+from tkinter import ttk, filedialog, messagebox, colorchooser
+
+from clipdock import CURRENT_VERSION
+from clipdock.i18n import I18N, BEST_QUALITY_LABELS
+from clipdock.core.config import (
+    parse_ver as _parse_ver,
+    is_frozen,
+    get_icon_path,
+    silent_install as _silent_install,
+)
+from clipdock.core.downloader import (
+    yt_dlp,
+    FFMPEG_EXE,
+    YT_COOKIE_CFG as _YT_COOKIE_CFG,
+    base_opts as _base_opts,
+    make_opts as _make_opts,
+)
+from clipdock.ui.theme import (
+    Image, ImageDraw, ImageTk,
+    BG, SURFACE, CARD, CARD2, HOVER,
+    ACCENT, ACCENT2, ACCENT3,
+    RED, AMBER, GREEN, TEXT, TEXT2, BORDER, INPUT,
+    UI_FONT, F_TITLE, F_LABEL, F_SMALL, F_MONO, F_BTN, F_STATUS, F_TINY,
+    create_icon as _create_icon,
+)
+
+class YouTubeDownloaderApp:
+    def __init__(self, root: tk.Tk):
+        self.root = root
+        self.root.title("ClipDock")
+        self.root.geometry("1040x640")
+        self.root.minsize(860, 560)
+        self.root.configure(bg=BG)
+        self.root.resizable(True, True)
+        self.root.option_add("*TCombobox*Listbox.font", F_SMALL)
+
+        try:
+            p = get_icon_path("icon.ico")
+            if os.path.exists(p):
+                self.root.iconbitmap(p)
+        except Exception:
+            pass
+
+        clipdock_dl = os.path.join(os.path.expanduser("~"), "Videos", "ClipDock")
+        default_dl = clipdock_dl if os.path.isdir(clipdock_dl) else os.path.expanduser("~/Downloads")
+        self.download_path = tk.StringVar(value=default_dl)
+        self.format_var    = tk.StringVar(value="mp4")
+        self.quality_var   = tk.StringVar(value="최고 화질")
+        self.filter_var    = tk.StringVar(value="all")
+        self.is_running    = False
+        self.is_paused     = False
+        self._pause_event  = threading.Event()
+        self._pause_event.set()
+        self._cancel_event = threading.Event()
+        self._last_save_path = ""
+        self._log_visible = False
+        self._saved_log_width = 320
+        self._url_bar_visible = False
+        self._items = []
+        self._thumb_refs = []
+        self._icons = {}
+        self.cfg_auto_update = tk.BooleanVar(value=True)
+        self.cfg_notify_done = tk.BooleanVar(value=True)
+        self.cfg_sound_done = tk.BooleanVar(value=True)
+        self.cfg_prefer_h264 = tk.BooleanVar(value=True)
+        self.cfg_playlist_sub = tk.BooleanVar(value=False)
+        self.cfg_subtitles = tk.BooleanVar(value=False)
+        self.cfg_embed_thumb = tk.BooleanVar(value=True)
+        self.cfg_light_mode = tk.BooleanVar(value=False)
+        self.cfg_accent = tk.StringVar(value="#7c3aed")
+        self.cfg_log_var = tk.BooleanVar(value=False)
+        self.cfg_max_workers = tk.IntVar(value=2)
+        self.cfg_minimize_to_tray = tk.BooleanVar(value=False)
+        self.cfg_lang = tk.StringVar(value="ko")
+        self.cfg_yt_cookie_source = tk.StringVar(value="")
+        self.cfg_yt_cookie_file = tk.StringVar(value="")
+        self.cfg_yt_auto_sync = tk.BooleanVar(value=False)
+        self.cfg_yt_sync_target = tk.StringVar(value="subscriptions")
+        self.cfg_yt_sync_interval = tk.IntVar(value=60)
+        self._tray_icon = None
+        self._yt_watch_after_id = None
+
+        self._load_config()
+        self._apply_palette()
+        self._init_icons()
+        self._build_ui()
+        self._load_history()
+        if not self._log_visible:
+            self._log_visible = True
+            self._toggle_log_panel()
+        self._center_window()
+
+        self.root.bind("<Control-KeyPress>", self._on_ctrl_key)
+        self._schedule_yt_watcher()
+
+        self.paste_btn.config(state="disabled")
+        self.dl_btn.config(state="disabled")
+        self._set_status("모듈을 로딩 중입니다...", AMBER)
+        threading.Thread(target=self._load_modules, daemon=True).start()
+
+    def _apply_palette(self):
+        global BG, SURFACE, CARD, CARD2, HOVER, ACCENT, ACCENT2, ACCENT3, TEXT, TEXT2, BORDER, INPUT
+        base_hex = self.cfg_accent.get() or "#7c3aed"
+        ACCENT = base_hex
+        ACCENT2 = base_hex
+        ACCENT3 = base_hex
+        if self.cfg_light_mode.get():
+            BG      = "#f3f4f6"
+            SURFACE = "#ffffff"
+            CARD    = "#ffffff"
+            CARD2   = "#e5e7eb"
+            HOVER   = "#d1d5db"
+            TEXT    = "#111827"
+            TEXT2   = "#4b5563"
+            BORDER  = "#d1d5db"
+            INPUT   = "#f9fafb"
+        else:
+            BG      = "#0b0c10"
+            SURFACE = "#12131a"
+            CARD    = "#181a24"
+            CARD2   = "#212432"
+            HOVER   = "#2a2e40"
+            TEXT    = "#f3f4f6"
+            TEXT2   = "#9ca3af"
+            BORDER  = "#272a3a"
+            INPUT   = "#101118"
+        self.root.configure(bg=BG)
+
+    def _init_icons(self):
+        for name, col in [
+            ("paste", TEXT), ("download", TEXT), ("folder", TEXT2),
+            ("upgrade", ACCENT3), ("log", TEXT2), ("pause", TEXT2),
+            ("cancel", RED), ("video", TEXT2), ("settings", TEXT2)
+        ]:
+            ic = _create_icon(name, col, 15)
+            if ic:
+                self._icons[name] = ic
+
+    def _load_modules(self):
+        global yt_dlp, FFMPEG_EXE
+        try:
+            if not is_frozen():
+                try:
+                    import yt_dlp as yt
+                except ImportError:
+                    _silent_install("yt-dlp")
+                    import yt_dlp as yt
+            else:
+                import yt_dlp as yt
+            yt_dlp = yt
+        except Exception as ex:
+            err_msg = str(ex)
+            self._log(f"yt-dlp 로딩 실패: {err_msg}", "err")
+            self.root.after(0, lambda m=err_msg: messagebox.showerror("오류", f"yt-dlp 로딩 실패:\n{m}"))
+            return
+
+        try:
+            if not is_frozen():
+                try:
+                    import imageio_ffmpeg as iio
+                    FFMPEG_EXE = iio.get_ffmpeg_exe()
+                except ImportError:
+                    _silent_install("imageio-ffmpeg")
+                    import imageio_ffmpeg as iio
+                    FFMPEG_EXE = iio.get_ffmpeg_exe()
+            else:
+                import imageio_ffmpeg as iio
+                FFMPEG_EXE = iio.get_ffmpeg_exe()
+        except Exception as ex:
+            err_msg = str(ex)
+            self._log(f"imageio-ffmpeg 로딩 실패: {err_msg}", "err")
+            self.root.after(0, lambda m=err_msg: messagebox.showerror("오류", f"imageio-ffmpeg 로딩 실패:\n{m}"))
+            return
+
+        self.root.after(0, self._on_modules_loaded)
+
+    def _on_modules_loaded(self):
+        self.paste_btn.config(state="normal")
+        self.dl_btn.config(state="normal")
+        self._set_status("준비 완료", GREEN)
+        self._log("모듈 및 FFmpeg 준비됨", "info")
+        self._check_for_updates()
+
+    def _check_for_updates(self, manual: bool = False):
+        if not manual and (not is_frozen() or not self.cfg_auto_update.get()):
+            return
+        if manual:
+            self._set_status("새 버전 확인 중...", AMBER)
+
+        def checker():
+            try:
+                req = urllib.request.Request("https://api.github.com/repos/code-ing-m/ClipDock/releases/latest")
+                with urllib.request.urlopen(req, timeout=5) as res:
+                    data = json.loads(res.read().decode())
+                    latest_ver = data.get("tag_name", "")
+                    if latest_ver and _parse_ver(latest_ver) > _parse_ver(CURRENT_VERSION):
+                        zip_url = ""
+                        for asset in data.get("assets", []):
+                            if asset.get("name", "").endswith(".zip"):
+                                zip_url = asset.get("browser_download_url")
+                                break
+                        if zip_url and is_frozen():
+                            self.root.after(0, lambda v=latest_ver, u=zip_url: self._prompt_update(v, u))
+                        elif manual:
+                            self.root.after(0, lambda v=latest_ver: messagebox.showinfo(
+                                "업데이트 알림",
+                                f"새 버전({v})이 있습니다! (현재: {CURRENT_VERSION})\nGitHub Releases에서 다운로드할 수 있습니다."
+                            ))
+                    elif manual:
+                        self.root.after(0, lambda: (
+                            self._set_status("최신 버전입니다.", GREEN),
+                            messagebox.showinfo("업데이트 확인", f"현재 최신 버전({CURRENT_VERSION})을 사용 중입니다.")
+                        ))
+            except Exception as ex:
+                if manual:
+                    self.root.after(0, lambda e=str(ex): (
+                        self._set_status("업데이트 확인 실패", RED),
+                        messagebox.showerror("업데이트 확인 실패", f"버전 정보를 불러오지 못했습니다:\n{e}")
+                    ))
+        threading.Thread(target=checker, daemon=True).start()
+
+    def _prompt_update(self, version, zip_url):
+        if messagebox.askyesno("업데이트 알림", f"새로운 버전({version})이 있습니다.\n지금 업데이트 하시겠습니까?"):
+            threading.Thread(target=self._download_and_apply_update, args=(zip_url,), daemon=True).start()
+
+    def _download_and_apply_update(self, zip_url):
+        win = None
+        pbar = None
+        lbl = None
+
+        def create_popup():
+            nonlocal win, pbar, lbl
+            win = tk.Toplevel(self.root)
+            win.title("ClipDock 업데이트")
+            win.geometry("360x130")
+            win.resizable(False, False)
+            win.configure(bg=CARD)
+            win.transient(self.root)
+            win.grab_set()
+            try:
+                p = get_icon_path("icon.ico")
+                if os.path.exists(p):
+                    win.iconbitmap(p)
+            except Exception:
+                pass
+            tk.Label(win, text="새 버전을 다운로드하고 있습니다...", font=F_BTN, bg=CARD, fg=TEXT).pack(pady=(16, 6))
+            pbar = ttk.Progressbar(win, mode="determinate", maximum=100, style="Modern.Horizontal.TProgressbar")
+            pbar.pack(fill="x", padx=24, pady=4)
+            lbl = tk.Label(win, text="0%", font=F_SMALL, bg=CARD, fg=TEXT2)
+            lbl.pack(pady=(2, 10))
+            win.update_idletasks()
+            rx = self.root.winfo_x() + (self.root.winfo_width() - 360) // 2
+            ry = self.root.winfo_y() + (self.root.winfo_height() - 130) // 2
+            win.geometry(f"+{rx}+{ry}")
+
+        self.root.after(0, create_popup)
+        self.root.after(0, lambda: self._set_status("업데이트 다운로드 중...", AMBER))
+        self.root.after(0, lambda: self.paste_btn.config(state="disabled"))
+
+        try:
+            import tempfile
+            temp_dir = tempfile.mkdtemp(prefix="clipdock_upd_")
+            zip_path = os.path.join(temp_dir, "ClipDock_update.zip")
+            extract_dir = os.path.join(temp_dir, "extracted")
+
+            def reporthook(block_num, block_size, total_size):
+                if total_size > 0 and pbar and lbl:
+                    dl = min(block_num * block_size, total_size)
+                    pct = int(dl * 100 / total_size)
+                    mb_dl = dl / (1024 * 1024)
+                    mb_tot = total_size / (1024 * 1024)
+                    self.root.after(0, lambda p=pct, d=mb_dl, t=mb_tot: (
+                        pbar.config(value=p),
+                        lbl.config(text=f"{p}%  ({d:.1f} / {t:.1f} MB)")
+                    ))
+
+            urllib.request.urlretrieve(zip_url, zip_path, reporthook=reporthook)
+
+            bat_path = os.path.join(tempfile.gettempdir(), f"update_clipdock_{os.getpid()}.bat")
+            current_dir = os.path.dirname(os.path.abspath(sys.executable)) if is_frozen() else os.path.dirname(os.path.abspath(__file__))
+
+            with open(bat_path, "w", encoding="utf-8") as f:
+                f.write("@echo off\n")
+                f.write("ping 127.0.0.1 -n 3 > nul\n")
+                f.write(f'powershell -NoProfile -Command "Expand-Archive -Force \'{zip_path}\' \'{extract_dir}\'"\n')
+                f.write("set /a tries=0\n")
+                f.write(":retry\n")
+                f.write("set /a tries+=1\n")
+                f.write(f'if exist "{extract_dir}\\ClipDock\\*" (xcopy /y /e /q "{extract_dir}\\ClipDock\\*" "{current_dir}\\") else (xcopy /y /e /q "{extract_dir}\\*" "{current_dir}\\")\n')
+                f.write("if errorlevel 1 if %tries% LSS 5 (ping 127.0.0.1 -n 2 > nul & goto retry)\n")
+                f.write(f'rd /s /q "{temp_dir}"\n')
+                f.write(f'explorer.exe "{sys.executable}"\n')
+                f.write('del "%~f0"\n')
+
+            clean_env = os.environ.copy()
+            for k in ("_MEIPASS2", "_PYI_APPLICATION_HOME_DIR", "TCL_LIBRARY", "TK_LIBRARY"):
+                clean_env.pop(k, None)
+            flags = (subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP) if os.name == "nt" else 0
+            subprocess.Popen(["cmd", "/c", bat_path], env=clean_env, creationflags=flags)
+            os._exit(0)
+        except Exception as e:
+            err_msg = str(e)
+            if win:
+                self.root.after(0, win.destroy)
+            self.root.after(0, lambda m=err_msg: messagebox.showerror("오류", f"업그레이드 실패: {m}"))
+            self.root.after(0, lambda: self._set_status("업데이트 실패", RED))
+            self.root.after(0, lambda: self.paste_btn.config(state="normal"))
+
+    def _config_path(self):
+        base = os.path.dirname(os.path.abspath(sys.executable)) if is_frozen() else os.path.dirname(os.path.abspath(__file__))
+        return os.path.join(base, "config.json")
+
+    def _load_config(self):
+        try:
+            p = self._config_path()
+            if os.path.exists(p):
+                with open(p, "r", encoding="utf-8") as f:
+                    cfg = json.load(f)
+                if cfg.get("download_path") and os.path.isdir(cfg["download_path"]):
+                    self.download_path.set(cfg["download_path"])
+                if cfg.get("format") in ("mp4", "mp3", "mkv", "webm"):
+                    self.format_var.set(cfg["format"])
+                if cfg.get("quality") in BEST_QUALITY_LABELS | {"1080p", "720p", "480p", "360p"}:
+                    self.quality_var.set(cfg["quality"])
+                if isinstance(cfg.get("log_visible"), bool):
+                    self._log_visible = cfg["log_visible"]
+                    self.cfg_log_var.set(cfg["log_visible"])
+                if isinstance(cfg.get("accent_color"), str) and cfg["accent_color"].startswith("#"):
+                    self.cfg_accent.set(cfg["accent_color"])
+                if isinstance(cfg.get("auto_update"), bool):
+                    self.cfg_auto_update.set(cfg["auto_update"])
+                if isinstance(cfg.get("notify_done"), bool):
+                    self.cfg_notify_done.set(cfg["notify_done"])
+                if isinstance(cfg.get("sound_done"), bool):
+                    self.cfg_sound_done.set(cfg["sound_done"])
+                if isinstance(cfg.get("prefer_h264"), bool):
+                    self.cfg_prefer_h264.set(cfg["prefer_h264"])
+                if isinstance(cfg.get("playlist_sub"), bool):
+                    self.cfg_playlist_sub.set(cfg["playlist_sub"])
+                if isinstance(cfg.get("subtitles"), bool):
+                    self.cfg_subtitles.set(cfg["subtitles"])
+                if isinstance(cfg.get("embed_thumb"), bool):
+                    self.cfg_embed_thumb.set(cfg["embed_thumb"])
+                if isinstance(cfg.get("light_mode"), bool):
+                    self.cfg_light_mode.set(cfg["light_mode"])
+                if isinstance(cfg.get("max_workers"), int) and 1 <= cfg["max_workers"] <= 4:
+                    self.cfg_max_workers.set(cfg["max_workers"])
+                if isinstance(cfg.get("minimize_to_tray"), bool):
+                    self.cfg_minimize_to_tray.set(cfg["minimize_to_tray"])
+                if cfg.get("lang") in ("ko", "en"):
+                    self.cfg_lang.set(cfg["lang"])
+                if isinstance(cfg.get("yt_cookie_source"), str):
+                    self.cfg_yt_cookie_source.set(cfg["yt_cookie_source"])
+                if isinstance(cfg.get("yt_cookie_file"), str):
+                    self.cfg_yt_cookie_file.set(cfg["yt_cookie_file"])
+                if isinstance(cfg.get("yt_auto_sync"), bool):
+                    self.cfg_yt_auto_sync.set(cfg["yt_auto_sync"])
+                if cfg.get("yt_sync_target") in ("subscriptions", "WL", "LL"):
+                    self.cfg_yt_sync_target.set(cfg["yt_sync_target"])
+                if isinstance(cfg.get("yt_sync_interval"), int) and cfg["yt_sync_interval"] in (15, 30, 60, 360):
+                    self.cfg_yt_sync_interval.set(cfg["yt_sync_interval"])
+                self._sync_yt_cookie_global()
+                geom = cfg.get("window_geometry")
+                if isinstance(geom, str) and "x" in geom:
+                    try:
+                        self.root.geometry(geom)
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+
+    def _save_config(self):
+        try:
+            cfg = {
+                "download_path": self.download_path.get(),
+                "format": self.format_var.get(),
+                "quality": self.quality_var.get(),
+                "log_visible": self._log_visible,
+                "auto_update": self.cfg_auto_update.get(),
+                "notify_done": self.cfg_notify_done.get(),
+                "sound_done": self.cfg_sound_done.get(),
+                "prefer_h264": self.cfg_prefer_h264.get(),
+                "playlist_sub": self.cfg_playlist_sub.get(),
+                "subtitles": self.cfg_subtitles.get(),
+                "embed_thumb": self.cfg_embed_thumb.get(),
+                "light_mode": self.cfg_light_mode.get(),
+                "accent_color": self.cfg_accent.get(),
+                "max_workers": self.cfg_max_workers.get(),
+                "minimize_to_tray": self.cfg_minimize_to_tray.get(),
+                "lang": self.cfg_lang.get(),
+                "yt_cookie_source": self.cfg_yt_cookie_source.get(),
+                "yt_cookie_file": self.cfg_yt_cookie_file.get(),
+                "yt_auto_sync": self.cfg_yt_auto_sync.get(),
+                "yt_sync_target": self.cfg_yt_sync_target.get(),
+                "yt_sync_interval": self.cfg_yt_sync_interval.get(),
+                "window_geometry": self.root.geometry(),
+            }
+            with open(self._config_path(), "w", encoding="utf-8") as f:
+                json.dump(cfg, f, ensure_ascii=False, indent=2)
+        except Exception:
+            pass
+
+    def _history_path(self):
+        base = os.path.dirname(os.path.abspath(sys.executable)) if is_frozen() else os.path.dirname(os.path.abspath(__file__))
+        return os.path.join(base, "history.json")
+
+    def _load_history(self):
+        try:
+            p = self._history_path()
+            if not os.path.exists(p):
+                return
+            with open(p, "r", encoding="utf-8") as f:
+                rows = json.load(f)
+            for row in reversed(rows[:100]):
+                it = self._add_download_item(
+                    row.get("url", ""), row.get("fmt", "mp4"),
+                    row.get("quality", "최고 화질"), row.get("save_path", self.download_path.get())
+                )
+                it["active"] = False
+                it["files"] = row.get("files", [])
+                it["title"].config(text=unicodedata.normalize("NFC", row.get("title") or row.get("url", "")))
+                it["pbar"].config(value=100)
+                it["meta"].config(text=f"{it['fmt'].upper()} · 완료", fg=GREEN)
+                it["pause_btn"].pack_forget()
+                it["open_btn"].config(state="normal", fg=GREEN)
+        except Exception:
+            pass
+
+    def _save_history(self):
+        try:
+            rows = []
+            for it in self._items:
+                if not it.get("active") and it.get("files"):
+                    rows.append({
+                        "url": it["url"],
+                        "title": it["title"].cget("text"),
+                        "fmt": it["fmt"],
+                        "quality": it["quality"],
+                        "save_path": it["save_path"],
+                        "files": it["files"],
+                    })
+                if len(rows) >= 100:
+                    break
+            with open(self._history_path(), "w", encoding="utf-8") as f:
+                json.dump(rows, f, ensure_ascii=False, indent=2)
+        except Exception:
+            pass
+
+    def _center_window(self):
+        self.root.update_idletasks()
+        w, h = self.root.winfo_width(), self.root.winfo_height()
+        sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
+        self.root.geometry(f"{w}x{h}+{(sw-w)//2}+{(sh-h)//2}")
+
+    def _apply_ttk_theme(self):
+        style = ttk.Style()
+        style.theme_use("clam")
+        style.configure(
+            "Dark.TCombobox",
+            fieldbackground=CARD2,
+            background=CARD2,
+            foreground=TEXT,
+            arrowcolor=TEXT2,
+            bordercolor=BORDER,
+            lightcolor=CARD2,
+            darkcolor=CARD2,
+            padding=5,
+        )
+        style.map(
+            "Dark.TCombobox",
+            fieldbackground=[("readonly", CARD2), ("disabled", SURFACE)],
+            foreground=[("readonly", TEXT), ("disabled", TEXT2)],
+            selectbackground=[("readonly", CARD2)],
+            selectforeground=[("readonly", TEXT)],
+        )
+        style.configure(
+            "Modern.Horizontal.TProgressbar",
+            troughcolor=INPUT,
+            background=ACCENT2,
+            bordercolor=INPUT,
+            lightcolor=ACCENT2,
+            darkcolor=ACCENT,
+            thickness=6,
+        )
+        style.configure(
+            "Dark.Vertical.TScrollbar",
+            background=CARD2,
+            troughcolor=SURFACE,
+            bordercolor=SURFACE,
+            arrowcolor=TEXT2,
+        )
+
+    def _bind_hover(self, widget, normal_bg: str, hover_bg: str):
+        widget.bind("<Enter>", lambda e: widget.config(bg=hover_bg) if str(widget["state"]) != "disabled" else None)
+        widget.bind("<Leave>", lambda e: widget.config(bg=normal_bg))
+
+    # ── UI 빌드 (4K Video Downloader+ 스타일 상단 툴바 + 리스트 + 로그 패널) ──
+    def _tr(self, key: str) -> str:
+        return I18N.get(self.cfg_lang.get(), I18N["ko"]).get(key, key)
+
+    def _build_ui(self):
+        self._apply_ttk_theme()
+        outer = tk.Frame(self.root, bg=BG)
+        outer.pack(fill="both", expand=True)
+
+        # 상단 액센트 바
+        tk.Frame(outer, bg=ACCENT, height=3).pack(fill="x")
+
+        # 1. 상단 원라인 툴바
+        toolbar = tk.Frame(outer, bg=SURFACE, pady=12, padx=16)
+        toolbar.pack(fill="x")
+
+        self.paste_btn = tk.Button(
+            toolbar, text=self._tr("paste"), image=self._icons.get("paste"), compound="left",
+            font=F_BTN, bg=ACCENT, fg=TEXT, activebackground=ACCENT2, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=16, pady=8, bd=0,
+            command=self._paste_and_download)
+        self.paste_btn.pack(side="left", padx=(0, 14))
+        self._bind_hover(self.paste_btn, ACCENT, ACCENT2)
+
+        # 포맷 선택
+        tk.Label(toolbar, text=self._tr("format"), font=F_SMALL, bg=SURFACE, fg=TEXT2).pack(side="left", padx=(4, 6))
+        fmt_menu = ttk.Combobox(toolbar, textvariable=self.format_var, values=["mp4", "mp3", "mkv", "webm"],
+                                state="readonly", width=6, font=F_SMALL, style="Dark.TCombobox")
+        fmt_menu.pack(side="left", padx=(0, 12))
+        fmt_menu.bind("<<ComboboxSelected>>", lambda e: self._on_fmt())
+
+        # 화질 선택
+        tk.Label(toolbar, text=self._tr("quality"), font=F_SMALL, bg=SURFACE, fg=TEXT2).pack(side="left", padx=(0, 6))
+        best_q = self._tr("best_quality")
+        if best_q == "best_quality":
+            best_q = "Best" if self.cfg_lang.get() == "en" else "최고 화질"
+        if self.quality_var.get() in BEST_QUALITY_LABELS:
+            self.quality_var.set(best_q)
+        self.qual_menu = ttk.Combobox(toolbar, textvariable=self.quality_var,
+                                      values=[best_q, "1080p", "720p", "480p", "360p"],
+                                      state="readonly", width=9, font=F_SMALL, style="Dark.TCombobox")
+        self.qual_menu.pack(side="left", padx=(0, 12))
+
+        # 저장 경로 버튼
+        init_dir = os.path.basename(self.download_path.get().rstrip("\\/")) or self.download_path.get()
+        self.path_btn = tk.Button(
+            toolbar, text=f" {init_dir}", image=self._icons.get("folder"), compound="left",
+            font=F_SMALL, bg=CARD2, fg=TEXT2, activebackground=HOVER, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=12, pady=7, bd=0,
+            command=self._browse)
+        self.path_btn.pack(side="left", padx=(0, 8))
+        self._bind_hover(self.path_btn, CARD2, HOVER)
+
+        self.yt_lib_btn = tk.Button(
+            toolbar, text=f" {self._tr('yt_lib_btn')}", image=self._icons.get("list"), compound="left",
+            font=F_SMALL, bg=CARD2, fg=ACCENT3, activebackground=HOVER, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=12, pady=7, bd=0,
+            command=self._open_yt_library_dialog)
+        self._bind_hover(self.yt_lib_btn, CARD2, HOVER)
+        self._refresh_yt_lib_btn()
+
+        # 우측 유틸 버튼들
+        self.settings_btn = tk.Button(
+            toolbar, text="", image=self._icons.get("settings"),
+            font=F_SMALL, bg=CARD2, fg=TEXT2, activebackground=HOVER, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=9, pady=7, bd=0,
+            command=self._open_settings)
+        self.settings_btn.pack(side="right", padx=(6, 0))
+        self._bind_hover(self.settings_btn, CARD2, HOVER)
+
+        self.log_toggle_btn = tk.Button(
+            toolbar, text=self._tr("log"), image=self._icons.get("log"), compound="left",
+            font=F_SMALL, bg=CARD2, fg=TEXT2, activebackground=HOVER, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=11, pady=7, bd=0,
+            command=self._toggle_log_panel)
+        if self.cfg_log_var.get():
+            self.log_toggle_btn.pack(side="right", padx=(6, 0))
+            self._bind_hover(self.log_toggle_btn, CARD2, HOVER)
+
+        self.upgrade_btn = tk.Button(
+            toolbar, text=self._tr("upgrade"), image=self._icons.get("upgrade"), compound="left",
+            font=F_SMALL, bg=CARD2, fg=ACCENT3, activebackground=HOVER, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=11, pady=7, bd=0,
+            command=self._start_self_upgrade)
+        if not is_frozen():
+            self.upgrade_btn.pack(side="right", padx=(6, 0))
+            self._bind_hover(self.upgrade_btn, CARD2, HOVER)
+
+        self.url_toggle_btn = tk.Button(
+            toolbar, text=self._tr("direct_input"), font=F_SMALL,
+            bg=CARD2, fg=TEXT2, activebackground=HOVER, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=11, pady=7, bd=0,
+            command=self._toggle_url_bar)
+        self.url_toggle_btn.pack(side="right")
+        self._bind_hover(self.url_toggle_btn, CARD2, HOVER)
+
+        # 2. 클립보드 자동 감지 배너 (유튜브 링크 복사 후 창 포커스 시 표시)
+        self._dismissed_clip = ""
+        self._detected_clip_url = ""
+        self.clip_banner = tk.Frame(outer, bg=CARD2, padx=16, pady=7, highlightbackground=ACCENT, highlightthickness=1)
+        self.clip_banner_lbl = tk.Label(self.clip_banner, text="", font=F_SMALL, bg=CARD2, fg=TEXT, anchor="w")
+        self.clip_banner_lbl.pack(side="left", fill="x", expand=True)
+        tk.Button(
+            self.clip_banner, text=self._tr("close"), font=F_TINY, bg=CARD, fg=TEXT2,
+            activebackground=BORDER, activeforeground=TEXT, relief="flat", cursor="hand2",
+            padx=8, pady=3, bd=0, command=self._dismiss_clip_banner).pack(side="right", padx=(6, 0))
+        tk.Button(
+            self.clip_banner, text=self._tr("dl_now"), font=F_TINY, bg=ACCENT, fg=TEXT,
+            activebackground=ACCENT2, activeforeground=TEXT, relief="flat", cursor="hand2",
+            padx=10, pady=3, bd=0, command=self._download_clip_banner).pack(side="right")
+        self.root.bind("<FocusIn>", lambda e: self.root.after(120, self._check_clipboard_banner), add="+")
+
+        # 3. URL 직접 입력 바 (접기/펼치기)
+        self.url_bar = tk.Frame(outer, bg=CARD, padx=16, pady=8, highlightbackground=BORDER, highlightthickness=1)
+        hdr = tk.Frame(self.url_bar, bg=CARD)
+        hdr.pack(fill="x")
+        tk.Label(hdr, text="YouTube URL (여러 개는 줄바꿈으로 구분)", font=F_TINY, bg=CARD, fg=TEXT2).pack(side="left")
+
+        row = tk.Frame(self.url_bar, bg=CARD)
+        row.pack(fill="x", pady=(4, 0))
+        self.url_entry = tk.Text(
+            row, height=2, font=F_LABEL, bg=INPUT, fg=TEXT2,
+            insertbackground=TEXT, relief="flat",
+            highlightbackground=BORDER, highlightthickness=1, wrap="word")
+        self.url_entry.pack(side="left", fill="x", expand=True, padx=(0, 6))
+        self.url_entry.insert("1.0", "https://www.youtube.com/watch?v=...")
+        self.url_entry.bind("<FocusIn>", self._ph_clear)
+        self.url_entry.bind("<FocusOut>", self._ph_restore)
+
+        self.dl_btn = tk.Button(
+            row, text=" 다운로드", image=self._icons.get("download"), compound="left",
+            font=F_BTN, bg=ACCENT, fg=TEXT, activebackground=ACCENT2, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=12, bd=0,
+            command=self._start_download)
+        self.dl_btn.pack(side="left", fill="y", padx=(0, 4))
+
+        tk.Button(row, text="지우기", font=F_SMALL, bg=BORDER, fg=TEXT2,
+                  activebackground=RED, activeforeground=TEXT,
+                  relief="flat", cursor="hand2", padx=8,
+                  command=self._clear_url).pack(side="left", fill="y")
+
+        # 3. 메인 2열 영역 (왼쪽: 필터 탭 + 다운로드 리스트, 오른쪽: 로그)
+        self.body = tk.Frame(outer, bg=BG)
+        self.body.pack(fill="both", expand=True, padx=16, pady=10)
+        self.body.grid_rowconfigure(0, weight=1)
+        self.body.grid_columnconfigure(0, weight=1, minsize=520)
+        self.body.grid_columnconfigure(1, weight=0, minsize=310)
+
+        self.left_pane = tk.Frame(self.body, bg=BG)
+        self.left_pane.grid(row=0, column=0, sticky="nsew")
+
+        # 필터 탭 + 제어 바
+        tab_bar = tk.Frame(self.left_pane, bg=BG)
+        tab_bar.pack(fill="x", pady=(0, 6))
+        self._tab_btns = {}
+        for key, label in [("all", self._tr("tab_all")), ("video", self._tr("tab_video")), ("audio", self._tr("tab_audio")),
+                           ("active", self._tr("tab_active")), ("done", self._tr("tab_done")), ("err", self._tr("tab_err"))]:
+            b = tk.Button(
+                tab_bar, text=label, font=F_BTN,
+                bg=BG, fg=TEXT if key == "all" else TEXT2,
+                activebackground=CARD, activeforeground=TEXT,
+                relief="flat", cursor="hand2", padx=10, pady=4, bd=0,
+                command=lambda k=key: self._set_filter(k))
+            b.pack(side="left", padx=(0, 4))
+            self._tab_btns[key] = b
+
+        self.clear_all_btn = tk.Button(
+            tab_bar, text=self._tr("clear_all"), font=F_SMALL, bg=CARD2, fg=TEXT2,
+            activebackground=RED, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=8, pady=4, bd=0,
+            command=self._show_clear_all_menu)
+        self.clear_all_btn.pack(side="right", padx=(4, 0))
+
+        self.cancel_btn = tk.Button(
+            tab_bar, text=self._tr("cancel"), image=self._icons.get("cancel"), compound="left",
+            font=F_SMALL, bg=CARD2, fg=TEXT2, activebackground=RED, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=8, pady=4, bd=0,
+            state="disabled", command=self._cancel_download)
+        self.cancel_btn.pack(side="right", padx=(4, 0))
+
+        self.pause_btn = tk.Button(
+            tab_bar, text=self._tr("pause"), image=self._icons.get("pause"), compound="left",
+            font=F_SMALL, bg=CARD2, fg=TEXT2, activebackground=BORDER, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=8, pady=4, bd=0,
+            state="disabled", command=self._toggle_pause)
+        self.pause_btn.pack(side="right")
+
+        # 검색 & 일괄 제어 바
+        action_bar = tk.Frame(self.left_pane, bg=BG)
+        action_bar.pack(fill="x", pady=(0, 6))
+        self.search_var = tk.StringVar()
+        self.search_var.trace_add("write", lambda *_: self._refresh_list_visibility())
+        tk.Label(action_bar, text=self._tr("search"), font=F_TINY, bg=BG, fg=TEXT2).pack(side="left", padx=(0, 6))
+        search_entry = tk.Entry(
+            action_bar, textvariable=self.search_var, font=F_SMALL,
+            bg=INPUT, fg=TEXT, insertbackground=TEXT, relief="flat",
+            highlightbackground=BORDER, highlightthickness=1, width=24)
+        search_entry.pack(side="left", padx=(0, 8), ipady=2)
+        search_entry.bind("<Escape>", lambda e: self.root.focus_set())
+        self.root.bind("<Button-1>", lambda e: (
+            self.root.focus_set()
+            if not isinstance(e.widget, (tk.Entry, tk.Text, ttk.Combobox))
+            else None
+        ), add="+")
+
+        tk.Button(
+            action_bar, text=self._tr("clear_done"), font=F_TINY, bg=CARD2, fg=TEXT2,
+            activebackground=BORDER, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=8, pady=3, bd=0,
+            command=self._clear_done_items).pack(side="right", padx=(4, 0))
+        tk.Button(
+            action_bar, text=self._tr("retry_failed"), font=F_TINY, bg=CARD2, fg=AMBER,
+            activebackground=BORDER, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=8, pady=3, bd=0,
+            command=self._retry_all_failed).pack(side="right")
+
+        # 스크롤 가능한 다운로드 목록
+        list_wrap = tk.Frame(self.left_pane, bg=SURFACE, highlightbackground=BORDER, highlightthickness=1)
+        list_wrap.pack(fill="both", expand=True)
+
+        self.canvas = tk.Canvas(list_wrap, bg=SURFACE, highlightthickness=0)
+        scrollbar = ttk.Scrollbar(list_wrap, orient="vertical", command=self.canvas.yview, style="Dark.Vertical.TScrollbar")
+        self.list_frame = tk.Frame(self.canvas, bg=SURFACE)
+        self.list_frame.bind("<Configure>", lambda e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
+        self._canvas_win = self.canvas.create_window((0, 0), window=self.list_frame, anchor="nw")
+        self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfig(self._canvas_win, width=e.width))
+        self.canvas.configure(yscrollcommand=scrollbar.set)
+        self.canvas.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+        self.canvas.bind_all("<MouseWheel>", lambda e: self.canvas.yview_scroll(int(-1 * (e.delta / 120)), "units"))
+
+        self.empty_frame = tk.Frame(self.list_frame, bg=SURFACE, pady=48, padx=24)
+        tk.Label(
+            self.empty_frame, text=self._tr("empty_title"),
+            font=("맑은 고딕", 12, "bold"), bg=SURFACE, fg=TEXT).pack(pady=(0, 6))
+        tk.Label(
+            self.empty_frame,
+            text=self._tr("empty_desc"),
+            font=F_SMALL, bg=SURFACE, fg=TEXT2, justify="center").pack(pady=(0, 16))
+        empty_btns = tk.Frame(self.empty_frame, bg=SURFACE)
+        empty_btns.pack()
+        eb1 = tk.Button(
+            empty_btns, text=self._tr("empty_paste"), image=self._icons.get("paste"), compound="left",
+            font=F_BTN, bg=ACCENT, fg=TEXT, activebackground=ACCENT2, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=14, pady=8, bd=0,
+            command=self._paste_and_download)
+        eb1.pack(side="left", padx=(0, 8))
+        self._bind_hover(eb1, ACCENT, ACCENT2)
+        eb2 = tk.Button(
+            empty_btns, text=self._tr("empty_direct"),
+            font=F_SMALL, bg=CARD2, fg=TEXT2, activebackground=HOVER, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=12, pady=8, bd=0,
+            command=self._toggle_url_bar)
+        eb2.pack(side="left")
+        self._bind_hover(eb2, CARD2, HOVER)
+        self.empty_frame.pack(fill="x")
+
+        # 하단 상태 바
+        status_bar = tk.Frame(self.left_pane, bg=BG, pady=4)
+        status_bar.pack(fill="x")
+        self.status_label = tk.Label(status_bar, text="", font=F_STATUS, bg=BG, fg=TEXT2)
+        self.status_label.pack(side="left")
+        tk.Label(status_bar, text=f"  {CURRENT_VERSION}", font=F_TINY, bg=BG, fg=ACCENT3).pack(side="right")
+        self.path_label = tk.Label(status_bar, text=f"저장: {self.download_path.get()}", font=F_TINY, bg=BG, fg=TEXT2)
+        self.path_label.pack(side="right")
+
+        # 오른쪽 로그 카드
+        self.log_card = tk.Frame(self.body, bg=CARD, highlightbackground=BORDER, highlightthickness=1)
+        self.log_card.grid(row=0, column=1, sticky="nsew", padx=(12, 0))
+        log_inner = tk.Frame(self.log_card, bg=CARD, padx=10, pady=8)
+        log_inner.pack(fill="both", expand=True)
+        self._ui_log(log_inner)
+
+    def _ui_log(self, f):
+        hdr = tk.Frame(f, bg=CARD)
+        hdr.pack(fill="x", pady=(0, 6))
+        tk.Label(hdr, text="실행 로그", font=F_BTN, bg=CARD, fg=TEXT).pack(side="left")
+        tk.Button(hdr, text="지우기", font=F_TINY, bg=CARD2, fg=TEXT2,
+                  activebackground=BORDER, activeforeground=TEXT,
+                  relief="flat", cursor="hand2", padx=6, pady=2, bd=0,
+                  command=self._clear_log).pack(side="right")
+
+        self.log_box = tk.Text(
+            f, bg=INPUT, fg=TEXT2, font=F_MONO, relief="flat",
+            highlightbackground=BORDER, highlightthickness=1,
+            state="disabled", wrap="word")
+        self.log_box.pack(fill="both", expand=True)
+        self.log_box.tag_config("info", foreground=TEXT2)
+        self.log_box.tag_config("ok", foreground=GREEN)
+        self.log_box.tag_config("warn", foreground=AMBER)
+        self.log_box.tag_config("err", foreground=RED)
+
+    def _open_settings(self):
+        win = tk.Toplevel(self.root)
+        win.title(self._tr("settings_title"))
+        win.geometry("680x480")
+        win.resizable(False, False)
+        win.configure(bg=BG)
+        win.transient(self.root)
+        win.grab_set()
+        try:
+            p = get_icon_path("icon.ico")
+            if os.path.exists(p):
+                win.iconbitmap(p)
+        except Exception:
+            pass
+
+        body = tk.Frame(win, bg=BG)
+        body.pack(fill="both", expand=True)
+
+        sidebar = tk.Frame(body, bg=SURFACE, width=160)
+        sidebar.pack(side="left", fill="y")
+        sidebar.pack_propagate(False)
+
+        content = tk.Frame(body, bg=CARD, padx=24, pady=20)
+        content.pack(side="left", fill="both", expand=True)
+
+        pages = {}
+        tab_btns = {}
+
+        def show_page(key):
+            for k, f in pages.items():
+                f.pack_forget()
+                tab_btns[k].config(bg=SURFACE, fg=TEXT2)
+            pages[key].pack(fill="both", expand=True)
+            tab_btns[key].config(bg=CARD2, fg=TEXT)
+
+        def add_toggle(parent, label, var, desc="", on_change=None):
+            row = tk.Frame(parent, bg=CARD, pady=8)
+            row.pack(fill="x")
+            left = tk.Frame(row, bg=CARD)
+            left.pack(side="left", fill="x", expand=True)
+            tk.Label(left, text=label, font=F_LABEL, bg=CARD, fg=TEXT, anchor="w").pack(fill="x")
+            if desc:
+                tk.Label(left, text=desc, font=F_TINY, bg=CARD, fg=TEXT2, anchor="w").pack(fill="x")
+
+            sw = tk.Canvas(row, width=42, height=22, bg=CARD, highlightthickness=0, cursor="hand2")
+            sw.pack(side="right", padx=(8, 0))
+
+            def draw_sw():
+                sw.delete("all")
+                on = var.get()
+                track_col = ACCENT2 if on else BORDER
+                sw.create_oval(2, 2, 20, 20, fill=track_col, outline=track_col)
+                sw.create_oval(22, 2, 40, 20, fill=track_col, outline=track_col)
+                sw.create_rectangle(11, 2, 31, 20, fill=track_col, outline=track_col)
+                kx = 22 if on else 4
+                sw.create_oval(kx, 4, kx + 14, 18, fill="#ffffff", outline="#ffffff")
+
+            def toggle_sw(e=None):
+                var.set(not var.get())
+                draw_sw()
+                self._save_config()
+                if on_change:
+                    on_change()
+
+            sw.bind("<Button-1>", toggle_sw)
+            draw_sw()
+
+        # 일반 페이지
+        p_gen = tk.Frame(content, bg=CARD)
+        tk.Label(p_gen, text=self._tr("tab_general"), font=F_TITLE, bg=CARD, fg=TEXT, anchor="w").pack(fill="x", pady=(0, 14))
+        add_toggle(
+            p_gen, self._tr("auto_update"), self.cfg_auto_update,
+            self._tr("auto_update_desc")
+        )
+        lang_row = tk.Frame(p_gen, bg=CARD)
+        lang_row.pack(fill="x", pady=(6, 4))
+        tk.Label(lang_row, text=self._tr("lang_label"), font=F_LABEL, bg=CARD, fg=TEXT).pack(side="left")
+        code_to_label = dict(LANG_OPTIONS)
+        label_to_code = {label: code for code, label in LANG_OPTIONS}
+        lang_display = tk.StringVar(value=code_to_label.get(self.cfg_lang.get(), "한국어"))
+        lang_cb = ttk.Combobox(
+            lang_row, textvariable=lang_display, values=[label for _, label in LANG_OPTIONS],
+            state="readonly", width=16, font=F_SMALL, style="Dark.TCombobox"
+        )
+        lang_cb.pack(side="right")
+
+        def _on_lang_change(_e=None):
+            new_lang = label_to_code.get(lang_display.get(), "ko")
+            if new_lang != self.cfg_lang.get():
+                self.cfg_lang.set(new_lang)
+                self._save_config()
+                self._switch_theme_live(win)
+
+        lang_cb.bind("<<ComboboxSelected>>", _on_lang_change)
+        add_toggle(
+            p_gen, self._tr("log_feature"), self.cfg_log_var,
+            self._tr("log_feature_desc"),
+            on_change=lambda: self._set_log_feature(self.cfg_log_var.get())
+        )
+        add_toggle(
+            p_gen, self._tr("tray_minimize"), self.cfg_minimize_to_tray,
+            self._tr("tray_minimize_desc")
+        )
+
+        # 화면 테마 선택 (다크 / 화이트 버튼)
+        t_row = tk.Frame(p_gen, bg=CARD, pady=8)
+        t_row.pack(fill="x")
+        tk.Label(t_row, text="화면 테마", font=F_LABEL, bg=CARD, fg=TEXT).pack(side="left")
+        t_btns = tk.Frame(t_row, bg=CARD)
+        t_btns.pack(side="right")
+        is_light = self.cfg_light_mode.get()
+        tk.Button(
+            t_btns, text="다크", font=F_SMALL,
+            bg=CARD2 if is_light else ACCENT, fg=TEXT2 if is_light else "#ffffff",
+            relief="flat", cursor="hand2", padx=12, pady=4, bd=0,
+            command=lambda: (self.cfg_light_mode.set(False), self._save_config(), self._switch_theme_live(win)) if self.cfg_light_mode.get() else None
+        ).pack(side="left", padx=(0, 4))
+        tk.Button(
+            t_btns, text="화이트", font=F_SMALL,
+            bg=ACCENT if is_light else CARD2, fg="#ffffff" if is_light else TEXT2,
+            relief="flat", cursor="hand2", padx=12, pady=4, bd=0,
+            command=lambda: (self.cfg_light_mode.set(True), self._save_config(), self._switch_theme_live(win)) if not self.cfg_light_mode.get() else None
+        ).pack(side="left")
+
+        # 메인 테마 색 변경 & 초기화
+        c_row = tk.Frame(p_gen, bg=CARD, pady=8)
+        c_row.pack(fill="x")
+        tk.Label(c_row, text=self._tr("accent_color"), font=F_LABEL, bg=CARD, fg=TEXT).pack(side="left")
+        c_btns = tk.Frame(c_row, bg=CARD)
+        c_btns.pack(side="right")
+        tk.Button(
+            c_btns, text="초기화", font=F_TINY, bg=CARD2, fg=TEXT2,
+            relief="flat", cursor="hand2", padx=8, pady=4, bd=0,
+            command=lambda: (self.cfg_accent.set("#7c3aed"), self._save_config(), self._switch_theme_live(win))
+        ).pack(side="right", padx=(6, 0))
+        def pick_color():
+            col = colorchooser.askcolor(color=self.cfg_accent.get(), title="메인 테마 색상 선택", parent=win)
+            if col and col[1]:
+                self.cfg_accent.set(col[1])
+                self._save_config()
+                self._switch_theme_live(win)
+        tk.Button(
+            c_btns, text="색상 선택", font=F_SMALL, bg=ACCENT, fg="#ffffff",
+            relief="flat", cursor="hand2", padx=10, pady=4, bd=0,
+            command=pick_color
+        ).pack(side="right")
+
+        upd_row = tk.Frame(p_gen, bg=CARD, pady=12)
+        upd_row.pack(fill="x")
+        tk.Label(upd_row, text=f"현재 버전: {CURRENT_VERSION}", font=F_SMALL, bg=CARD, fg=TEXT2).pack(side="left")
+        tk.Button(
+            upd_row, text=self._tr("check_update_now"), font=F_SMALL, bg=ACCENT, fg=TEXT,
+            activebackground=ACCENT2, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=12, pady=5, bd=0,
+            command=lambda: self._check_for_updates(manual=True)
+        ).pack(side="right")
+        pages["general"] = p_gen
+
+        # 고급 설정 페이지
+        p_adv = tk.Frame(content, bg=CARD)
+        tk.Label(p_adv, text=self._tr("tab_adv"), font=F_TITLE, bg=CARD, fg=TEXT, anchor="w").pack(fill="x", pady=(0, 14))
+        w_row = tk.Frame(p_adv, bg=CARD, pady=8)
+        w_row.pack(fill="x")
+        tk.Label(w_row, text="동시 다운로드 수 (멀티 스레드)", font=F_LABEL, bg=CARD, fg=TEXT, anchor="w").pack(side="left")
+        w_combo = ttk.Combobox(w_row, textvariable=self.cfg_max_workers, values=[1, 2, 3, 4],
+                               state="readonly", width=4, font=F_SMALL, style="Dark.TCombobox")
+        w_combo.pack(side="right")
+        w_combo.bind("<<ComboboxSelected>>", lambda e: self._save_config())
+        add_toggle(p_adv, self._tr("prefer_h264"), self.cfg_prefer_h264, self._tr("prefer_h264_desc"))
+        add_toggle(p_adv, self._tr("subtitles"), self.cfg_subtitles, self._tr("subtitles_desc"))
+        add_toggle(p_adv, self._tr("embed_thumb"), self.cfg_embed_thumb, self._tr("embed_thumb_desc"))
+        add_toggle(p_adv, self._tr("playlist_sub"), self.cfg_playlist_sub, self._tr("playlist_sub_desc"))
+        pages["advanced"] = p_adv
+
+        # 알림 페이지
+        p_noti = tk.Frame(content, bg=CARD)
+        tk.Label(p_noti, text=self._tr("tab_noti"), font=F_TITLE, bg=CARD, fg=TEXT, anchor="w").pack(fill="x", pady=(0, 14))
+        add_toggle(p_noti, self._tr("notify_done"), self.cfg_notify_done, self._tr("notify_done_desc"))
+        add_toggle(p_noti, self._tr("sound_done"), self.cfg_sound_done, self._tr("sound_done_desc"))
+        pages["notify"] = p_noti
+
+        # YouTube 계정 페이지
+        p_acc = tk.Frame(content, bg=CARD)
+        tk.Label(p_acc, text=self._tr("yt_link_title"), font=F_TITLE, bg=CARD, fg=TEXT, anchor="w").pack(fill="x", pady=(0, 6))
+        tk.Label(p_acc, text=self._tr("yt_link_desc"), font=F_TINY, bg=CARD, fg=TEXT2, anchor="w", wraplength=410, justify="left").pack(fill="x", pady=(0, 12))
+
+        acc_body = tk.Frame(p_acc, bg=CARD)
+        acc_body.pack(fill="both", expand=True)
+
+        def render_account_page():
+            for w in acc_body.winfo_children():
+                w.destroy()
+            src = self.cfg_yt_cookie_source.get()
+            linked = bool(src)
+
+            status_card = tk.Frame(acc_body, bg=SURFACE, padx=14, pady=12, highlightbackground=BORDER, highlightthickness=1)
+            status_card.pack(fill="x", pady=(0, 12))
+
+            if not linked:
+                tk.Label(status_card, text=f"● {self._tr('yt_unlinked')}", font=F_LABEL, bg=SURFACE, fg=TEXT2, anchor="w").pack(fill="x", pady=(0, 8))
+                row = tk.Frame(status_card, bg=SURFACE)
+                row.pack(fill="x")
+                tk.Label(row, text=self._tr("yt_browser_lbl"), font=F_SMALL, bg=SURFACE, fg=TEXT2).pack(side="left", padx=(0, 8))
+                browser_map = {"Chrome": "chrome", "Edge": "edge", "Firefox": "firefox", "Whale": "whale", "cookies.txt": "file"}
+                sel_var = tk.StringVar(value="Chrome")
+                cb = ttk.Combobox(row, textvariable=sel_var, values=list(browser_map.keys()),
+                                  state="readonly", width=13, font=F_SMALL, style="Dark.TCombobox")
+                cb.pack(side="left", padx=(0, 8))
+
+                def do_link():
+                    chosen = browser_map.get(sel_var.get(), "chrome")
+                    if chosen == "file":
+                        fp = filedialog.askopenfilename(parent=win, title=self._tr("yt_pick_cookie"),
+                                                        filetypes=[("Cookie file", "*.txt"), ("All", "*.*")])
+                        if not fp:
+                            return
+                        self.cfg_yt_cookie_file.set(fp)
+                    self.cfg_yt_cookie_source.set(chosen)
+                    self._sync_yt_cookie_global()
+                    self._save_config()
+                    self._refresh_yt_lib_btn()
+                    render_account_page()
+
+                b_link = tk.Button(row, text=self._tr("yt_link_btn"), font=F_SMALL, bg=ACCENT, fg="#ffffff",
+                                   activebackground=ACCENT2, activeforeground="#ffffff", relief="flat",
+                                   cursor="hand2", padx=12, pady=5, bd=0, command=do_link)
+                b_link.pack(side="right")
+                self._bind_hover(b_link, ACCENT, ACCENT2)
+            else:
+                src_label = os.path.basename(self.cfg_yt_cookie_file.get()) if src == "file" else src.capitalize()
+                top_r = tk.Frame(status_card, bg=SURFACE)
+                top_r.pack(fill="x")
+                tk.Label(top_r, text=f"● {self._tr('yt_linked_as')}: {src_label}", font=F_LABEL, bg=SURFACE, fg=GREEN, anchor="w").pack(side="left")
+
+                def do_unlink():
+                    self.cfg_yt_cookie_source.set("")
+                    self.cfg_yt_auto_sync.set(False)
+                    self._sync_yt_cookie_global()
+                    self._save_config()
+                    self._refresh_yt_lib_btn()
+                    self._schedule_yt_watcher()
+                    render_account_page()
+
+                b_unlink = tk.Button(top_r, text=self._tr("yt_unlink_btn"), font=F_SMALL, bg=CARD2, fg=RED,
+                                     activebackground=HOVER, activeforeground=RED, relief="flat",
+                                     cursor="hand2", padx=10, pady=4, bd=0, command=do_unlink)
+                b_unlink.pack(side="right")
+                self._bind_hover(b_unlink, CARD2, HOVER)
+
+                # 연동된 경우에만 아래 세부 설정 표시
+                add_toggle(acc_body, self._tr("yt_auto_sync"), self.cfg_yt_auto_sync,
+                           self._tr("yt_auto_sync_desc"), on_change=self._schedule_yt_watcher)
+
+                target_map = {
+                    self._tr("yt_target_sub"): "subscriptions",
+                    self._tr("yt_target_wl"): "WL",
+                    self._tr("yt_target_ll"): "LL",
+                }
+                rev_target = {v: k for k, v in target_map.items()}
+                t_row = tk.Frame(acc_body, bg=CARD, pady=6)
+                t_row.pack(fill="x")
+                tk.Label(t_row, text=self._tr("yt_sync_target"), font=F_LABEL, bg=CARD, fg=TEXT).pack(side="left")
+                t_disp = tk.StringVar(value=rev_target.get(self.cfg_yt_sync_target.get(), self._tr("yt_target_sub")))
+                t_cb = ttk.Combobox(t_row, textvariable=t_disp, values=list(target_map.keys()),
+                                    state="readonly", width=16, font=F_SMALL, style="Dark.TCombobox")
+                t_cb.pack(side="right")
+                def on_target_sel(_e=None):
+                    self.cfg_yt_sync_target.set(target_map.get(t_disp.get(), "subscriptions"))
+                    self._save_config()
+                t_cb.bind("<<ComboboxSelected>>", on_target_sel)
+
+                iv_map = {"15m": 15, "30m": 30, "1h": 60, "6h": 360}
+                rev_iv = {v: k for k, v in iv_map.items()}
+                i_row = tk.Frame(acc_body, bg=CARD, pady=6)
+                i_row.pack(fill="x")
+                tk.Label(i_row, text=self._tr("yt_sync_interval"), font=F_LABEL, bg=CARD, fg=TEXT).pack(side="left")
+                iv_disp = tk.StringVar(value=rev_iv.get(self.cfg_yt_sync_interval.get(), "1h"))
+                iv_cb = ttk.Combobox(i_row, textvariable=iv_disp, values=list(iv_map.keys()),
+                                     state="readonly", width=10, font=F_SMALL, style="Dark.TCombobox")
+                iv_cb.pack(side="right")
+                def on_iv_sel(_e=None):
+                    self.cfg_yt_sync_interval.set(iv_map.get(iv_disp.get(), 60))
+                    self._save_config()
+                    self._schedule_yt_watcher()
+                iv_cb.bind("<<ComboboxSelected>>", on_iv_sel)
+
+                b_now = tk.Button(acc_body, text=self._tr("yt_dl_now"), font=F_SMALL, bg=ACCENT, fg="#ffffff",
+                                  activebackground=ACCENT2, activeforeground="#ffffff", relief="flat",
+                                  cursor="hand2", padx=12, pady=6, bd=0,
+                                  command=lambda: self._download_yt_target(self.cfg_yt_sync_target.get()))
+                b_now.pack(anchor="w", pady=(10, 0))
+                self._bind_hover(b_now, ACCENT, ACCENT2)
+
+        render_account_page()
+        pages["account"] = p_acc
+
+        for key, title in [("general", self._tr("tab_general")), ("advanced", self._tr("tab_adv")), ("notify", self._tr("tab_noti")), ("account", self._tr("tab_account"))]:
+            b = tk.Button(
+                sidebar, text=f"  {title}", font=F_LABEL, bg=SURFACE, fg=TEXT2,
+                activebackground=CARD2, activeforeground=TEXT, anchor="w",
+                relief="flat", cursor="hand2", padx=14, pady=10, bd=0,
+                command=lambda k=key: show_page(k))
+            b.pack(fill="x", padx=8, pady=(8 if key == "general" else 2, 2))
+            tab_btns[key] = b
+
+        show_page("general")
+        win.update_idletasks()
+        rx = self.root.winfo_x() + (self.root.winfo_width() - 680) // 2
+        ry = self.root.winfo_y() + (self.root.winfo_height() - 400) // 2
+        win.geometry(f"+{rx}+{ry}")
+
+    def _switch_theme_live(self, settings_win=None):
+        if settings_win and settings_win.winfo_exists():
+            settings_win.destroy()
+        for w in list(self.root.winfo_children()):
+            w.destroy()
+        self._items.clear()
+        self._apply_palette()
+        self._init_icons()
+        self._build_ui()
+        if not self._log_visible:
+            self._log_visible = True
+            self._toggle_log_panel()
+        self._set_status("테마가 변경되었습니다.", GREEN)
+        self._open_settings()
+
+    def _toggle_url_bar(self):
+        if self._url_bar_visible:
+            self.url_bar.pack_forget()
+            self._url_bar_visible = False
+        else:
+            self.url_bar.pack(fill="x", after=self.root.winfo_children()[0].winfo_children()[1])
+            self._url_bar_visible = True
+
+    def _set_log_feature(self, enabled: bool):
+        if enabled:
+            anchor_btn = self.upgrade_btn if not is_frozen() else self.url_toggle_btn
+            self.log_toggle_btn.pack(side="right", padx=(6, 0), before=anchor_btn)
+        else:
+            self.log_toggle_btn.pack_forget()
+            if self._log_visible:
+                self._toggle_log_panel()
+
+    def _toggle_log_panel(self):
+        if self._log_visible:
+            self.log_card.grid_remove()
+            self.body.grid_columnconfigure(1, weight=0, minsize=0)
+            self._log_visible = False
+            self.log_toggle_btn.config(fg=TEXT2)
+        else:
+            self.body.grid_columnconfigure(1, weight=0, minsize=310)
+            self.log_card.grid()
+            self._log_visible = True
+            self.log_toggle_btn.config(fg=TEXT)
+
+    def _set_filter(self, key):
+        self.filter_var.set(key)
+        for k, b in self._tab_btns.items():
+            b.config(fg=ACCENT3 if k == key else TEXT2)
+        self._refresh_list_visibility()
+
+    def _refresh_list_visibility(self):
+        f = self.filter_var.get()
+        q = self.search_var.get().strip().lower() if hasattr(self, "search_var") else ""
+        visible_count = 0
+        for item in self._items:
+            item["frame"].pack_forget()
+            is_active = bool(item.get("active", False))
+            has_files = bool(item.get("files"))
+            if f == "all":
+                match_filter = True
+            elif f in ("video", "audio"):
+                match_filter = (item["kind"] == f)
+            elif f == "active":
+                match_filter = is_active
+            elif f == "done":
+                match_filter = (not is_active and has_files)
+            elif f == "err":
+                match_filter = (not is_active and not has_files)
+            else:
+                match_filter = True
+            if match_filter and q:
+                title_txt = item["title"].cget("text").lower()
+                if q not in title_txt:
+                    match_filter = False
+            if match_filter:
+                item["frame"].pack(fill="x", padx=8, pady=4)
+                visible_count += 1
+        if visible_count == 0:
+            self.empty_frame.pack(fill="x")
+        else:
+            self.empty_frame.pack_forget()
+
+    def _check_clipboard_banner(self):
+        try:
+            txt = self.root.clipboard_get().strip()
+        except Exception:
+            return
+        if not txt or txt == self._dismissed_clip:
+            return
+        first_line = txt.splitlines()[0].strip()
+        if "youtube.com/" not in first_line and "youtu.be/" not in first_line:
+            return
+        if any(it.get("url") == first_line and it.get("status") in ("wait", "dl") for it in self._items):
+            return
+        self._detected_clip_url = txt
+        preview = first_line if len(first_line) <= 62 else first_line[:59] + "..."
+        self.clip_banner_lbl.config(text=f"복사된 링크 감지: {preview}")
+        if not self.clip_banner.winfo_ismapped():
+            self.clip_banner.pack(fill="x", before=self.body)
+
+    def _dismiss_clip_banner(self):
+        self._dismissed_clip = self._detected_clip_url
+        self.clip_banner.pack_forget()
+
+    def _download_clip_banner(self):
+        txt = self._detected_clip_url
+        self._dismissed_clip = txt
+        self.clip_banner.pack_forget()
+        if txt:
+            self._paste_and_download()
+
+    def _add_download_item(self, url: str, fmt: str, quality: str, save_path: str):
+        kind = "audio" if fmt == "mp3" else "video"
+        card = tk.Frame(self.list_frame, bg=CARD, padx=10, pady=8, highlightbackground=BORDER, highlightthickness=1)
+
+        thumb_lbl = tk.Label(card, image=self._icons.get("video"), bg=INPUT, width=64, height=36)
+        thumb_lbl.pack(side="left", padx=(0, 10))
+
+        info = tk.Frame(card, bg=CARD)
+        info.pack(side="left", fill="x", expand=True)
+
+        title_lbl = tk.Label(info, text=unicodedata.normalize("NFC", url), font=F_BTN, bg=CARD, fg=TEXT, anchor="w")
+        title_lbl.pack(fill="x")
+
+        meta_lbl = tk.Label(info, text=f"{fmt.upper()} · {quality} · 대기 중", font=F_TINY, bg=CARD, fg=TEXT2, anchor="w")
+        meta_lbl.pack(fill="x", pady=(2, 4))
+
+        pbar = ttk.Progressbar(info, mode="determinate", maximum=100, style="Modern.Horizontal.TProgressbar")
+        pbar.pack(fill="x")
+
+        open_btn = tk.Button(
+            card, text=" 폴더", image=self._icons.get("folder"), compound="left",
+            font=F_TINY, bg=CARD2, fg=TEXT2, activebackground=BORDER, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=8, pady=4, bd=0,
+            state="disabled", command=lambda p=save_path: self._open_folder(p))
+        open_btn.pack(side="right", padx=(6, 0))
+
+        retry_btn = tk.Button(
+            card, text="재시도", font=F_TINY, bg=CARD2, fg=AMBER,
+            activebackground=BORDER, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=8, pady=4, bd=0)
+        # 실패 시에만 pack
+
+        pause_btn = tk.Button(
+            card, text="일시중지", font=F_TINY, bg=CARD2, fg=TEXT2,
+            activebackground=BORDER, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=7, pady=4, bd=0)
+        pause_btn.pack(side="right", padx=(6, 0))
+
+        del_btn = tk.Button(
+            card, text="✕", font=F_TINY, bg=CARD2, fg=TEXT2,
+            activebackground=RED, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=6, pady=4, bd=0)
+        del_btn.pack(side="right", padx=(6, 0))
+
+        p_ev = threading.Event()
+        p_ev.set()
+        c_ev = threading.Event()
+
+        item = {
+            "url": url, "kind": kind, "fmt": fmt, "quality": quality, "save_path": save_path,
+            "frame": card, "thumb": thumb_lbl, "title": title_lbl,
+            "meta": meta_lbl, "pbar": pbar, "open_btn": open_btn,
+            "pause_btn": pause_btn, "retry_btn": retry_btn, "del_btn": del_btn,
+            "files": [], "temp_files": set(), "thumb_normal": None, "thumb_play": None,
+            "pause_event": p_ev, "cancel_event": c_ev, "is_paused": False, "active": True,
+        }
+        pause_btn.config(command=lambda it=item: self._toggle_item_pause(it))
+        open_btn.config(command=lambda it=item: self._open_item_location(it))
+        thumb_lbl.bind("<Enter>", lambda e, it=item: self._on_thumb_enter(it))
+        thumb_lbl.bind("<Leave>", lambda e, it=item: self._on_thumb_leave(it))
+        thumb_lbl.bind("<Button-1>", lambda e, it=item: self._play_item(it))
+        retry_btn.config(command=lambda it=item: self._retry_item(it))
+        del_btn.config(command=lambda it=item, b=del_btn: self._on_item_x(it, b))
+        for w in (card, thumb_lbl, title_lbl, meta_lbl):
+            w.bind("<Button-3>", lambda e, it=item: self._show_card_context_menu(e, it))
+        self._items.insert(0, item)
+        self._refresh_list_visibility()
+        return item
+
+    def _show_card_context_menu(self, event, item):
+        menu = tk.Menu(self.root, tearoff=0, bg=CARD2, fg=TEXT, activebackground=ACCENT, activeforeground=TEXT)
+        has_files = bool(item.get("files"))
+        is_active = bool(item.get("active", False))
+        menu.add_command(
+            label="영상 재생", state="normal" if has_files else "disabled",
+            command=lambda: self._play_item(item))
+        menu.add_command(
+            label="폴더에서 파일 선택", state="normal" if has_files else "disabled",
+            command=lambda: self._open_item_location(item))
+        menu.add_command(label="URL 복사", command=lambda: self._copy_item_url(item))
+        menu.add_separator()
+        menu.add_command(
+            label="다시 시도", state="normal" if (not is_active and not has_files) else "disabled",
+            command=lambda: self._retry_item(item))
+        menu.add_command(label="목록에서 제거", command=lambda: self._remove_item_only(item))
+        menu.add_command(label="목록 및 파일 삭제", command=lambda: self._remove_item_files(item))
+        try:
+            menu.tk_popup(event.x_root, event.y_root)
+        finally:
+            menu.grab_release()
+
+    def _copy_item_url(self, item):
+        try:
+            self.root.clipboard_clear()
+            self.root.clipboard_append(item["url"])
+            self.status_label.config(text="URL이 클립보드에 복사되었습니다.")
+        except Exception:
+            pass
+
+    def _retry_all_failed(self):
+        failed = [it for it in list(self._items) if not it.get("active", False) and not it.get("files")]
+        if not failed:
+            self.status_label.config(text="재시도할 실패 항목이 없습니다.")
+            return
+        for it in failed:
+            self._retry_item(it)
+
+    def _clear_done_items(self):
+        done_items = [it for it in list(self._items) if not it.get("active", False) and it.get("files")]
+        if not done_items:
+            self.status_label.config(text="정리할 완료 항목이 없습니다.")
+            return
+        for it in done_items:
+            it["frame"].destroy()
+            if it in self._items:
+                self._items.remove(it)
+        self._refresh_list_visibility()
+        self.status_label.config(text=f"완료 항목 {len(done_items)}개를 목록에서 정리했습니다.")
+
+    def _show_clear_all_menu(self):
+        if not self._items:
+            return
+        menu = tk.Menu(self.root, tearoff=0, bg=CARD2, fg=TEXT, activebackground=ACCENT, activeforeground=TEXT)
+        menu.add_command(label="목록만 전체 비우기", command=lambda: self._clear_all_items(delete_files=False))
+        menu.add_command(label="목록 + 저장된 파일 모두 삭제", command=lambda: self._clear_all_items(delete_files=True))
+        try:
+            menu.tk_popup(
+                self.clear_all_btn.winfo_rootx(),
+                self.clear_all_btn.winfo_rooty() + self.clear_all_btn.winfo_height()
+            )
+        finally:
+            menu.grab_release()
+
+    def _remove_item_files(self, item):
+        candidates = list(item.get("files", [])) + list(item.get("temp_files", []))
+        for fp in candidates:
+            if not fp:
+                continue
+            for p in (fp, fp + ".part", fp + ".ytdl"):
+                if os.path.exists(p):
+                    try:
+                        os.remove(p)
+                    except OSError:
+                        pass
+
+    def _clear_all_items(self, delete_files: bool = False):
+        for it in list(self._items):
+            if it.get("active"):
+                it["cancel_event"].set()
+                it["pause_event"].set()
+            if delete_files:
+                self._remove_item_files(it)
+            for tk_key in ("thumb_normal", "thumb_play"):
+                ref = it.get(tk_key)
+                if ref in self._thumb_refs:
+                    self._thumb_refs.remove(ref)
+            it["frame"].destroy()
+        self._items.clear()
+        self._refresh_list_visibility()
+
+    def _toggle_item_pause(self, item):
+        if not item.get("active"):
+            return
+        if item["is_paused"]:
+            item["pause_event"].set()
+            item["is_paused"] = False
+            item["pause_btn"].config(text="일시중지", fg=TEXT2)
+            item["meta"].config(text=f"{item['fmt'].upper()} · 재개됨", fg=TEXT2)
+        else:
+            item["pause_event"].clear()
+            item["is_paused"] = True
+            item["pause_btn"].config(text="재개", fg=AMBER)
+            item["meta"].config(text=f"{item['fmt'].upper()} · 일시 중지됨", fg=AMBER)
+
+    def _on_item_x(self, item, btn):
+        if item.get("active"):
+            item["cancel_event"].set()
+            item["pause_event"].set()
+            item["meta"].config(text=f"{item['fmt'].upper()} · 취소 중...", fg=AMBER)
+        else:
+            self._show_delete_menu(item, btn)
+
+    def _show_delete_menu(self, item, btn):
+        menu = tk.Menu(self.root, tearoff=0, bg=CARD2, fg=TEXT, activebackground=ACCENT, activeforeground=TEXT)
+        menu.add_command(label="목록에서만 지우기", command=lambda: self._delete_item(item, delete_file=False))
+        menu.add_command(label="목록 + 파일도 함께 삭제", command=lambda: self._delete_item(item, delete_file=True))
+        try:
+            menu.tk_popup(btn.winfo_rootx(), btn.winfo_rooty() + btn.winfo_height())
+        finally:
+            menu.grab_release()
+
+    def _delete_item(self, item, delete_file: bool = False):
+        if item.get("active"):
+            item["cancel_event"].set()
+            item["pause_event"].set()
+        if delete_file:
+            self._remove_item_files(item)
+        if item in self._items:
+            self._items.remove(item)
+        for tk_key in ("thumb_normal", "thumb_play"):
+            ref = item.get(tk_key)
+            if ref in self._thumb_refs:
+                self._thumb_refs.remove(ref)
+        item["frame"].destroy()
+        self._refresh_list_visibility()
+
+    def _retry_item(self, item):
+        if self.is_running:
+            messagebox.showwarning("작업 중", "현재 다운로드가 진행 중입니다.")
+            return
+        item["retry_btn"].pack_forget()
+        item["pbar"].config(value=0)
+        item["meta"].config(text=f"{item['fmt'].upper()} · {item['quality']} · 재시도 중...", fg=TEXT2)
+        self.is_running = True
+        self.is_paused = False
+        self._pause_event.set()
+        self._cancel_event.clear()
+        self._set_dl_controls(True)
+        threading.Thread(
+            target=self._worker,
+            args=([item], item["save_path"], item["fmt"], item["quality"]),
+            daemon=True
+        ).start()
+
+    def _set_item_thumb(self, item, thumb_url: str):
+        if not thumb_url or Image is None:
+            return
+        def loader():
+            try:
+                with urllib.request.urlopen(thumb_url, timeout=5) as res:
+                    raw = res.read()
+                im = Image.open(io.BytesIO(raw)).convert("RGBA").resize((64, 36), Image.LANCZOS)
+                tk_normal = ImageTk.PhotoImage(im)
+
+                # 호버 시 4x 슈퍼샘플링으로 깔끔한 원형 재생 버튼 오버레이 생성
+                overlay = Image.new("RGBA", (256, 144), (0, 0, 0, 110))
+                d = ImageDraw.Draw(overlay)
+                cx, cy, r = 128, 72, 42
+                d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(20, 20, 28, 200), outline=(255, 255, 255, 220), width=5)
+                d.polygon([(cx - 14, cy - 22), (cx - 14, cy + 22), (cx + 24, cy)], fill=(255, 255, 255, 245))
+                overlay = overlay.resize((64, 36), Image.LANCZOS)
+                im_play = Image.alpha_composite(im, overlay)
+                tk_play = ImageTk.PhotoImage(im_play)
+
+                def apply():
+                    self._thumb_refs.extend([tk_normal, tk_play])
+                    item["thumb_normal"] = tk_normal
+                    item["thumb_play"] = tk_play
+                    item["thumb"].config(image=tk_normal, width=64, height=36)
+                self.root.after(0, apply)
+            except Exception:
+                pass
+        threading.Thread(target=loader, daemon=True).start()
+
+    def _on_thumb_enter(self, item):
+        if item.get("files") and item.get("thumb_play"):
+            item["thumb"].config(image=item["thumb_play"], cursor="hand2")
+
+    def _on_thumb_leave(self, item):
+        if item.get("thumb_normal"):
+            item["thumb"].config(image=item["thumb_normal"], cursor="")
+
+    def _play_item(self, item):
+        for fp in item.get("files", []):
+            if fp and os.path.exists(fp):
+                os.startfile(fp)
+                return
+
+    def _open_item_location(self, item):
+        for fp in item.get("files", []):
+            if fp and os.path.exists(fp):
+                subprocess.Popen(["explorer", "/select,", os.path.normpath(fp)])
+                return
+        self._open_folder(item.get("save_path"))
+
+    def _set_status(self, text: str, color: str = TEXT2):
+        self.status_label.config(text=text, fg=color)
+
+    def _log(self, msg: str, tag: str = "info"):
+        def append():
+            self.log_box.config(state="normal")
+            self.log_box.insert("end", msg + "\n", tag)
+            self.log_box.see("end")
+            self.log_box.config(state="disabled")
+        self.root.after(0, append)
+
+    def _clear_log(self):
+        self.log_box.config(state="normal")
+        self.log_box.delete("1.0", "end")
+        self.log_box.config(state="disabled")
+
+    def _ph_clear(self, e):
+        if self.url_entry.get("1.0", "end-1c").strip() == "https://www.youtube.com/watch?v=...":
+            self.url_entry.delete("1.0", "end")
+            self.url_entry.config(fg=TEXT)
+
+    def _ph_restore(self, e):
+        if not self.url_entry.get("1.0", "end-1c").strip():
+            self.url_entry.insert("1.0", "https://www.youtube.com/watch?v=...")
+            self.url_entry.config(fg=TEXT2)
+
+    def _clear_url(self):
+        self.url_entry.delete("1.0", "end")
+
+    def _get_url(self):
+        url = self.url_entry.get("1.0", "end-1c").strip()
+        return "" if url == "https://www.youtube.com/watch?v=..." else url
+
+    def _browse(self):
+        p = filedialog.askdirectory(initialdir=self.download_path.get())
+        if p:
+            self.download_path.set(p)
+            short = os.path.basename(p.rstrip("\\/")) or p
+            self.path_btn.config(text=f" {short}")
+            self.path_label.config(text=f"저장: {p}")
+
+    def _on_fmt(self):
+        if self.format_var.get() == "mp3":
+            self.qual_menu.set("오디오만")
+            self.qual_menu.config(state="disabled")
+        else:
+            if self.qual_menu.get() == "오디오만":
+                self.qual_menu.set("최고 화질")
+            self.qual_menu.config(state="readonly")
+
+    def _open_folder(self, path=None):
+        p = path or self._last_save_path or self.download_path.get()
+        if p and os.path.isdir(p):
+            os.startfile(p)
+
+    def _on_ctrl_key(self, event=None):
+        if event and event.keycode == 86:
+            if self.root.focus_get() == self.url_entry:
+                return
+            self._paste_and_download()
+    def _sync_yt_cookie_global(self):
+        _YT_COOKIE_CFG["source"] = self.cfg_yt_cookie_source.get()
+        _YT_COOKIE_CFG["file"] = self.cfg_yt_cookie_file.get()
+
+    def _refresh_yt_lib_btn(self):
+        if not hasattr(self, "yt_lib_btn"):
+            return
+        if self.cfg_yt_cookie_source.get():
+            if not self.yt_lib_btn.winfo_ismapped():
+                self.yt_lib_btn.pack(side="left", padx=(0, 8), after=self.path_btn)
+        else:
+            if self.yt_lib_btn.winfo_ismapped():
+                self.yt_lib_btn.pack_forget()
+
+    def _yt_target_url(self, target):
+        if target == "WL":
+            return "https://www.youtube.com/playlist?list=WL"
+        if target == "LL":
+            return "https://www.youtube.com/playlist?list=LL"
+        return "https://www.youtube.com/feed/subscriptions"
+
+    def _download_yt_target(self, target):
+        url = self._yt_target_url(target)
+        self.url_var.set(url)
+        self._start_download()
+
+    def _open_yt_library_dialog(self):
+        if not self.cfg_yt_cookie_source.get():
+            return
+        win = tk.Toplevel(self.root)
+        win.title(self._tr("yt_lib_title"))
+        win.configure(bg=CARD)
+        win.resizable(False, False)
+        win.transient(self.root)
+        win.grab_set()
+
+        tk.Label(win, text=self._tr("yt_lib_title"), font=F_TITLE, bg=CARD, fg=TEXT).pack(padx=20, pady=(16, 12), anchor="w")
+        for key, label in [
+            ("subscriptions", self._tr("yt_target_sub")),
+            ("WL", self._tr("yt_target_wl")),
+            ("LL", self._tr("yt_target_ll")),
+        ]:
+            b = tk.Button(
+                win, text=label, font=F_LABEL, bg=SURFACE, fg=TEXT,
+                activebackground=ACCENT, activeforeground="#ffffff",
+                relief="flat", cursor="hand2", padx=16, pady=10, bd=0, width=28,
+                command=lambda k=key: (win.destroy(), self._download_yt_target(k)))
+            b.pack(padx=20, pady=4, fill="x")
+            self._bind_hover(b, SURFACE, HOVER)
+        tk.Frame(win, bg=CARD, height=12).pack()
+
+    def _schedule_yt_watcher(self):
+        if getattr(self, "_yt_watch_after_id", None):
+            try:
+                self.root.after_cancel(self._yt_watch_after_id)
+            except Exception:
+                pass
+            self._yt_watch_after_id = None
+        if self.cfg_yt_cookie_source.get() and self.cfg_yt_auto_sync.get():
+            ms = max(15, self.cfg_yt_sync_interval.get()) * 60 * 1000
+            self._yt_watch_after_id = self.root.after(ms, self._on_yt_watch_tick)
+
+    def _on_yt_watch_tick(self):
+        self._yt_watch_after_id = None
+        if self.cfg_yt_cookie_source.get() and self.cfg_yt_auto_sync.get():
+            threading.Thread(target=self._run_yt_watch_once, daemon=True).start()
+            self._schedule_yt_watcher()
+
+    def _run_yt_watch_once(self):
+        if yt_dlp is None:
+            return
+        base = os.path.dirname(os.path.abspath(sys.executable)) if is_frozen() else os.path.dirname(os.path.abspath(__file__))
+        archive_path = os.path.join(base, "yt_archive.txt")
+        seen = set()
+        if os.path.isfile(archive_path):
+            try:
+                with open(archive_path, "r", encoding="utf-8") as f:
+                    for line in f:
+                        parts = line.strip().split()
+                        if len(parts) >= 2:
+                            seen.add(parts[1])
+            except Exception:
+                pass
+
+        url = self._yt_target_url(self.cfg_yt_sync_target.get())
+        opts = _make_opts({"extract_flat": True, "playlistend": 15, "ignoreerrors": True})
+        new_urls = []
+        new_ids = []
+        try:
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                info = ydl.extract_info(url, download=False)
+            for entry in (info or {}).get("entries") or []:
+                if not entry:
+                    continue
+                vid = entry.get("id")
+                if vid and vid not in seen:
+                    new_ids.append(vid)
+                    new_urls.append(f"https://www.youtube.com/watch?v={vid}")
+        except Exception as e:
+            self.root.after(0, lambda err=e: self._log(f"[YouTube AutoSync] {err}", AMBER))
+            return
+
+        if new_ids:
+            try:
+                with open(archive_path, "a", encoding="utf-8") as f:
+                    for vid in new_ids:
+                        f.write(f"youtube {vid}\n")
+            except Exception:
+                pass
+            for vurl in new_urls:
+                self.root.after(0, lambda u=vurl: (self.url_var.set(u), self._start_download()))
+
+    def _paste_and_download(self):
+        try:
+            clip = self.root.clipboard_get().strip()
+        except Exception:
+            clip = ""
+        if not clip or not re.search(r'https?://', clip):
+            messagebox.showinfo("클립보드", "클립보드에 유효한 URL이 없습니다.\nURL을 복사한 뒤 다시 눌러주세요.")
+            return
+        self._begin_urls(clip)
+
+    def _start_download(self):
+        url = self._get_url()
+        if not url:
+            messagebox.showwarning("URL 필요", "YouTube URL을 먼저 입력해주세요.")
+            return
+        self._begin_urls(url)
+
+    def _begin_urls(self, raw_text: str):
+        save_path = self.download_path.get()
+        if not os.path.isdir(save_path):
+            messagebox.showerror("경로 오류", "저장 경로가 올바르지 않습니다.")
+            return
+        urls = [u.strip() for u in re.split(r'[\s,]+', raw_text) if u.strip()]
+        if not urls:
+            return
+
+        has_collection = any(
+            re.search(r'(list=|/playlist|/channel/|/@|/c/|/user/)', u)
+            for u in urls
+        )
+        if has_collection:
+            self._set_status("재생목록/채널 목록을 불러오는 중...", AMBER)
+            self._log("재생목록/채널 URL 감지: 개별 영상 목록 추출 중...", "info")
+            self.paste_btn.config(state="disabled")
+            self.dl_btn.config(state="disabled")
+
+            def expand_worker():
+                expanded = []
+                flat_opts = {"quiet": True, "no_warnings": True, "extract_flat": "in_playlist"}
+
+                def collect_entries(ydl, target_url, depth=0):
+                    if depth > 2:
+                        return
+                    info = ydl.extract_info(target_url, download=False)
+                    if not info:
+                        return
+                    if "entries" in info:
+                        for entry in info["entries"]:
+                            if not entry:
+                                continue
+                            if "entries" in entry or entry.get("_type") == "playlist":
+                                sub_url = entry.get("url") or entry.get("webpage_url")
+                                if sub_url:
+                                    collect_entries(ydl, sub_url, depth + 1)
+                            else:
+                                vid_url = entry.get("url") or entry.get("webpage_url")
+                                if vid_url:
+                                    if re.search(r'/(videos|shorts|streams|live)(\?|$)', vid_url):
+                                        collect_entries(ydl, vid_url, depth + 1)
+                                    else:
+                                        if not vid_url.startswith("http"):
+                                            vid_url = f"https://www.youtube.com/watch?v={vid_url}"
+                                        expanded.append(vid_url)
+                    else:
+                        expanded.append(target_url)
+
+                try:
+                    with yt_dlp.YoutubeDL(flat_opts) as ydl:
+                        for u in urls:
+                            collect_entries(ydl, u)
+                except Exception as ex:
+                    self._log(f"목록 추출 실패, 원본 URL로 진행: {ex}", "warn")
+                    if not expanded:
+                        expanded = urls
+
+                def on_done():
+                    self.paste_btn.config(state="normal")
+                    self.dl_btn.config(state="normal")
+                    if not expanded:
+                        self._set_status("영상을 찾지 못했습니다.", RED)
+                        return
+                    if len(expanded) > 1:
+                        if not messagebox.askyesno("재생목록/채널 감지", f"총 {len(expanded)}개의 영상이 발견되었습니다.\n모두 다운로드할까요?"):
+                            self._set_status("취소됨", TEXT2)
+                            return
+                    self._start_queue(expanded, save_path)
+
+                self.root.after(0, on_done)
+
+            threading.Thread(target=expand_worker, daemon=True).start()
+        else:
+            self._start_queue(urls, save_path)
+
+    def _start_queue(self, urls, save_path):
+
+        self.is_running = True
+        self.is_paused = False
+        self._pause_event.set()
+        self._cancel_event.clear()
+        self._last_save_path = save_path
+        self._set_dl_controls(True)
+        self._set_status(f"다운로드 중 (0/{len(urls)})", AMBER)
+        self._log(f"시작 ({len(urls)}개): {urls[0]}" + (" 외" if len(urls) > 1 else ""), "warn")
+
+        fmt = self.format_var.get()
+        quality = self.quality_var.get()
+
+        # 대량 목록(예: 700개 이상) 시 UI 응답없음 방지를 위해 20개씩 배치로 카드 생성
+        if len(urls) <= 25:
+            items = [self._add_download_item(u, fmt, quality, save_path) for u in urls]
+            threading.Thread(target=self._worker, args=(items, save_path, fmt, quality), daemon=True).start()
+        else:
+            items = []
+            batch_size = 20
+
+            def add_batch(start_idx=0):
+                end_idx = min(start_idx + batch_size, len(urls))
+                for u in urls[start_idx:end_idx]:
+                    items.append(self._add_download_item(u, fmt, quality, save_path))
+                if end_idx < len(urls):
+                    self._set_status(f"목록 구성 중 ({end_idx}/{len(urls)})", AMBER)
+                    self.root.after(20, lambda: add_batch(end_idx))
+                else:
+                    threading.Thread(target=self._worker, args=(items, save_path, fmt, quality), daemon=True).start()
+
+            add_batch(0)
+
+    def _set_dl_controls(self, running: bool):
+        st_run = "disabled" if running else "normal"
+        st_ctl = "normal" if running else "disabled"
+        self.root.after(0, lambda: self.paste_btn.config(state=st_run))
+        self.root.after(0, lambda: self.dl_btn.config(state=st_run))
+        self.root.after(0, lambda: self.pause_btn.config(state=st_ctl, text=" 일시 중지"))
+        self.root.after(0, lambda: self.cancel_btn.config(state=st_ctl))
+
+    def _toggle_pause(self):
+        if not self.is_running:
+            return
+        if self.is_paused:
+            self._pause_event.set()
+            self.is_paused = False
+            self.pause_btn.config(text=" 일시 중지")
+            self._set_status("다운로드 재개됨", AMBER)
+        else:
+            self._pause_event.clear()
+            self.is_paused = True
+            self.pause_btn.config(text=" 재개")
+            self._set_status("일시 중지됨", AMBER)
+
+    def _cancel_download(self):
+        if not self.is_running:
+            return
+        self._cancel_event.set()
+        self._pause_event.set()
+        self._set_status("취소 중...", RED)
+
+    def _start_self_upgrade(self):
+        if self.is_running:
+            messagebox.showwarning("작업 중", "다운로드 중에는 업그레이드할 수 없습니다.")
+            return
+        if is_frozen():
+            messagebox.showinfo("안내", "EXE 실행 환경에서는 앱 업데이트를 통해 라이브러리가 함께 갱신됩니다.")
+            return
+
+        self.upgrade_btn.config(state="disabled")
+        self._set_status("라이브러리 업그레이드 중...", AMBER)
+        self._log("yt-dlp / imageio-ffmpeg 업그레이드 시작...", "info")
+
+        def worker():
+            global yt_dlp, FFMPEG_EXE
+            try:
+                _silent_install("--upgrade", "--pre", "yt-dlp", "imageio-ffmpeg")
+                for mod_name in list(sys.modules):
+                    if mod_name == "yt_dlp" or mod_name.startswith("yt_dlp.") or mod_name == "imageio_ffmpeg" or mod_name.startswith("imageio_ffmpeg."):
+                        sys.modules.pop(mod_name, None)
+                import yt_dlp as yt
+                yt_dlp = yt
+                import imageio_ffmpeg as iio
+                FFMPEG_EXE = iio.get_ffmpeg_exe()
+                ver = getattr(yt_dlp, "version", None)
+                ver_str = getattr(ver, "__version__", "") if ver else ""
+                msg = f"업그레이드 완료! (yt-dlp {ver_str})" if ver_str else "업그레이드 완료!"
+                self._log(msg, "ok")
+                self.root.after(0, lambda m=msg: self._set_status(m, GREEN))
+                self.root.after(0, lambda m=msg: messagebox.showinfo("완료", m))
+            except Exception as e:
+                err_msg = str(e)
+                self._log(f"라이브러리 업그레이드 실패: {err_msg}", "err")
+                self.root.after(0, lambda: self._set_status("업그레이드 실패", RED))
+                self.root.after(0, lambda m=err_msg: messagebox.showerror("오류", f"업그레이드 실패:\n{m}"))
+            finally:
+                self.root.after(0, lambda: self.upgrade_btn.config(state="normal"))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _send_windows_toast(self, title: str, msg: str, file_path: str = ""):
+        if os.name != "nt":
+            return
+        try:
+            from winotify import Notification
+            ico = get_icon_path("icon.png")
+            if not os.path.exists(ico):
+                ico = get_icon_path("icon.ico")
+            if os.path.exists(ico):
+                try:
+                    from PIL import Image
+                    toast_ico = os.path.join(tempfile.gettempdir(), "clipdock_toast_96.png")
+                    if not os.path.exists(toast_ico):
+                        with Image.open(ico) as im:
+                            im.convert("RGBA").resize((96, 96), Image.Resampling.LANCZOS).save(toast_ico, "PNG")
+                    ico = toast_ico
+                except Exception:
+                    pass
+            toast = Notification(
+                app_id="ClipDock",
+                title=title,
+                msg=msg,
+                icon=ico if os.path.exists(ico) else "",
+                launch=sys.executable if is_frozen() else ""
+            )
+            if file_path and os.path.exists(file_path):
+                toast.add_actions(label="다운로드 항목 재생", launch=file_path)
+            toast.show()
+            return
+        except Exception:
+            pass
+        ps_script = (
+            "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null;"
+            "$t = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02);"
+            f"$t.GetElementsByTagName('text')[0].AppendChild($t.CreateTextNode('{title}')) > $null;"
+            f"$t.GetElementsByTagName('text')[1].AppendChild($t.CreateTextNode('{msg}')) > $null;"
+            "$n = [Windows.UI.Notifications.ToastNotification]::new($t);"
+            "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('ClipDock').Show($n);"
+        )
+        try:
+            subprocess.Popen(
+                ["powershell", "-NoProfile", "-Command", ps_script],
+                creationflags=subprocess.CREATE_NO_WINDOW
+            )
+        except Exception:
+            pass
+
+    def _worker(self, items, save_path, fmt, quality):
+        def h264_fmt(max_h):
+            h = f"[height<={max_h}]" if max_h else ""
+            return (f"bestvideo[vcodec^=avc1]{h}+bestaudio[ext=m4a]"
+                    f"/bestvideo[vcodec^=avc1]{h}+bestaudio"
+                    f"/best[ext=mp4]{h}/best")
+
+        quality_map = {lbl: h264_fmt(None) for lbl in BEST_QUALITY_LABELS}
+        quality_map.update({"1080p": h264_fmt(1080),
+                       "720p": h264_fmt(720), "480p": h264_fmt(480), "360p": h264_fmt(360)})
+
+        def download_one(item):
+            if self._cancel_event.is_set():
+                raise Exception("취소됨")
+
+            url = item["url"]
+            downloaded_files = []
+            meta_loaded = False
+
+            def hook(d, it=item):
+                nonlocal meta_loaded
+                if self._cancel_event.is_set() or it["cancel_event"].is_set():
+                    raise yt_dlp.utils.DownloadCancelled("사용자 취소")
+                self._pause_event.wait()
+                it["pause_event"].wait()
+                if self._cancel_event.is_set() or it["cancel_event"].is_set():
+                    raise yt_dlp.utils.DownloadCancelled("사용자 취소")
+
+                if not meta_loaded:
+                    info = d.get("info_dict")
+                    if info:
+                        meta_loaded = True
+                        title = info.get("title") or url
+                        thumb_url = info.get("thumbnail") or ""
+                        self.root.after(0, lambda it2=it, ti=unicodedata.normalize("NFC", title): it2["title"].config(text=ti))
+                        if thumb_url:
+                            self._set_item_thumb(it, thumb_url)
+
+                if d["status"] == "downloading":
+                    for k in ("tmpfilename", "filename"):
+                        tf = d.get(k)
+                        if tf:
+                            it["temp_files"].add(tf)
+                    raw = re.sub(r'\x1b\[[0-9;]*m', '', d.get("_percent_str", "0%").strip())
+                    try:
+                        pct = float(raw.replace("%", ""))
+                    except Exception:
+                        pct = 0
+                    speed = d.get("_speed_str", "").strip()
+                    self.root.after(0, lambda p=pct, r=raw, s=speed: (
+                        it["pbar"].config(value=p),
+                        it["meta"].config(text=f"{fmt.upper()} · {r} · {s}")
+                    ))
+                elif d["status"] == "finished":
+                    fn = d.get("filename")
+                    if fn:
+                        downloaded_files.append(fn)
+                    self.root.after(0, lambda: (
+                        it["pbar"].config(value=98),
+                        it["meta"].config(text=f"{fmt.upper()} · 변환 중...")
+                    ))
+
+            def pp_hook(d):
+                st = d.get("status")
+                if st in ("started", "processing"):
+                    pp_name = d.get("postprocessor", "")
+                    if "Merger" in pp_name:
+                        msg = "병합 중..."
+                    elif "ExtractAudio" in pp_name:
+                        msg = "오디오 추출 중..."
+                    elif "Thumbnail" in pp_name:
+                        msg = "썸네일 적용 중..."
+                    elif "Subtitle" in pp_name:
+                        msg = "자막 변환 중..."
+                    else:
+                        msg = "변환 중..."
+                    self.root.after(0, lambda m=msg: it["meta"].config(text=f"{fmt.upper()} · {quality} · {m}"))
+                elif st == "finished":
+                    fp = d.get("info_dict", {}).get("filepath")
+                    if fp:
+                        downloaded_files.append(fp)
+
+            outtmpl = os.path.join(save_path, "%(title)s.%(ext)s")
+            if fmt == "mp3":
+                extra = {"format": "bestaudio[ext=m4a]/bestaudio/best", "outtmpl": outtmpl,
+                         "progress_hooks": [hook],
+                         "postprocessors": [{"key": "FFmpegExtractAudio",
+                                             "preferredcodec": "mp3", "preferredquality": "192"}]}
+            elif fmt in ("webm", "mkv"):
+                extra = {"format": "bestvideo+bestaudio/best", "outtmpl": outtmpl,
+                         "progress_hooks": [hook], "merge_output_format": fmt}
+            else:
+                extra = {"format": quality_map.get(quality, h264_fmt(None)),
+                         "outtmpl": outtmpl, "progress_hooks": [hook],
+                         "merge_output_format": "mp4",
+                         "postprocessor_args": {"merger": ["-c:v", "copy", "-c:a", "copy"]}}
+
+            opts = _make_opts(extra)
+            opts["postprocessor_hooks"] = [pp_hook]
+            if self.cfg_subtitles.get():
+                opts["writesubtitles"] = True
+                opts["writeautomaticsub"] = True
+                opts["subtitleslangs"] = ["ko", "en"]
+                opts["subtitlesformat"] = "srt"
+            if self.cfg_embed_thumb.get() and fmt != "webm":
+                opts["writethumbnail"] = True
+                pps = list(opts.get("postprocessors") or [])
+                pps.append({"key": "EmbedThumbnail"})
+                opts["postprocessors"] = pps
+
+            try:
+                try:
+                    with yt_dlp.YoutubeDL(opts) as ydl:
+                        ydl.download([url])
+                except Exception as first_ex:
+                    if "403" in str(first_ex) or "Forbidden" in str(first_ex):
+                        self._log("403 감지: 대체 클라이언트로 재시도 중...", "warn")
+                        fallback_opts = dict(opts)
+                        fallback_opts["extractor_args"] = {"youtube": {"player_client": ["android_vr", "ios", "web"]}}
+                        try:
+                            with yt_dlp.YoutubeDL(fallback_opts) as ydl:
+                                ydl.download([url])
+                        except Exception as second_ex:
+                            if "403" in str(second_ex) or "Forbidden" in str(second_ex):
+                                last_err = second_ex
+                                for browser in ("edge", "chrome"):
+                                    try:
+                                        self._log(f"403 지속: {browser} 브라우저 쿠키로 재시도 중...", "warn")
+                                        cookie_opts = dict(opts)
+                                        cookie_opts["cookiesfrombrowser"] = (browser,)
+                                        with yt_dlp.YoutubeDL(cookie_opts) as ydl:
+                                            ydl.download([url])
+                                        last_err = None
+                                        break
+                                    except Exception as ce:
+                                        last_err = ce
+                                if last_err is not None:
+                                    raise last_err
+                            else:
+                                raise
+                    else:
+                        raise
+
+                saved = []
+                for final_filename in dict.fromkeys(downloaded_files):
+                    normalized_filename = unicodedata.normalize('NFC', final_filename)
+                    if final_filename != normalized_filename and os.path.exists(final_filename):
+                        try:
+                            os.rename(final_filename, normalized_filename)
+                            final_filename = normalized_filename
+                        except OSError:
+                            pass
+                    saved.append(final_filename)
+                item["files"] = saved
+                item["active"] = False
+
+                self.root.after(0, lambda it=item: (
+                    it["pbar"].config(value=100),
+                    it["meta"].config(text=f"{fmt.upper()} · 완료", fg=GREEN),
+                    it["pause_btn"].pack_forget(),
+                    it["open_btn"].config(state="normal", fg=GREEN)
+                ))
+                self._log(f"완료: {url}", "ok")
+            except Exception as item_ex:
+                item["active"] = False
+                err = re.sub(r'\x1b\[[0-9;]*m', '', str(item_ex))
+                if "취소" in err or "DownloadCancelled" in err or "cancelled" in err.lower():
+                    self.root.after(0, lambda it=item: (
+                        it["pause_btn"].pack_forget(),
+                        it["meta"].config(text=f"{fmt.upper()} · 취소됨", fg=AMBER),
+                        it["retry_btn"].pack(side="right", padx=(6, 0))
+                    ))
+                    return
+                self._log(f"실패 ({url}): {err}", "err")
+                self.root.after(0, lambda it=item, e=err: (
+                    it["pause_btn"].pack_forget(),
+                    it["pbar"].config(value=0),
+                    it["meta"].config(text=f"실패: {e[:45]}", fg=RED),
+                    it["retry_btn"].pack(side="right", padx=(6, 0))
+                ))
+
+        try:
+            workers = max(1, min(4, int(self.cfg_max_workers.get())))
+            self.root.after(0, lambda t=len(items), w=workers: self._set_status(f"다운로드 중 ({t}개, 동시 {w}스레드)", AMBER))
+            with ThreadPoolExecutor(max_workers=workers) as executor:
+                futures = [executor.submit(download_one, it) for it in items]
+                for fut in as_completed(futures):
+                    fut.result()
+
+            self._set_status("작업 완료", GREEN)
+            if self.cfg_sound_done.get() and os.name == "nt":
+                try:
+                    import winsound
+                    winsound.MessageBeep(winsound.MB_ICONASTERISK)
+                except Exception:
+                    pass
+            if self.cfg_notify_done.get():
+                first_file = ""
+                for it in items:
+                    if it.get("files"):
+                        first_file = it["files"][0]
+                        break
+                self._send_windows_toast("ClipDock 다운로드 완료", f"총 {len(items)}개 항목의 다운로드가 완료되었습니다.", first_file)
+
+        except Exception as ex:
+            err = re.sub(r'\x1b\[[0-9;]*m', '', str(ex))
+            if "취소" in err or "DownloadCancelled" in err or "cancelled" in err.lower():
+                self._log("다운로드 취소됨", "err")
+                self.root.after(0, lambda: self._set_status("취소됨", RED))
+            else:
+                self._log(f"오류: {err}", "err")
+                self.root.after(0, lambda: self._set_status("오류 발생", RED))
+        finally:
+            self.is_running = False
+            self.is_paused = False
+            self._pause_event.set()
+            self._set_dl_controls(False)
+
+
+    def _show_tray_icon(self):
+        if self._tray_icon is not None:
+            return
+        try:
+            import pystray
+            from PIL import Image
+        except Exception:
+            self.root.destroy()
+            return
+        ico_path = resource_path("icon.png")
+        try:
+            img = Image.open(ico_path)
+        except Exception:
+            img = Image.new("RGBA", (64, 64), (124, 58, 237, 255))
+
+        def _restore(icon=None, item=None):
+            if self._tray_icon:
+                try:
+                    self._tray_icon.stop()
+                except Exception:
+                    pass
+                self._tray_icon = None
+            self.root.after(0, lambda: (self.root.deiconify(), self.root.lift()))
+
+        def _quit(icon=None, item=None):
+            if self._tray_icon:
+                try:
+                    self._tray_icon.stop()
+                except Exception:
+                    pass
+                self._tray_icon = None
+            self.root.after(0, lambda: _force_close(self, self.root))
+
+        menu = pystray.Menu(
+            pystray.MenuItem("ClipDock 열기", _restore, default=True),
+            pystray.MenuItem("종료", _quit),
+        )
+        self._tray_icon = pystray.Icon("ClipDock", img, "ClipDock", menu)
+        threading.Thread(target=self._tray_icon.run, daemon=True).start()
+
+
+def _force_close(app, root):
+    app._save_config()
+    app._save_history()
+    app._cancel_event.set()
+    app._pause_event.set()
+    root.destroy()
+
+
+def on_closing(app, root):
+    if app.cfg_minimize_to_tray.get():
+        try:
+            import pystray  # noqa: F401
+            app._save_config()
+            app._save_history()
+            root.withdraw()
+            app._show_tray_icon()
+            return
+        except Exception:
+            pass
+    _force_close(app, root)
+
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    app = YouTubeDownloaderApp(root)
+    root.protocol("WM_DELETE_WINDOW", lambda: on_closing(app, root))
+    root.mainloop()

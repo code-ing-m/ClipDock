@@ -1,6 +1,6 @@
 # ClipDock 기여 가이드 (Contributing)
 
-[한국어](CONTRIBUTING.ko.md) | [English](CONTRIBUTING.en.md)
+[한국어](docs\CONTRIBUTING.ko.md) | [English](docs\CONTRIBUTING.en.md)
 
 ClipDock 오픈소스 프로젝트에 관심을 가져주셔서 감사합니다!  
 버그 제보, 새로운 아이디어 제안, 코드 및 문서 기여 모두 환영합니다.
