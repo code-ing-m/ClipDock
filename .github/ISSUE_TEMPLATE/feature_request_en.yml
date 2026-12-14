@@ -1,0 +1,36 @@
+name: 💡 Feature Request / Idea (English)
+description: Suggest a new feature or improvement idea for ClipDock.
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for sharing your idea! Feel free to describe what you'd like to see in ClipDock.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: Idea Summary
+      description: A short, clear summary of the feature or improvement.
+      placeholder: e.g. Show a Windows toast notification when a download finishes.
+    validations:
+      required: true
+
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Motivation / Problem to Solve
+      description: Why is this feature needed, or what problem does it solve?
+      placeholder: e.g. When downloading multiple videos in the background, it's hard to tell when they finish.
+    validations:
+      required: false
+
+  - type: textarea
+    id: details
+    attributes:
+      label: Proposed Behavior (Optional)
+      description: Any thoughts on how it should look or work.
+      placeholder: e.g. Add a "Notify on completion" toggle in Settings.
+    validations:
+      required: false
