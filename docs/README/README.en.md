@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="../assets/icon.png" alt="ClipDock Logo" width="128" />
+<img src="../../assets/icon.png" alt="ClipDock Logo" width="128" />
 
 # ClipDock
 

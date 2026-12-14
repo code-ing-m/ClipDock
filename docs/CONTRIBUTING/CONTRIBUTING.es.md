@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="../assets/icon.png" alt="ClipDock Logo" width="96" />
+<img src="../../assets/icon.png" alt="ClipDock Logo" width="96" />
 
 # Guía de contribución de ClipDock (Contributing)
 
