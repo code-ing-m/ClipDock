@@ -2,7 +2,7 @@
 import urllib.request, json, io
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-CURRENT_VERSION = "v1.4.2"
+CURRENT_VERSION = "v1.5.0"
 
 I18N = {
     "ko": {
@@ -43,6 +43,25 @@ I18N = {
         "notify_done_desc": "모든 대기열 작업이 끝나면 완료 알림을 띄웁니다.",
         "sound_done": "완료 시 알림음 재생",
         "sound_done_desc": "Windows 기본 알림음을 함께 재생합니다.",
+        "tab_account": "YouTube 계정",
+        "yt_link_title": "YouTube 계정 연동",
+        "yt_link_desc": "로그인된 브라우저 쿠키를 사용해 구독 피드·나중에 볼 영상·좋아요 목록에 접근합니다.",
+        "yt_unlinked": "연동되지 않음",
+        "yt_linked_as": "연동됨",
+        "yt_link_btn": "연동하기",
+        "yt_unlink_btn": "연동 해제",
+        "yt_browser_lbl": "브라우저 / 쿠키",
+        "yt_pick_cookie": "cookies.txt 선택",
+        "yt_lib_btn": "내 라이브러리",
+        "yt_lib_title": "내 YouTube 라이브러리 한꺼번에 받기",
+        "yt_target_sub": "구독 피드",
+        "yt_target_wl": "나중에 볼 영상",
+        "yt_target_ll": "좋아요 한 영상",
+        "yt_auto_sync": "새 영상 백그라운드 자동 다운로드",
+        "yt_auto_sync_desc": "연동된 목록을 주기적으로 확인해 새로 올라온 영상만 자동으로 받습니다.",
+        "yt_sync_target": "감시 대상 목록",
+        "yt_sync_interval": "확인 주기",
+        "yt_dl_now": "선택한 목록 지금 받기",
     },
     "en": {
         "paste": " Paste Link", "format": "Format", "quality": "Quality",
@@ -82,6 +101,25 @@ I18N = {
         "notify_done_desc": "Displays a Windows toast when all downloads finish.",
         "sound_done": "Play notification sound",
         "sound_done_desc": "Plays the default Windows notification sound.",
+        "tab_account": "YouTube Account",
+        "yt_link_title": "YouTube Account Link",
+        "yt_link_desc": "Uses your signed-in browser cookies to access Subscriptions, Watch Later, and Liked videos.",
+        "yt_unlinked": "Not linked",
+        "yt_linked_as": "Linked",
+        "yt_link_btn": "Link Account",
+        "yt_unlink_btn": "Unlink",
+        "yt_browser_lbl": "Browser / Cookie",
+        "yt_pick_cookie": "Select cookies.txt",
+        "yt_lib_btn": "My Library",
+        "yt_lib_title": "Batch Download My YouTube Library",
+        "yt_target_sub": "Subscriptions",
+        "yt_target_wl": "Watch Later",
+        "yt_target_ll": "Liked Videos",
+        "yt_auto_sync": "Background Auto-Download New Videos",
+        "yt_auto_sync_desc": "Periodically checks the selected list and downloads only new videos.",
+        "yt_sync_target": "Target List",
+        "yt_sync_interval": "Check Interval",
+        "yt_dl_now": "Download Selected List Now",
     },
 }
 
@@ -126,6 +164,8 @@ def _base_opts():
     return {"quiet": True, "no_warnings": True, "retries": 10, "fragment_retries": 10,
             "ignoreerrors": False, "ffmpeg_location": FFMPEG_EXE, "cachedir": False}
 
+_YT_COOKIE_CFG = {"source": "", "file": ""}
+
 def _make_opts(extra):
     o = _base_opts()
     if "ffmpeg_location" not in o:
@@ -133,6 +173,12 @@ def _make_opts(extra):
         local_ff = os.path.join(exe_dir, "ffmpeg.exe")
         if os.path.exists(local_ff):
             o["ffmpeg_location"] = exe_dir
+    src = _YT_COOKIE_CFG.get("source", "")
+    cfile = _YT_COOKIE_CFG.get("file", "")
+    if src in ("chrome", "edge", "firefox", "whale", "brave"):
+        o["cookiesfrombrowser"] = (src,)
+    elif src == "file" and cfile and os.path.isfile(cfile):
+        o["cookiefile"] = cfile
     o.update(extra)
     return o
 
@@ -264,7 +310,13 @@ class YouTubeDownloaderApp:
         self.cfg_max_workers = tk.IntVar(value=2)
         self.cfg_minimize_to_tray = tk.BooleanVar(value=False)
         self.cfg_lang = tk.StringVar(value="ko")
+        self.cfg_yt_cookie_source = tk.StringVar(value="")
+        self.cfg_yt_cookie_file = tk.StringVar(value="")
+        self.cfg_yt_auto_sync = tk.BooleanVar(value=False)
+        self.cfg_yt_sync_target = tk.StringVar(value="subscriptions")
+        self.cfg_yt_sync_interval = tk.IntVar(value=60)
         self._tray_icon = None
+        self._yt_watch_after_id = None
 
         self._load_config()
         self._apply_palette()
@@ -277,6 +329,7 @@ class YouTubeDownloaderApp:
         self._center_window()
 
         self.root.bind("<Control-KeyPress>", self._on_ctrl_key)
+        self._schedule_yt_watcher()
 
         self.paste_btn.config(state="disabled")
         self.dl_btn.config(state="disabled")
@@ -534,6 +587,17 @@ class YouTubeDownloaderApp:
                     self.cfg_minimize_to_tray.set(cfg["minimize_to_tray"])
                 if cfg.get("lang") in ("ko", "en"):
                     self.cfg_lang.set(cfg["lang"])
+                if isinstance(cfg.get("yt_cookie_source"), str):
+                    self.cfg_yt_cookie_source.set(cfg["yt_cookie_source"])
+                if isinstance(cfg.get("yt_cookie_file"), str):
+                    self.cfg_yt_cookie_file.set(cfg["yt_cookie_file"])
+                if isinstance(cfg.get("yt_auto_sync"), bool):
+                    self.cfg_yt_auto_sync.set(cfg["yt_auto_sync"])
+                if cfg.get("yt_sync_target") in ("subscriptions", "WL", "LL"):
+                    self.cfg_yt_sync_target.set(cfg["yt_sync_target"])
+                if isinstance(cfg.get("yt_sync_interval"), int) and cfg["yt_sync_interval"] in (15, 30, 60, 360):
+                    self.cfg_yt_sync_interval.set(cfg["yt_sync_interval"])
+                self._sync_yt_cookie_global()
                 geom = cfg.get("window_geometry")
                 if isinstance(geom, str) and "x" in geom:
                     try:
@@ -562,6 +626,11 @@ class YouTubeDownloaderApp:
                 "max_workers": self.cfg_max_workers.get(),
                 "minimize_to_tray": self.cfg_minimize_to_tray.get(),
                 "lang": self.cfg_lang.get(),
+                "yt_cookie_source": self.cfg_yt_cookie_source.get(),
+                "yt_cookie_file": self.cfg_yt_cookie_file.get(),
+                "yt_auto_sync": self.cfg_yt_auto_sync.get(),
+                "yt_sync_target": self.cfg_yt_sync_target.get(),
+                "yt_sync_interval": self.cfg_yt_sync_interval.get(),
                 "window_geometry": self.root.geometry(),
             }
             with open(self._config_path(), "w", encoding="utf-8") as f:
@@ -713,6 +782,14 @@ class YouTubeDownloaderApp:
             command=self._browse)
         self.path_btn.pack(side="left", padx=(0, 8))
         self._bind_hover(self.path_btn, CARD2, HOVER)
+
+        self.yt_lib_btn = tk.Button(
+            toolbar, text=f" {self._tr('yt_lib_btn')}", image=self._icons.get("list"), compound="left",
+            font=F_SMALL, bg=CARD2, fg=ACCENT3, activebackground=HOVER, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=12, pady=7, bd=0,
+            command=self._open_yt_library_dialog)
+        self._bind_hover(self.yt_lib_btn, CARD2, HOVER)
+        self._refresh_yt_lib_btn()
 
         # 우측 유틸 버튼들
         self.settings_btn = tk.Button(
@@ -1124,7 +1201,122 @@ class YouTubeDownloaderApp:
         add_toggle(p_noti, self._tr("sound_done"), self.cfg_sound_done, self._tr("sound_done_desc"))
         pages["notify"] = p_noti
 
-        for key, title in [("general", "일반"), ("advanced", "고급 설정"), ("notify", "알림")]:
+        # YouTube 계정 페이지
+        p_acc = tk.Frame(content, bg=CARD)
+        tk.Label(p_acc, text=self._tr("yt_link_title"), font=F_TITLE, bg=CARD, fg=TEXT, anchor="w").pack(fill="x", pady=(0, 6))
+        tk.Label(p_acc, text=self._tr("yt_link_desc"), font=F_TINY, bg=CARD, fg=TEXT2, anchor="w", wraplength=410, justify="left").pack(fill="x", pady=(0, 12))
+
+        acc_body = tk.Frame(p_acc, bg=CARD)
+        acc_body.pack(fill="both", expand=True)
+
+        def render_account_page():
+            for w in acc_body.winfo_children():
+                w.destroy()
+            src = self.cfg_yt_cookie_source.get()
+            linked = bool(src)
+
+            status_card = tk.Frame(acc_body, bg=SURFACE, padx=14, pady=12, highlightbackground=BORDER, highlightthickness=1)
+            status_card.pack(fill="x", pady=(0, 12))
+
+            if not linked:
+                tk.Label(status_card, text=f"● {self._tr('yt_unlinked')}", font=F_LABEL, bg=SURFACE, fg=TEXT2, anchor="w").pack(fill="x", pady=(0, 8))
+                row = tk.Frame(status_card, bg=SURFACE)
+                row.pack(fill="x")
+                tk.Label(row, text=self._tr("yt_browser_lbl"), font=F_SMALL, bg=SURFACE, fg=TEXT2).pack(side="left", padx=(0, 8))
+                browser_map = {"Chrome": "chrome", "Edge": "edge", "Firefox": "firefox", "Whale": "whale", "cookies.txt": "file"}
+                sel_var = tk.StringVar(value="Chrome")
+                cb = ttk.Combobox(row, textvariable=sel_var, values=list(browser_map.keys()),
+                                  state="readonly", width=13, font=F_SMALL, style="Dark.TCombobox")
+                cb.pack(side="left", padx=(0, 8))
+
+                def do_link():
+                    chosen = browser_map.get(sel_var.get(), "chrome")
+                    if chosen == "file":
+                        fp = filedialog.askopenfilename(parent=win, title=self._tr("yt_pick_cookie"),
+                                                        filetypes=[("Cookie file", "*.txt"), ("All", "*.*")])
+                        if not fp:
+                            return
+                        self.cfg_yt_cookie_file.set(fp)
+                    self.cfg_yt_cookie_source.set(chosen)
+                    self._sync_yt_cookie_global()
+                    self._save_config()
+                    self._refresh_yt_lib_btn()
+                    render_account_page()
+
+                b_link = tk.Button(row, text=self._tr("yt_link_btn"), font=F_SMALL, bg=ACCENT, fg="#ffffff",
+                                   activebackground=ACCENT2, activeforeground="#ffffff", relief="flat",
+                                   cursor="hand2", padx=12, pady=5, bd=0, command=do_link)
+                b_link.pack(side="right")
+                self._bind_hover(b_link, ACCENT, ACCENT2)
+            else:
+                src_label = os.path.basename(self.cfg_yt_cookie_file.get()) if src == "file" else src.capitalize()
+                top_r = tk.Frame(status_card, bg=SURFACE)
+                top_r.pack(fill="x")
+                tk.Label(top_r, text=f"● {self._tr('yt_linked_as')}: {src_label}", font=F_LABEL, bg=SURFACE, fg=GREEN, anchor="w").pack(side="left")
+
+                def do_unlink():
+                    self.cfg_yt_cookie_source.set("")
+                    self.cfg_yt_auto_sync.set(False)
+                    self._sync_yt_cookie_global()
+                    self._save_config()
+                    self._refresh_yt_lib_btn()
+                    self._schedule_yt_watcher()
+                    render_account_page()
+
+                b_unlink = tk.Button(top_r, text=self._tr("yt_unlink_btn"), font=F_SMALL, bg=CARD2, fg=RED,
+                                     activebackground=HOVER, activeforeground=RED, relief="flat",
+                                     cursor="hand2", padx=10, pady=4, bd=0, command=do_unlink)
+                b_unlink.pack(side="right")
+                self._bind_hover(b_unlink, CARD2, HOVER)
+
+                # 연동된 경우에만 아래 세부 설정 표시
+                add_toggle(acc_body, self._tr("yt_auto_sync"), self.cfg_yt_auto_sync,
+                           self._tr("yt_auto_sync_desc"), on_change=self._schedule_yt_watcher)
+
+                target_map = {
+                    self._tr("yt_target_sub"): "subscriptions",
+                    self._tr("yt_target_wl"): "WL",
+                    self._tr("yt_target_ll"): "LL",
+                }
+                rev_target = {v: k for k, v in target_map.items()}
+                t_row = tk.Frame(acc_body, bg=CARD, pady=6)
+                t_row.pack(fill="x")
+                tk.Label(t_row, text=self._tr("yt_sync_target"), font=F_LABEL, bg=CARD, fg=TEXT).pack(side="left")
+                t_disp = tk.StringVar(value=rev_target.get(self.cfg_yt_sync_target.get(), self._tr("yt_target_sub")))
+                t_cb = ttk.Combobox(t_row, textvariable=t_disp, values=list(target_map.keys()),
+                                    state="readonly", width=16, font=F_SMALL, style="Dark.TCombobox")
+                t_cb.pack(side="right")
+                def on_target_sel(_e=None):
+                    self.cfg_yt_sync_target.set(target_map.get(t_disp.get(), "subscriptions"))
+                    self._save_config()
+                t_cb.bind("<<ComboboxSelected>>", on_target_sel)
+
+                iv_map = {"15m": 15, "30m": 30, "1h": 60, "6h": 360}
+                rev_iv = {v: k for k, v in iv_map.items()}
+                i_row = tk.Frame(acc_body, bg=CARD, pady=6)
+                i_row.pack(fill="x")
+                tk.Label(i_row, text=self._tr("yt_sync_interval"), font=F_LABEL, bg=CARD, fg=TEXT).pack(side="left")
+                iv_disp = tk.StringVar(value=rev_iv.get(self.cfg_yt_sync_interval.get(), "1h"))
+                iv_cb = ttk.Combobox(i_row, textvariable=iv_disp, values=list(iv_map.keys()),
+                                     state="readonly", width=10, font=F_SMALL, style="Dark.TCombobox")
+                iv_cb.pack(side="right")
+                def on_iv_sel(_e=None):
+                    self.cfg_yt_sync_interval.set(iv_map.get(iv_disp.get(), 60))
+                    self._save_config()
+                    self._schedule_yt_watcher()
+                iv_cb.bind("<<ComboboxSelected>>", on_iv_sel)
+
+                b_now = tk.Button(acc_body, text=self._tr("yt_dl_now"), font=F_SMALL, bg=ACCENT, fg="#ffffff",
+                                  activebackground=ACCENT2, activeforeground="#ffffff", relief="flat",
+                                  cursor="hand2", padx=12, pady=6, bd=0,
+                                  command=lambda: self._download_yt_target(self.cfg_yt_sync_target.get()))
+                b_now.pack(anchor="w", pady=(10, 0))
+                self._bind_hover(b_now, ACCENT, ACCENT2)
+
+        render_account_page()
+        pages["account"] = p_acc
+
+        for key, title in [("general", self._tr("tab_general")), ("advanced", self._tr("tab_adv")), ("notify", self._tr("tab_noti")), ("account", self._tr("tab_account"))]:
             b = tk.Button(
                 sidebar, text=f"  {title}", font=F_LABEL, bg=SURFACE, fg=TEXT2,
                 activebackground=CARD2, activeforeground=TEXT, anchor="w",
@@ -1585,6 +1777,118 @@ class YouTubeDownloaderApp:
             if self.root.focus_get() == self.url_entry:
                 return
             self._paste_and_download()
+    def _sync_yt_cookie_global(self):
+        _YT_COOKIE_CFG["source"] = self.cfg_yt_cookie_source.get()
+        _YT_COOKIE_CFG["file"] = self.cfg_yt_cookie_file.get()
+
+    def _refresh_yt_lib_btn(self):
+        if not hasattr(self, "yt_lib_btn"):
+            return
+        if self.cfg_yt_cookie_source.get():
+            if not self.yt_lib_btn.winfo_ismapped():
+                self.yt_lib_btn.pack(side="left", padx=(0, 8), after=self.path_btn)
+        else:
+            if self.yt_lib_btn.winfo_ismapped():
+                self.yt_lib_btn.pack_forget()
+
+    def _yt_target_url(self, target):
+        if target == "WL":
+            return "https://www.youtube.com/playlist?list=WL"
+        if target == "LL":
+            return "https://www.youtube.com/playlist?list=LL"
+        return "https://www.youtube.com/feed/subscriptions"
+
+    def _download_yt_target(self, target):
+        url = self._yt_target_url(target)
+        self.url_var.set(url)
+        self._start_download()
+
+    def _open_yt_library_dialog(self):
+        if not self.cfg_yt_cookie_source.get():
+            return
+        win = tk.Toplevel(self.root)
+        win.title(self._tr("yt_lib_title"))
+        win.configure(bg=CARD)
+        win.resizable(False, False)
+        win.transient(self.root)
+        win.grab_set()
+
+        tk.Label(win, text=self._tr("yt_lib_title"), font=F_TITLE, bg=CARD, fg=TEXT).pack(padx=20, pady=(16, 12), anchor="w")
+        for key, label in [
+            ("subscriptions", self._tr("yt_target_sub")),
+            ("WL", self._tr("yt_target_wl")),
+            ("LL", self._tr("yt_target_ll")),
+        ]:
+            b = tk.Button(
+                win, text=label, font=F_LABEL, bg=SURFACE, fg=TEXT,
+                activebackground=ACCENT, activeforeground="#ffffff",
+                relief="flat", cursor="hand2", padx=16, pady=10, bd=0, width=28,
+                command=lambda k=key: (win.destroy(), self._download_yt_target(k)))
+            b.pack(padx=20, pady=4, fill="x")
+            self._bind_hover(b, SURFACE, HOVER)
+        tk.Frame(win, bg=CARD, height=12).pack()
+
+    def _schedule_yt_watcher(self):
+        if getattr(self, "_yt_watch_after_id", None):
+            try:
+                self.root.after_cancel(self._yt_watch_after_id)
+            except Exception:
+                pass
+            self._yt_watch_after_id = None
+        if self.cfg_yt_cookie_source.get() and self.cfg_yt_auto_sync.get():
+            ms = max(15, self.cfg_yt_sync_interval.get()) * 60 * 1000
+            self._yt_watch_after_id = self.root.after(ms, self._on_yt_watch_tick)
+
+    def _on_yt_watch_tick(self):
+        self._yt_watch_after_id = None
+        if self.cfg_yt_cookie_source.get() and self.cfg_yt_auto_sync.get():
+            threading.Thread(target=self._run_yt_watch_once, daemon=True).start()
+            self._schedule_yt_watcher()
+
+    def _run_yt_watch_once(self):
+        if yt_dlp is None:
+            return
+        base = os.path.dirname(os.path.abspath(sys.executable)) if is_frozen() else os.path.dirname(os.path.abspath(__file__))
+        archive_path = os.path.join(base, "yt_archive.txt")
+        seen = set()
+        if os.path.isfile(archive_path):
+            try:
+                with open(archive_path, "r", encoding="utf-8") as f:
+                    for line in f:
+                        parts = line.strip().split()
+                        if len(parts) >= 2:
+                            seen.add(parts[1])
+            except Exception:
+                pass
+
+        url = self._yt_target_url(self.cfg_yt_sync_target.get())
+        opts = _make_opts({"extract_flat": True, "playlistend": 15, "ignoreerrors": True})
+        new_urls = []
+        new_ids = []
+        try:
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                info = ydl.extract_info(url, download=False)
+            for entry in (info or {}).get("entries") or []:
+                if not entry:
+                    continue
+                vid = entry.get("id")
+                if vid and vid not in seen:
+                    new_ids.append(vid)
+                    new_urls.append(f"https://www.youtube.com/watch?v={vid}")
+        except Exception as e:
+            self.root.after(0, lambda err=e: self._log(f"[YouTube AutoSync] {err}", AMBER))
+            return
+
+        if new_ids:
+            try:
+                with open(archive_path, "a", encoding="utf-8") as f:
+                    for vid in new_ids:
+                        f.write(f"youtube {vid}\n")
+            except Exception:
+                pass
+            for vurl in new_urls:
+                self.root.after(0, lambda u=vurl: (self.url_var.set(u), self._start_download()))
+
     def _paste_and_download(self):
         try:
             clip = self.root.clipboard_get().strip()

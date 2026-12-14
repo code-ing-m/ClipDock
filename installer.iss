@@ -1,4 +1,4 @@
-﻿#define MyAppVersion "1.4.2"
+﻿#define MyAppVersion "1.5.0"
 
 [Setup]
 AppName=ClipDock
@@ -16,6 +16,7 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayIcon={app}\ClipDock.exe
+UninstallDisplayName=ClipDock
 
 [Languages]
 Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
