@@ -1,3 +1,3 @@
 ﻿"""ClipDock - YouTube Downloader."""
 
-CURRENT_VERSION = "v1.7.8"
+CURRENT_VERSION = "v1.7.9"
