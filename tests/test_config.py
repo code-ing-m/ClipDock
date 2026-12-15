@@ -5,6 +5,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(__file__)), "src"))
 
 from clipdock.core.config import (
+    atomic_write_json,
     export_config,
     get_icon_path,
     get_project_root,
@@ -49,3 +50,12 @@ def test_export_and_import_config(tmp_path):
     data = import_config(str(backup), str(restored))
     assert data["theme"] == "dark"
     assert restored.is_file()
+
+
+def test_atomic_write_json(tmp_path):
+    target = tmp_path / "nested" / "state.json"
+    atomic_write_json(str(target), {"ok": True, "count": 3})
+    assert target.is_file()
+    atomic_write_json(str(target), {"ok": False, "count": 5})
+    import json
+    assert json.loads(target.read_text(encoding="utf-8")) == {"ok": False, "count": 5}

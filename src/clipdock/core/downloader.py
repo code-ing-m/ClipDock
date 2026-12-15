@@ -13,6 +13,10 @@ def base_opts():
         "no_warnings": True,
         "retries": 10,
         "fragment_retries": 10,
+        "extractor_retries": 5,
+        "file_access_retries": 3,
+        "socket_timeout": 30,
+        "geo_bypass": True,
         "ignoreerrors": False,
         "ffmpeg_location": FFMPEG_EXE,
         "cachedir": False,
@@ -53,5 +57,5 @@ def make_opts(
         o["cookiesfrombrowser"] = (src,)
     elif src == "file" and cfile and os.path.isfile(cfile):
         o["cookiefile"] = cfile
-    o.update(extra)
+    o.update(extra or {})
     return o

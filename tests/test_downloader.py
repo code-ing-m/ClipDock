@@ -12,6 +12,10 @@ def test_base_opts_defaults():
     assert opts["no_warnings"] is True
     assert opts["retries"] == 10
     assert opts["fragment_retries"] == 10
+    assert opts["extractor_retries"] == 5
+    assert opts["file_access_retries"] == 3
+    assert opts["socket_timeout"] == 30
+    assert opts["geo_bypass"] is True
     assert opts["ignoreerrors"] is False
     assert opts["cachedir"] is False
 
@@ -38,3 +42,8 @@ def test_make_opts_cookies_from_file(monkeypatch, tmp_path):
     opts = downloader.make_opts({})
     assert opts["cookiefile"] == str(cookie_file)
     assert "cookiesfrombrowser" not in opts
+
+
+def test_make_opts_none_extra():
+    opts = downloader.make_opts(None)
+    assert opts["retries"] == 10

@@ -7,6 +7,7 @@ from tkinter import ttk, filedialog, messagebox, colorchooser
 from clipdock import CURRENT_VERSION
 from clipdock.i18n import I18N, BEST_QUALITY_LABELS
 from clipdock.core.config import (
+    atomic_write_json,
     export_config,
     import_config,
     parse_ver as _parse_ver,
@@ -280,6 +281,8 @@ class YouTubeDownloaderApp:
         self.root.after(0, lambda: self.paste_btn.config(state="disabled"))
 
         try:
+            if not isinstance(zip_url, str) or not zip_url.lower().startswith("https://"):
+                raise ValueError("Insecure or invalid update URL: HTTPS is required.")
             import tempfile
             temp_dir = tempfile.mkdtemp(prefix="clipdock_upd_")
             zip_path = os.path.join(temp_dir, "ClipDock_update.zip")
@@ -318,6 +321,8 @@ class YouTubeDownloaderApp:
             for k in ("_MEIPASS2", "_PYI_APPLICATION_HOME_DIR", "TCL_LIBRARY", "TK_LIBRARY"):
                 clean_env.pop(k, None)
             flags = (subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP) if os.name == "nt" else 0
+            self._save_config()
+            self._save_history()
             subprocess.Popen(["cmd", "/c", bat_path], env=clean_env, creationflags=flags)
             os._exit(0)
         except Exception as e:
@@ -423,8 +428,7 @@ class YouTubeDownloaderApp:
                 "yt_sync_interval": self.cfg_yt_sync_interval.get(),
                 "window_geometry": self.root.geometry(),
             }
-            with open(self._config_path(), "w", encoding="utf-8") as f:
-                json.dump(cfg, f, ensure_ascii=False, indent=2)
+            atomic_write_json(self._config_path(), cfg, indent=2)
         except Exception:
             pass
 
@@ -480,8 +484,7 @@ class YouTubeDownloaderApp:
                     })
                 if len(rows) >= 100:
                     break
-            with open(self._history_path(), "w", encoding="utf-8") as f:
-                json.dump(rows, f, ensure_ascii=False, indent=2)
+            atomic_write_json(self._history_path(), rows, indent=2)
         except Exception:
             pass
 

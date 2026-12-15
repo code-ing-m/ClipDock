@@ -2,7 +2,7 @@
 import urllib.request, json, io
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-CURRENT_VERSION = "v1.7.13"
+CURRENT_VERSION = "v1.7.14"
 
 I18N = {
     "ko": {
@@ -1914,9 +1914,31 @@ try:
 except ImportError:
     Image = ImageDraw = ImageTk = None
 
+def _atomic_write_json(file_path: str, data, indent: int = 2) -> None:
+    import tempfile
+    parent = os.path.dirname(os.path.abspath(file_path))
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(prefix=".tmp_", suffix=".json", dir=parent or None)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=indent)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, file_path)
+    except Exception:
+        if os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
+        raise
+
+
 def _base_opts():
     return {"quiet": True, "no_warnings": True, "retries": 10, "fragment_retries": 10,
-            "ignoreerrors": False, "ffmpeg_location": FFMPEG_EXE, "cachedir": False}
+            "extractor_retries": 5, "file_access_retries": 3, "socket_timeout": 30,
+            "geo_bypass": True, "ignoreerrors": False, "ffmpeg_location": FFMPEG_EXE, "cachedir": False}
 
 _YT_COOKIE_CFG = {"source": "", "file": ""}
 
@@ -1933,7 +1955,7 @@ def _make_opts(extra):
         o["cookiesfrombrowser"] = (src,)
     elif src == "file" and cfile and os.path.isfile(cfile):
         o["cookiefile"] = cfile
-    o.update(extra)
+    o.update(extra or {})
     return o
 
 # ── 색상/폰트 (Modern Dark Theme) ─────────────────
@@ -2288,6 +2310,8 @@ class YouTubeDownloaderApp:
         self.root.after(0, lambda: self.paste_btn.config(state="disabled"))
 
         try:
+            if not isinstance(zip_url, str) or not zip_url.lower().startswith("https://"):
+                raise ValueError("Insecure or invalid update URL: HTTPS is required.")
             import tempfile
             temp_dir = tempfile.mkdtemp(prefix="clipdock_upd_")
             zip_path = os.path.join(temp_dir, "ClipDock_update.zip")
@@ -2326,6 +2350,8 @@ class YouTubeDownloaderApp:
             for k in ("_MEIPASS2", "_PYI_APPLICATION_HOME_DIR", "TCL_LIBRARY", "TK_LIBRARY"):
                 clean_env.pop(k, None)
             flags = (subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP) if os.name == "nt" else 0
+            self._save_config()
+            self._save_history()
             subprocess.Popen(["cmd", "/c", bat_path], env=clean_env, creationflags=flags)
             os._exit(0)
         except Exception as e:
@@ -2431,8 +2457,7 @@ class YouTubeDownloaderApp:
                 "yt_sync_interval": self.cfg_yt_sync_interval.get(),
                 "window_geometry": self.root.geometry(),
             }
-            with open(self._config_path(), "w", encoding="utf-8") as f:
-                json.dump(cfg, f, ensure_ascii=False, indent=2)
+            _atomic_write_json(self._config_path(), cfg, indent=2)
         except Exception:
             pass
 
@@ -2488,8 +2513,7 @@ class YouTubeDownloaderApp:
                     })
                 if len(rows) >= 100:
                     break
-            with open(self._history_path(), "w", encoding="utf-8") as f:
-                json.dump(rows, f, ensure_ascii=False, indent=2)
+            _atomic_write_json(self._history_path(), rows, indent=2)
         except Exception:
             pass
 

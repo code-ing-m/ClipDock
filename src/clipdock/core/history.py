@@ -18,16 +18,13 @@ class DownloadHistory:
                 with open(self.history_file, "r", encoding="utf-8") as f:
                     data = json.load(f)
                 if isinstance(data, list):
-                    self._entries = data
+                    self._entries = [e for e in data if isinstance(e, dict)]
             except (OSError, json.JSONDecodeError):
                 self._entries = []
 
     def save(self) -> None:
-        parent = os.path.dirname(self.history_file)
-        if parent:
-            os.makedirs(parent, exist_ok=True)
-        with open(self.history_file, "w", encoding="utf-8") as f:
-            json.dump(self._entries, f, ensure_ascii=False, indent=2)
+        from clipdock.core.config import atomic_write_json
+        atomic_write_json(self.history_file, self._entries, indent=2)
 
     def add_entry(self, title: str, url: str, output_path: str, status: str = "completed") -> Dict[str, str]:
         entry = {
