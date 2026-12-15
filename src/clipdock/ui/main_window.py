@@ -30,6 +30,9 @@ from clipdock.ui.theme import (
     RED, AMBER, GREEN, TEXT, TEXT2, BORDER, INPUT,
     UI_FONT, F_TITLE, F_LABEL, F_SMALL, F_MONO, F_BTN, F_STATUS, F_TINY,
     create_icon as _create_icon,
+    PillButton,
+    PillDropdown,
+    apply_rounded_window,
 )
 
 def _contrast_fg(hex_color: str) -> str:
@@ -53,6 +56,11 @@ class YouTubeDownloaderApp:
         self.root.minsize(860, 560)
         self.root.configure(bg=BG)
         self.root.resizable(True, True)
+        self.root.overrideredirect(True)
+        apply_rounded_window(self.root)
+        self._is_maximized = False
+        self._restore_geom = None
+        self.root.bind("<Map>", self._on_root_map, add="+")
         self.root.option_add("*TCombobox*Listbox.font", F_SMALL)
 
         try:
@@ -545,27 +553,70 @@ class YouTubeDownloaderApp:
         outer = tk.Frame(self.root, bg=BG)
         outer.pack(fill="both", expand=True)
 
-        # 상단 액센트 바
-        tk.Frame(outer, bg=ACCENT, height=3).pack(fill="x")
+        # 커스텀 안티그래비티 스타일 타이틀바
+        titlebar = tk.Frame(outer, bg=SURFACE, height=34)
+        titlebar.pack(fill="x")
+        titlebar.pack_propagate(False)
 
-        # 1. 상단 원라인 툴바
-        toolbar = tk.Frame(outer, bg=SURFACE, pady=12, padx=16)
+        self._title_icon = None
+        if Image is not None:
+            try:
+                ip = get_icon_path("icon.ico")
+                if os.path.exists(ip):
+                    im = Image.open(ip).convert("RGBA").resize((18, 18), Image.LANCZOS)
+                    self._title_icon = ImageTk.PhotoImage(im)
+            except Exception:
+                pass
+        title_lbl = tk.Label(
+            titlebar, text="  ClipDock", image=self._title_icon, compound="left",
+            font=F_SMALL, bg=SURFACE, fg=TEXT2, anchor="w"
+        )
+        title_lbl.pack(side="left", fill="y", padx=(8, 0))
+
+        def _start_move(e):
+            self._drag_x = e.x_root - self.root.winfo_x()
+            self._drag_y = e.y_root - self.root.winfo_y()
+
+        def _do_move(e):
+            if not getattr(self, "_is_maximized", False):
+                self.root.geometry(f"+{e.x_root - self._drag_x}+{e.y_root - self._drag_y}")
+
+        for w in (titlebar, title_lbl):
+            w.bind("<ButtonPress-1>", _start_move)
+            w.bind("<B1-Motion>", _do_move)
+            w.bind("<Double-Button-1>", lambda _e: self._toggle_maximize())
+
+        def _win_btn(txt, cmd, hover_bg=HOVER, hover_fg=TEXT):
+            b = tk.Label(titlebar, text=txt, font=F_SMALL, bg=SURFACE, fg=TEXT2, width=4, cursor="hand2")
+            b.pack(side="right", fill="y")
+            b.bind("<Enter>", lambda _e: b.config(bg=hover_bg, fg=hover_fg))
+            b.bind("<Leave>", lambda _e: b.config(bg=SURFACE, fg=TEXT2))
+            b.bind("<Button-1>", lambda _e: cmd())
+            return b
+
+        _win_btn("✕", lambda: on_closing(self, self.root), hover_bg=RED, hover_fg="#ffffff")
+        _win_btn("□", self._toggle_maximize)
+        _win_btn("—", self._minimize_window)
+
+        # 상단 액센트 바 (슬림 2px)
+        tk.Frame(outer, bg=ACCENT, height=2).pack(fill="x")
+
+        # 1. 상단 원라인 툴바 (Codex/Antigravity 슬림 필 스타일)
+        toolbar = tk.Frame(outer, bg=SURFACE, pady=10, padx=16)
         toolbar.pack(fill="x")
 
-        self.paste_btn = tk.Button(
-            toolbar, text=self._tr("paste"), image=self._icons.get("paste"), compound="left",
-            font=F_BTN, bg=ACCENT, fg=_contrast_fg(ACCENT), activebackground=ACCENT2, activeforeground=_contrast_fg(ACCENT),
-            relief="flat", cursor="hand2", padx=16, pady=8, bd=0,
-            command=self._paste_and_download)
-        self.paste_btn.pack(side="left", padx=(0, 14))
-        self._bind_hover(self.paste_btn, ACCENT, ACCENT2)
+        self.paste_btn = PillButton(
+            toolbar, text=self._tr("paste"), image=self._icons.get("paste"),
+            font=F_BTN, bg=ACCENT, hover_bg=ACCENT2, fg=_contrast_fg(ACCENT),
+            padx=16, pady=10, command=self._paste_and_download)
+        self.paste_btn.pack(side="left", padx=(0, 12))
 
         # 포맷 선택
         tk.Label(toolbar, text=self._tr("format"), font=F_SMALL, bg=SURFACE, fg=TEXT2).pack(side="left", padx=(4, 6))
-        fmt_menu = ttk.Combobox(toolbar, textvariable=self.format_var, values=["mp4", "mp3", "mkv", "webm"],
-                                state="readonly", width=6, font=F_SMALL, style="Dark.TCombobox")
+        fmt_menu = PillDropdown(
+            toolbar, textvariable=self.format_var, values=["mp4", "mp3", "mkv", "webm"],
+            command=self._on_fmt, font=F_SMALL, padx=10, pady=5)
         fmt_menu.pack(side="left", padx=(0, 12))
-        fmt_menu.bind("<<ComboboxSelected>>", lambda e: self._on_fmt())
 
         # 화질 선택
         tk.Label(toolbar, text=self._tr("quality"), font=F_SMALL, bg=SURFACE, fg=TEXT2).pack(side="left", padx=(0, 6))
@@ -574,63 +625,52 @@ class YouTubeDownloaderApp:
             best_q = "Best" if self.cfg_lang.get() == "en" else "최고 화질"
         if self.quality_var.get() in BEST_QUALITY_LABELS:
             self.quality_var.set(best_q)
-        self.qual_menu = ttk.Combobox(toolbar, textvariable=self.quality_var,
-                                      values=[best_q, "1080p", "720p", "480p", "360p"],
-                                      state="readonly", width=9, font=F_SMALL, style="Dark.TCombobox")
+        self.qual_menu = PillDropdown(
+            toolbar, textvariable=self.quality_var,
+            values=[best_q, "1080p", "720p", "480p", "360p"],
+            font=F_SMALL, padx=10, pady=5)
         self.qual_menu.pack(side="left", padx=(0, 12))
 
         # 저장 경로 버튼
         init_dir = os.path.basename(self.download_path.get().rstrip("\\/")) or self.download_path.get()
-        self.path_btn = tk.Button(
-            toolbar, text=f" {init_dir}", image=self._icons.get("folder"), compound="left",
-            font=F_SMALL, bg=CARD2, fg=TEXT2, activebackground=HOVER, activeforeground=TEXT,
-            relief="flat", cursor="hand2", padx=12, pady=7, bd=0,
-            command=self._browse)
+        self.path_btn = PillButton(
+            toolbar, text=init_dir, image=self._icons.get("folder"),
+            font=F_SMALL, bg=CARD2, hover_bg=HOVER, fg=TEXT2, border=BORDER,
+            padx=12, pady=6, command=self._browse)
         self.path_btn.pack(side="left", padx=(0, 8))
-        self._bind_hover(self.path_btn, CARD2, HOVER)
 
-        self.yt_lib_btn = tk.Button(
-            toolbar, text=f" {self._tr('yt_lib_btn')}", image=self._icons.get("list"), compound="left",
-            font=F_SMALL, bg=CARD2, fg=ACCENT3, activebackground=HOVER, activeforeground=TEXT,
-            relief="flat", cursor="hand2", padx=12, pady=7, bd=0,
-            command=self._open_yt_library_dialog)
-        self._bind_hover(self.yt_lib_btn, CARD2, HOVER)
+        self.yt_lib_btn = PillButton(
+            toolbar, text=self._tr("yt_lib_btn"), image=self._icons.get("list"),
+            font=F_SMALL, bg=CARD2, hover_bg=HOVER, fg=ACCENT3, border=BORDER,
+            padx=12, pady=6, command=self._open_yt_library_dialog)
         self._refresh_yt_lib_btn()
 
         # 우측 유틸 버튼들
-        self.settings_btn = tk.Button(
+        self.settings_btn = PillButton(
             toolbar, text="", image=self._icons.get("settings"),
-            font=F_SMALL, bg=CARD2, fg=TEXT2, activebackground=HOVER, activeforeground=TEXT,
-            relief="flat", cursor="hand2", padx=9, pady=7, bd=0,
-            command=self._open_settings)
+            font=F_SMALL, bg=CARD2, hover_bg=HOVER, fg=TEXT2, border=BORDER,
+            padx=9, pady=6, command=self._open_settings)
         self.settings_btn.pack(side="right", padx=(6, 0))
-        self._bind_hover(self.settings_btn, CARD2, HOVER)
 
-        self.log_toggle_btn = tk.Button(
-            toolbar, text=self._tr("log"), image=self._icons.get("log"), compound="left",
-            font=F_SMALL, bg=CARD2, fg=TEXT2, activebackground=HOVER, activeforeground=TEXT,
-            relief="flat", cursor="hand2", padx=11, pady=7, bd=0,
-            command=self._toggle_log_panel)
+        self.log_toggle_btn = PillButton(
+            toolbar, text=self._tr("log"), image=self._icons.get("log"),
+            font=F_SMALL, bg=CARD2, hover_bg=HOVER, fg=TEXT2, border=BORDER,
+            padx=11, pady=6, command=self._toggle_log_panel)
         if self.cfg_log_var.get():
             self.log_toggle_btn.pack(side="right", padx=(6, 0))
-            self._bind_hover(self.log_toggle_btn, CARD2, HOVER)
 
-        self.upgrade_btn = tk.Button(
-            toolbar, text=self._tr("upgrade"), image=self._icons.get("upgrade"), compound="left",
-            font=F_SMALL, bg=CARD2, fg=ACCENT3, activebackground=HOVER, activeforeground=TEXT,
-            relief="flat", cursor="hand2", padx=11, pady=7, bd=0,
-            command=self._start_self_upgrade)
+        self.upgrade_btn = PillButton(
+            toolbar, text=self._tr("upgrade"), image=self._icons.get("upgrade"),
+            font=F_SMALL, bg=CARD2, hover_bg=HOVER, fg=ACCENT3, border=BORDER,
+            padx=11, pady=6, command=self._start_self_upgrade)
         if not is_frozen():
             self.upgrade_btn.pack(side="right", padx=(6, 0))
-            self._bind_hover(self.upgrade_btn, CARD2, HOVER)
 
-        self.url_toggle_btn = tk.Button(
-            toolbar, text=self._tr("direct_input"), font=F_SMALL,
-            bg=CARD2, fg=TEXT2, activebackground=HOVER, activeforeground=TEXT,
-            relief="flat", cursor="hand2", padx=11, pady=7, bd=0,
-            command=self._toggle_url_bar)
+        self.url_toggle_btn = PillButton(
+            toolbar, text=self._tr("direct_input"),
+            font=F_SMALL, bg=CARD2, hover_bg=HOVER, fg=TEXT2, border=BORDER,
+            padx=11, pady=6, command=self._toggle_url_bar)
         self.url_toggle_btn.pack(side="right")
-        self._bind_hover(self.url_toggle_btn, CARD2, HOVER)
 
         # 2. 클립보드 자동 감지 배너 (유튜브 링크 복사 후 창 포커스 시 표시)
         self._dismissed_clip = ""
@@ -638,14 +678,12 @@ class YouTubeDownloaderApp:
         self.clip_banner = tk.Frame(outer, bg=CARD2, padx=16, pady=7, highlightbackground=ACCENT, highlightthickness=1)
         self.clip_banner_lbl = tk.Label(self.clip_banner, text="", font=F_SMALL, bg=CARD2, fg=TEXT, anchor="w")
         self.clip_banner_lbl.pack(side="left", fill="x", expand=True)
-        tk.Button(
-            self.clip_banner, text=self._tr("close"), font=F_TINY, bg=CARD, fg=TEXT2,
-            activebackground=BORDER, activeforeground=TEXT, relief="flat", cursor="hand2",
-            padx=8, pady=3, bd=0, command=self._dismiss_clip_banner).pack(side="right", padx=(6, 0))
-        tk.Button(
-            self.clip_banner, text=self._tr("dl_now"), font=F_TINY, bg=ACCENT, fg=_contrast_fg(ACCENT),
-            activebackground=ACCENT2, activeforeground=TEXT, relief="flat", cursor="hand2",
-            padx=10, pady=3, bd=0, command=self._download_clip_banner).pack(side="right")
+        PillButton(
+            self.clip_banner, text=self._tr("close"), font=F_TINY, bg=CARD, hover_bg=BORDER, fg=TEXT2,
+            border=BORDER, padx=9, pady=4, command=self._dismiss_clip_banner).pack(side="right", padx=(6, 0))
+        PillButton(
+            self.clip_banner, text=self._tr("dl_now"), font=F_TINY, bg=ACCENT, hover_bg=ACCENT2, fg=_contrast_fg(ACCENT),
+            padx=11, pady=4, command=self._download_clip_banner).pack(side="right")
         self.root.bind("<FocusIn>", lambda e: self.root.after(120, self._check_clipboard_banner), add="+")
 
         # 3. URL 직접 입력 바 (접기/펼치기)
@@ -665,17 +703,15 @@ class YouTubeDownloaderApp:
         self.url_entry.bind("<FocusIn>", self._ph_clear)
         self.url_entry.bind("<FocusOut>", self._ph_restore)
 
-        self.dl_btn = tk.Button(
-            row, text=self._tr("download"), image=self._icons.get("download"), compound="left",
-            font=F_BTN, bg=ACCENT, fg=_contrast_fg(ACCENT), activebackground=ACCENT2, activeforeground=_contrast_fg(ACCENT),
-            relief="flat", cursor="hand2", padx=12, bd=0,
-            command=self._start_download)
-        self.dl_btn.pack(side="left", fill="y", padx=(0, 4))
+        self.dl_btn = PillButton(
+            row, text=self._tr("download"), image=self._icons.get("download"),
+            font=F_BTN, bg=ACCENT, hover_bg=ACCENT2, fg=_contrast_fg(ACCENT),
+            padx=14, pady=8, command=self._start_download)
+        self.dl_btn.pack(side="left", padx=(0, 6))
 
-        tk.Button(row, text=self._tr("clear"), font=F_SMALL, bg=BORDER, fg=TEXT2,
-                  activebackground=RED, activeforeground=TEXT,
-                  relief="flat", cursor="hand2", padx=8,
-                  command=self._clear_url).pack(side="left", fill="y")
+        PillButton(
+            row, text=self._tr("clear"), font=F_SMALL, bg=CARD2, hover_bg=RED, fg=TEXT2,
+            border=BORDER, padx=10, pady=8, command=self._clear_url).pack(side="left")
 
         # 3. 메인 2열 영역 (왼쪽: 필터 탭 + 다운로드 리스트, 오른쪽: 로그)
         self.body = tk.Frame(outer, bg=BG)
@@ -702,25 +738,23 @@ class YouTubeDownloaderApp:
             b.pack(side="left", padx=(0, 4))
             self._tab_btns[key] = b
 
-        self.clear_all_btn = tk.Button(
-            tab_bar, text=self._tr("clear_all"), font=F_SMALL, bg=CARD2, fg=TEXT2,
-            activebackground=RED, activeforeground=TEXT,
-            relief="flat", cursor="hand2", padx=8, pady=4, bd=0,
-            command=self._show_clear_all_menu)
-        self.clear_all_btn.pack(side="right", padx=(4, 0))
+        self.clear_all_btn = PillButton(
+            tab_bar, text=self._tr("clear_all"), font=F_SMALL, bg=CARD2, hover_bg=RED, fg=TEXT2,
+            border=BORDER, padx=10, pady=4, command=self._show_clear_all_menu)
+        self.clear_all_btn.pack(side="right", padx=(6, 0))
 
-        self.cancel_btn = tk.Button(
-            tab_bar, text=self._tr("cancel"), image=self._icons.get("cancel"), compound="left",
-            font=F_SMALL, bg=CARD2, fg=TEXT2, activebackground=RED, activeforeground=TEXT,
-            relief="flat", cursor="hand2", padx=8, pady=4, bd=0,
-            state="disabled", command=self._cancel_download)
-        self.cancel_btn.pack(side="right", padx=(4, 0))
+        self.cancel_btn = PillButton(
+            tab_bar, text=self._tr("cancel"), image=self._icons.get("cancel"),
+            font=F_SMALL, bg=CARD2, hover_bg=RED, fg=TEXT2, border=BORDER,
+            padx=10, pady=4, command=self._cancel_download)
+        self.cancel_btn.config(state="disabled")
+        self.cancel_btn.pack(side="right", padx=(6, 0))
 
-        self.pause_btn = tk.Button(
-            tab_bar, text=self._tr("pause"), image=self._icons.get("pause"), compound="left",
-            font=F_SMALL, bg=CARD2, fg=TEXT2, activebackground=BORDER, activeforeground=TEXT,
-            relief="flat", cursor="hand2", padx=8, pady=4, bd=0,
-            state="disabled", command=self._toggle_pause)
+        self.pause_btn = PillButton(
+            tab_bar, text=self._tr("pause"), image=self._icons.get("pause"),
+            font=F_SMALL, bg=CARD2, hover_bg=HOVER, fg=TEXT2, border=BORDER,
+            padx=10, pady=4, command=self._toggle_pause)
+        self.pause_btn.config(state="disabled")
         self.pause_btn.pack(side="right")
 
         # 검색 & 일괄 제어 바
@@ -852,30 +886,125 @@ class YouTubeDownloaderApp:
         self.log_box.tag_config("warn", foreground=AMBER)
         self.log_box.tag_config("err", foreground=RED)
 
+    def _minimize_window(self):
+        if sys.platform == "win32":
+            try:
+                import ctypes
+                hwnd = ctypes.windll.user32.GetParent(self.root.winfo_id()) or self.root.winfo_id()
+                ctypes.windll.user32.ShowWindow(hwnd, 6)  # SW_MINIMIZE
+                return
+            except Exception:
+                pass
+        self.root.overrideredirect(False)
+        self.root.iconify()
+
+    def _on_root_map(self, _e=None):
+        if self.root.state() == "normal" and not self.root.overrideredirect():
+            self.root.overrideredirect(True)
+            apply_rounded_window(self.root, caption_hex=SURFACE, text_hex=TEXT, dark_mode=not self.cfg_light_mode.get())
+
+    def _toggle_maximize(self):
+        if getattr(self, "_is_maximized", False):
+            if self._restore_geom:
+                self.root.geometry(self._restore_geom)
+            self._is_maximized = False
+        else:
+            self._restore_geom = self.root.geometry()
+            sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
+            self.root.geometry(f"{sw}x{sh - 40}+0+0")
+            self._is_maximized = True
+
     def _open_settings(self):
-        win = tk.Toplevel(self.root)
-        win.title(self._tr("settings_title"))
-        win.geometry("740x530")
-        win.resizable(False, False)
-        win.configure(bg=BG)
-        win.transient(self.root)
-        win.grab_set()
+        existing = getattr(self, "_settings_overlay", None)
+        if existing is not None and existing.winfo_exists():
+            existing.destroy()
+            self._settings_overlay = None
+            return
+
+        overlay = tk.Frame(self.root, bg="#050609")
         try:
-            p = get_icon_path("icon.ico")
-            if os.path.exists(p):
-                win.iconbitmap(p)
+            from PIL import ImageGrab, ImageFilter, ImageEnhance
+            self.root.update_idletasks()
+            rx, ry = self.root.winfo_rootx(), self.root.winfo_rooty()
+            rw, rh = self.root.winfo_width(), self.root.winfo_height()
+            if rw > 10 and rh > 10:
+                snap = ImageGrab.grab(bbox=(rx, ry, rx + rw, ry + rh))
+                snap = snap.filter(ImageFilter.GaussianBlur(radius=10))
+                snap = ImageEnhance.Brightness(snap).enhance(0.45)
+                self._blur_snap_pil = snap
+                self._blur_bg_photo = ImageTk.PhotoImage(snap)
+                bg_lbl = tk.Label(overlay, image=self._blur_bg_photo, bd=0)
+                bg_lbl.place(relx=0, rely=0, relwidth=1, relheight=1)
+                bg_lbl.bind("<Button-1>", lambda _e: _close_settings())
         except Exception:
             pass
+        overlay.place(relx=0, rely=0, relwidth=1, relheight=1)
+        overlay.lift()
+        self._settings_overlay = overlay
 
-        body = tk.Frame(win, bg=BG)
-        body.pack(fill="both", expand=True)
+        def _close_settings(_e=None):
+            if overlay.winfo_exists():
+                overlay.destroy()
+            self._settings_overlay = None
+
+        overlay.bind("<Button-1>", _close_settings)
+        self.root.bind("<Escape>", _close_settings, add="+")
+
+        W, H, R = 740, 530, 16
+        modal_wrap = tk.Canvas(overlay, width=W, height=H, bg="#050609", highlightthickness=0, bd=0)
+        modal_wrap.place(relx=0.5, rely=0.56, anchor="center")
+        modal_wrap.bind("<Button-1>", lambda e: "break")
+
+        def _anim_up(step=0):
+            if not modal_wrap.winfo_exists():
+                return
+            t = min(1.0, step / 8.0)
+            ease = 1.0 - (1.0 - t) ** 3
+            modal_wrap.place_configure(rely=0.56 - 0.06 * ease)
+            if step < 8:
+                self.root.after(12, lambda: _anim_up(step + 1))
+
+        self.root.after(10, _anim_up)
+
+        if Image is not None:
+            S = 2
+            base_bg = None
+            try:
+                if hasattr(self, "_blur_snap_pil") and self._blur_snap_pil is not None:
+                    bw, bh = self._blur_snap_pil.size
+                    x0 = max(0, (bw - W) // 2)
+                    y0 = max(0, (bh - H) // 2)
+                    base_bg = self._blur_snap_pil.crop((x0, y0, x0 + W, y0 + H)).convert("RGBA")
+            except Exception:
+                base_bg = None
+            img = base_bg.resize((W * S, H * S), Image.LANCZOS) if base_bg else Image.new("RGBA", (W * S, H * S), (0, 0, 0, 0))
+            d = ImageDraw.Draw(img)
+            d.rounded_rectangle([1, 1, W * S - 2, H * S - 2], radius=R * S, fill=CARD, outline=BORDER, width=2)
+            img = img.resize((W, H), Image.LANCZOS)
+            self._settings_bg_photo = ImageTk.PhotoImage(img)
+            modal_wrap.create_image(0, 0, image=self._settings_bg_photo, anchor="nw")
+        else:
+            modal_wrap.create_rectangle(0, 0, W, H, fill=CARD, outline=BORDER)
+
+        win = overlay  # compatibility alias for child widgets & _switch_theme_live
+
+        body = tk.Frame(modal_wrap, bg=CARD)
+        modal_wrap.create_window(12, 12, window=body, anchor="nw", width=W - 24, height=H - 24)
 
         sidebar = tk.Frame(body, bg=SURFACE, width=190)
         sidebar.pack(side="left", fill="y")
         sidebar.pack_propagate(False)
 
-        content = tk.Frame(body, bg=CARD, padx=24, pady=20)
+        content = tk.Frame(body, bg=CARD, padx=24, pady=16)
         content.pack(side="left", fill="both", expand=True)
+
+        # 우측 상단 닫기(✕) 버튼 (안티그래비티 스타일)
+        close_row = tk.Frame(content, bg=CARD)
+        close_row.pack(fill="x", pady=(0, 2))
+        PillButton(
+            close_row, text="✕", font=F_SMALL, bg=CARD, hover_bg=HOVER, fg=TEXT2,
+            padx=8, pady=3, command=_close_settings,
+        ).pack(side="right")
 
         pages = {}
         tab_btns = {}
@@ -1001,31 +1130,28 @@ class YouTubeDownloaderApp:
         tk.Label(c_row, text=self._tr("accent_color"), font=F_LABEL, bg=CARD, fg=TEXT).pack(side="left")
         c_btns = tk.Frame(c_row, bg=CARD)
         c_btns.pack(side="right")
-        tk.Button(
-            c_btns, text=self._tr("btn_reset"), font=F_TINY, bg=CARD2, fg=TEXT2,
-            relief="flat", cursor="hand2", padx=8, pady=4, bd=0,
+        PillButton(
+            c_btns, text=self._tr("btn_reset"), font=F_SMALL, bg=CARD2, hover_bg=HOVER, fg=TEXT2,
+            border=BORDER, padx=12, pady=6,
             command=lambda: (self.cfg_accent.set("#7c3aed"), self._save_config(), self._switch_theme_live(win))
-        ).pack(side="right", padx=(6, 0))
+        ).pack(side="right", padx=(8, 0))
         def pick_color():
             col = colorchooser.askcolor(color=self.cfg_accent.get(), title=self._tr("color_picker_title"), parent=win)
             if col and col[1]:
                 self.cfg_accent.set(col[1])
                 self._save_config()
                 self._switch_theme_live(win)
-        tk.Button(
-            c_btns, text=self._tr("btn_choose_color"), font=F_SMALL, bg=ACCENT, fg=_contrast_fg(ACCENT),
-            relief="flat", cursor="hand2", padx=10, pady=4, bd=0,
-            command=pick_color
+        PillButton(
+            c_btns, text=self._tr("btn_choose_color"), font=F_SMALL, bg=ACCENT, hover_bg=ACCENT2, fg=_contrast_fg(ACCENT),
+            padx=14, pady=6, command=pick_color
         ).pack(side="right")
 
         upd_row = tk.Frame(p_gen, bg=CARD, pady=12)
         upd_row.pack(fill="x")
         tk.Label(upd_row, text=f"{self._tr('cur_ver_prefix')}{CURRENT_VERSION}", font=F_SMALL, bg=CARD, fg=TEXT2).pack(side="left")
-        tk.Button(
-            upd_row, text=self._tr("check_update_now"), font=F_SMALL, bg=ACCENT, fg=_contrast_fg(ACCENT),
-            activebackground=ACCENT2, activeforeground=TEXT,
-            relief="flat", cursor="hand2", padx=12, pady=5, bd=0,
-            command=lambda: self._check_for_updates(manual=True)
+        PillButton(
+            upd_row, text=self._tr("check_update_now"), font=F_SMALL, bg=ACCENT, hover_bg=ACCENT2, fg=_contrast_fg(ACCENT),
+            padx=16, pady=7, command=lambda: self._check_for_updates(manual=True)
         ).pack(side="right")
         pages["general"] = p_gen
 
@@ -1240,22 +1366,19 @@ class YouTubeDownloaderApp:
 
         cfg_io_row = tk.Frame(sidebar, bg=SURFACE)
         cfg_io_row.pack(side="bottom", fill="x", padx=8, pady=8)
-        tk.Button(
-            cfg_io_row, text=self._tr("btn_backup"), font=F_TINY, bg=CARD2, fg=TEXT,
-            relief="flat", cursor="hand2", padx=8, pady=4, bd=0, command=_backup_cfg,
-        ).pack(side="left", expand=True, fill="x", padx=(0, 4))
-        tk.Button(
-            cfg_io_row, text=self._tr("btn_restore"), font=F_TINY, bg=CARD2, fg=TEXT,
-            relief="flat", cursor="hand2", padx=8, pady=4, bd=0, command=_restore_cfg,
-        ).pack(side="left", expand=True, fill="x")
+        PillButton(
+            cfg_io_row, text=self._tr("btn_backup"), font=F_SMALL, bg=CARD2, hover_bg=HOVER, fg=TEXT,
+            border=BORDER, padx=16, pady=7, command=_backup_cfg,
+        ).pack(side="left", padx=(0, 8))
+        PillButton(
+            cfg_io_row, text=self._tr("btn_restore"), font=F_SMALL, bg=CARD2, hover_bg=HOVER, fg=TEXT,
+            border=BORDER, padx=16, pady=7, command=_restore_cfg,
+        ).pack(side="left")
 
         show_page("general")
-        win.update_idletasks()
-        rx = self.root.winfo_x() + (self.root.winfo_width() - 680) // 2
-        ry = self.root.winfo_y() + (self.root.winfo_height() - 400) // 2
-        win.geometry(f"+{rx}+{ry}")
 
     def _switch_theme_live(self, settings_win=None):
+        apply_rounded_window(self.root, caption_hex=SURFACE, text_hex=TEXT, dark_mode=not self.cfg_light_mode.get())
         if settings_win and settings_win.winfo_exists():
             settings_win.destroy()
         self._save_history()

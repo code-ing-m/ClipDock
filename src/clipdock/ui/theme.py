@@ -1,29 +1,32 @@
 import math
+import sys
+import tkinter as tk
+import tkinter.font as tkfont
 
 try:
     from PIL import Image, ImageDraw, ImageTk
 except ImportError:
     Image = ImageDraw = ImageTk = None
 
-# ── 색상/폰트 (Modern Dark Theme) ─────────────────
-BG      = "#0b0c10"
-SURFACE = "#12131a"
-CARD    = "#181a24"
-CARD2   = "#212432"
-HOVER   = "#2a2e40"
-ACCENT  = "#7c3aed"
-ACCENT2 = "#8b5cf6"
+# ── 색상/폰트 (Codex / Antigravity Sleek Dark Theme) ─────────────────
+BG      = "#090a0f"
+SURFACE = "#0f1118"
+CARD    = "#141720"
+CARD2   = "#1b1f2c"
+HOVER   = "#252a3b"
+ACCENT  = "#6d5dfc"
+ACCENT2 = "#8b7eff"
 ACCENT3 = "#c4b5fd"
-RED     = "#ef4444"
+RED     = "#f43f5e"
 AMBER   = "#f59e0b"
 GREEN   = "#10b981"
-TEXT    = "#f3f4f6"
-TEXT2   = "#9ca3af"
-BORDER  = "#272a3a"
-INPUT   = "#101118"
+TEXT    = "#f8fafc"
+TEXT2   = "#94a3b8"
+BORDER  = "#232838"
+INPUT   = "#0c0e14"
 
 UI_FONT  = "Malgun Gothic"
-F_TITLE  = (UI_FONT, 13, "bold")
+F_TITLE  = (UI_FONT, 12, "bold")
 F_LABEL  = (UI_FONT, 10)
 F_SMALL  = (UI_FONT, 9)
 F_MONO   = (UI_FONT, 9)
@@ -72,6 +75,15 @@ def create_icon(kind: str, color: str = TEXT, size: int = 16):
     elif kind == "video":
         d.rounded_rectangle([m, m + 6, S - m, S - m - 6], radius=6, outline=color, width=w)
         d.polygon([(m + 20, m + 16), (m + 20, S - m - 16), (S - m - 16, S // 2)], fill=color)
+    elif kind == "list":
+        d.line([m + 4, m + 12, S - m - 4, m + 12], fill=color, width=w)
+        d.line([m + 4, S // 2, S - m - 4, S // 2], fill=color, width=w)
+        d.line([m + 4, S - m - 12, S - m - 4, S - m - 12], fill=color, width=w)
+    elif kind == "search":
+        r = S * 0.27
+        cx, cy = S * 0.43, S * 0.43
+        d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=color, width=w)
+        d.line([cx + r * 0.72, cy + r * 0.72, S - m - 2, S - m - 2], fill=color, width=w)
     elif kind == "settings":
         cx, cy = S / 2, S / 2
         r_out, r_in = S * 0.40, S * 0.27
@@ -86,3 +98,269 @@ def create_icon(kind: str, color: str = TEXT, size: int = 16):
         d.ellipse([cx - 7, cy - 7, cx + 7, cy + 7], fill=color)
     img = img.resize((size, size), Image.LANCZOS)
     return ImageTk.PhotoImage(img)
+
+
+class PillButton(tk.Canvas):
+    """Anti-aliased rounded pill button with fluid 12-language text sizing."""
+
+    def __init__(
+        self,
+        master,
+        text: str = "",
+        image=None,
+        command=None,
+        bg: str = CARD2,
+        hover_bg: str = HOVER,
+        fg: str = TEXT,
+        border: str = "",
+        font=F_SMALL,
+        padx: int = 12,
+        pady: int = 6,
+        radius: int = 999,
+        parent_bg: str = None,
+        **kwargs,
+    ):
+        p_bg = parent_bg or master.cget("bg")
+        super().__init__(master, bg=p_bg, highlightthickness=0, bd=0, cursor="hand2", **kwargs)
+        self._text = text
+        self._image = image
+        self._command = command
+        self._bg_color = bg
+        self._hover_bg = hover_bg
+        self._fg_color = fg
+        self._border_color = border
+        self._font = font
+        self._padx = padx
+        self._pady = pady
+        self._radius = radius
+        self._state = "normal"
+        self._hovered = False
+        self._bg_photo = None
+
+        self.bind("<Enter>", self._on_enter)
+        self.bind("<Leave>", self._on_leave)
+        self.bind("<Button-1>", self._on_click)
+        self._redraw()
+
+    def _measure(self):
+        f = tkfont.Font(font=self._font)
+        tw = f.measure(self._text) if self._text else 0
+        th = f.metrics("linespace")
+        iw = self._image.width() if self._image else 0
+        ih = self._image.height() if self._image else 0
+        gap = 6 if (self._text and self._image) else 0
+        w = max(28, tw + iw + gap + self._padx * 2)
+        h = max(26, max(th, ih) + self._pady * 2)
+        return int(w), int(h), iw, gap
+
+    def _redraw(self):
+        self.delete("all")
+        w, h, iw, gap = self._measure()
+        super().configure(width=w, height=h)
+
+        fill = self._hover_bg if (self._hovered and self._state != "disabled") else self._bg_color
+        r = min(self._radius, h // 2)
+
+        if Image is not None:
+            S = 2
+            img = Image.new("RGBA", (w * S, h * S), (0, 0, 0, 0))
+            d = ImageDraw.Draw(img)
+            outline = self._border_color if self._border_color else None
+            d.rounded_rectangle(
+                [1, 1, w * S - 2, h * S - 2],
+                radius=r * S,
+                fill=fill,
+                outline=outline,
+                width=2 if outline else 0,
+            )
+            img = img.resize((w, h), Image.LANCZOS)
+            self._bg_photo = ImageTk.PhotoImage(img)
+            self.create_image(0, 0, image=self._bg_photo, anchor="nw")
+        else:
+            self.create_rectangle(0, 0, w, h, fill=fill, outline=self._border_color or fill)
+
+        cy = h // 2
+        if self._image and self._text:
+            f = tkfont.Font(font=self._font)
+            tw = f.measure(self._text)
+            total_w = iw + gap + tw
+            start_x = (w - total_w) // 2
+            self.create_image(start_x + iw // 2, cy, image=self._image, anchor="center")
+            self.create_text(start_x + iw + gap, cy, text=self._text, fill=self._fg_color, font=self._font, anchor="w")
+        elif self._image:
+            self.create_image(w // 2, cy, image=self._image, anchor="center")
+        elif self._text:
+            self.create_text(w // 2, cy, text=self._text, fill=self._fg_color, font=self._font, anchor="center")
+
+    def _on_enter(self, _e=None):
+        if self._state != "disabled":
+            self._hovered = True
+            self._redraw()
+
+    def _on_leave(self, _e=None):
+        self._hovered = False
+        self._redraw()
+
+    def _on_click(self, _e=None):
+        if self._state != "disabled" and self._command:
+            self._command()
+
+    def cget(self, key):
+        if key == "state":
+            return self._state
+        return super().cget(key)
+
+    def __getitem__(self, key):
+        return self.cget(key)
+
+    def configure(self, cnf=None, **kw):
+        if isinstance(cnf, dict):
+            kw.update(cnf)
+        redraw = False
+        if "text" in kw:
+            self._text = kw.pop("text")
+            redraw = True
+        if "image" in kw:
+            self._image = kw.pop("image")
+            redraw = True
+        if "command" in kw:
+            self._command = kw.pop("command")
+        if "bg" in kw:
+            self._bg_color = kw.pop("bg")
+            redraw = True
+        if "hover_bg" in kw:
+            self._hover_bg = kw.pop("hover_bg")
+            redraw = True
+        if "fg" in kw:
+            self._fg_color = kw.pop("fg")
+            redraw = True
+        if "border" in kw:
+            self._border_color = kw.pop("border")
+            redraw = True
+        if "state" in kw:
+            self._state = kw.pop("state")
+            super().configure(cursor="arrow" if self._state == "disabled" else "hand2")
+            redraw = True
+        if "parent_bg" in kw:
+            super().configure(bg=kw.pop("parent_bg"))
+        if kw:
+            super().configure(**kw)
+        if redraw:
+            self._redraw()
+
+    config = configure
+
+
+class PillDropdown(PillButton):
+    """Rounded pill dropdown using PillButton + tk.Menu."""
+
+    def __init__(
+        self,
+        master,
+        textvariable: tk.StringVar,
+        values: list,
+        command=None,
+        font=F_SMALL,
+        bg: str = CARD2,
+        hover_bg: str = HOVER,
+        fg: str = TEXT,
+        border: str = BORDER,
+        padx: int = 12,
+        pady: int = 5,
+        **kwargs,
+    ):
+        self._var = textvariable
+        self._values = list(values)
+        self._on_select = command
+        super().__init__(
+            master,
+            text=f"{self._var.get()}  ▾",
+            command=self._open_menu,
+            bg=bg,
+            hover_bg=hover_bg,
+            fg=fg,
+            border=border,
+            font=font,
+            padx=padx,
+            pady=pady,
+            **kwargs,
+        )
+        self._var.trace_add("write", lambda *_: self.config(text=f"{self._var.get()}  ▾"))
+
+    def _open_menu(self):
+        pop = tk.Toplevel(self)
+        pop.overrideredirect(True)
+        pop.configure(bg=CARD2)
+        wrap = tk.Frame(pop, bg=CARD2, highlightbackground=BORDER, highlightthickness=1, padx=4, pady=4)
+        wrap.pack(fill="both", expand=True)
+
+        def _pick(val):
+            pop.destroy()
+            self._var.set(val)
+            if self._on_select:
+                self._on_select()
+
+        for v in self._values:
+            lbl = tk.Label(
+                wrap, text=str(v), font=self._font, bg=CARD2, fg=TEXT,
+                anchor="w", padx=12, pady=5, cursor="hand2"
+            )
+            lbl.pack(fill="x")
+            lbl.bind("<Enter>", lambda _e, w=lbl: w.config(bg=ACCENT, fg="#ffffff"))
+            lbl.bind("<Leave>", lambda _e, w=lbl: w.config(bg=CARD2, fg=TEXT))
+            lbl.bind("<Button-1>", lambda _e, val=v: _pick(val))
+
+        x = self.winfo_rootx()
+        y = self.winfo_rooty() + self.winfo_height() + 4
+        pop.geometry(f"+{x}+{y}")
+        apply_rounded_window(pop, caption_hex=CARD2, text_hex=TEXT)
+        pop.focus_set()
+        pop.bind("<FocusOut>", lambda _e: pop.destroy() if pop.winfo_exists() else None)
+        pop.bind("<Escape>", lambda _e: pop.destroy() if pop.winfo_exists() else None)
+
+    def set_values(self, values: list):
+        self._values = list(values)
+
+
+def apply_rounded_window(win, caption_hex: str = SURFACE, text_hex: str = TEXT, dark_mode: bool = True):
+    """Apply Windows 11 native rounded corners and dark/light titlebar (DWM)."""
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+        win.update_idletasks()
+        hwnd = ctypes.windll.user32.GetParent(win.winfo_id()) or win.winfo_id()
+        dwm = ctypes.windll.dwmapi
+
+        # 1. Rounded corners (DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWCP_ROUND = 2)
+        dwm.DwmSetWindowAttribute(
+            hwnd, 33, ctypes.byref(ctypes.c_int(2)), ctypes.sizeof(ctypes.c_int)
+        )
+        # 2. Dark/Light mode titlebar (DWMWA_USE_IMMERSIVE_DARK_MODE = 20)
+        dwm.DwmSetWindowAttribute(
+            hwnd, 20, ctypes.byref(ctypes.c_int(1 if dark_mode else 0)), ctypes.sizeof(ctypes.c_int)
+        )
+        # 3. Custom caption & text color (DWMWA_CAPTION_COLOR = 35, DWMWA_TEXT_COLOR = 36)
+        def _to_colorref(hex_c: str) -> int:
+            c = hex_c.lstrip("#")
+            r, g, b = int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16)
+            return (b << 16) | (g << 8) | r
+
+        dwm.DwmSetWindowAttribute(
+            hwnd, 35, ctypes.byref(ctypes.c_int(_to_colorref(caption_hex))), ctypes.sizeof(ctypes.c_int)
+        )
+        dwm.DwmSetWindowAttribute(
+            hwnd, 36, ctypes.byref(ctypes.c_int(_to_colorref(text_hex))), ctypes.sizeof(ctypes.c_int)
+        )
+        # 4. Keep frameless window visible in Alt+Tab and Taskbar
+        GWL_EXSTYLE = -20
+        WS_EX_APPWINDOW = 0x00040000
+        WS_EX_TOOLWINDOW = 0x00000080
+        ex_style = ctypes.windll.user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
+        new_style = (ex_style & ~WS_EX_TOOLWINDOW) | WS_EX_APPWINDOW
+        if new_style != ex_style:
+            ctypes.windll.user32.SetWindowLongW(hwnd, GWL_EXSTYLE, new_style)
+            win.withdraw()
+            win.after(10, win.deiconify)
+    except Exception:
+        pass
