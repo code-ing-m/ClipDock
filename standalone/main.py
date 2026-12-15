@@ -2,7 +2,7 @@
 import urllib.request, json, io
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-CURRENT_VERSION = "v1.8.1"
+CURRENT_VERSION = "v1.8.2"
 
 I18N = {
     "ko": {
@@ -2239,7 +2239,13 @@ def apply_rounded_window(win, caption_hex: str = SURFACE, text_hex: str = TEXT, 
         dwm.DwmSetWindowAttribute(
             hwnd, 36, ctypes.byref(ctypes.c_int(_to_colorref(text_hex))), ctypes.sizeof(ctypes.c_int)
         )
-        # 4. Keep frameless window visible in Alt+Tab and Taskbar
+        # 4. Keep frameless window visible in Alt+Tab, Taskbar, and enable smooth DWM minimize animation
+        GWL_STYLE = -16
+        WS_MINIMIZEBOX = 0x00020000
+        WS_SYSMENU = 0x00080000
+        style = ctypes.windll.user32.GetWindowLongW(hwnd, GWL_STYLE)
+        ctypes.windll.user32.SetWindowLongW(hwnd, GWL_STYLE, style | WS_MINIMIZEBOX | WS_SYSMENU)
+
         GWL_EXSTYLE = -20
         WS_EX_APPWINDOW = 0x00040000
         WS_EX_TOOLWINDOW = 0x00000080
@@ -2355,6 +2361,7 @@ class YouTubeDownloaderApp:
         self._is_maximized = False
         self._restore_geom = None
         self.root.bind("<Map>", self._on_root_map, add="+")
+        self._init_frameless_resize()
         self.root.option_add("*TCombobox*Listbox.font", F_SMALL)
 
         try:
@@ -2889,7 +2896,7 @@ class YouTubeDownloaderApp:
             return b
 
         _win_btn("✕", lambda: on_closing(self, self.root), hover_bg=RED, hover_fg="#ffffff")
-        _win_btn("□", self._toggle_maximize)
+        self._max_btn = _win_btn("□", self._toggle_maximize)
         _win_btn("—", self._minimize_window)
 
         # 상단 액센트 바 (슬림 2px)
@@ -3198,6 +3205,86 @@ class YouTubeDownloaderApp:
         self.log_box.tag_config("warn", foreground=AMBER)
         self.log_box.tag_config("err", foreground=RED)
 
+    def _init_frameless_resize(self):
+        self._resize_edge = ""
+        self._resize_data = None
+        M = 6
+
+        def _hit_test(e):
+            if getattr(self, "_is_maximized", False):
+                return ""
+            rx, ry = self.root.winfo_rootx(), self.root.winfo_rooty()
+            rw, rh = self.root.winfo_width(), self.root.winfo_height()
+            x, y = e.x_root - rx, e.y_root - ry
+            left = x <= M
+            right = x >= rw - M
+            top = y <= M
+            bottom = y >= rh - M
+            edge = ""
+            if top:
+                edge += "n"
+            elif bottom:
+                edge += "s"
+            if left:
+                edge += "w"
+            elif right:
+                edge += "e"
+            return edge
+
+        _CURSORS = {
+            "n": "size_ns", "s": "size_ns",
+            "w": "size_we", "e": "size_we",
+            "nw": "size_nw_se", "se": "size_nw_se",
+            "ne": "size_ne_sw", "sw": "size_ne_sw",
+        }
+
+        def _on_motion(e):
+            if self._resize_data is not None:
+                return
+            edge = _hit_test(e)
+            self.root.config(cursor=_CURSORS.get(edge, ""))
+
+        def _on_press(e):
+            edge = _hit_test(e)
+            if edge:
+                self._resize_edge = edge
+                self._resize_data = (
+                    e.x_root, e.y_root,
+                    self.root.winfo_width(), self.root.winfo_height(),
+                    self.root.winfo_x(), self.root.winfo_y(),
+                )
+                return "break"
+
+        def _on_drag(e):
+            if not self._resize_data:
+                return
+            sx, sy, sw, sh, rx, ry = self._resize_data
+            dx, dy = e.x_root - sx, e.y_root - sy
+            nw, nh, nx, ny = sw, sh, rx, ry
+            min_w, min_h = 860, 560
+            edge = self._resize_edge
+            if "e" in edge:
+                nw = max(min_w, sw + dx)
+            if "s" in edge:
+                nh = max(min_h, sh + dy)
+            if "w" in edge:
+                nw = max(min_w, sw - dx)
+                nx = rx + (sw - nw)
+            if "n" in edge:
+                nh = max(min_h, sh - dy)
+                ny = ry + (sh - nh)
+            self.root.geometry(f"{nw}x{nh}+{nx}+{ny}")
+            return "break"
+
+        def _on_release(_e):
+            self._resize_data = None
+            self._resize_edge = ""
+
+        self.root.bind("<Motion>", _on_motion, add="+")
+        self.root.bind("<ButtonPress-1>", _on_press, add="+")
+        self.root.bind("<B1-Motion>", _on_drag, add="+")
+        self.root.bind("<ButtonRelease-1>", _on_release, add="+")
+
     def _minimize_window(self):
         if sys.platform == "win32":
             try:
@@ -3225,6 +3312,8 @@ class YouTubeDownloaderApp:
             sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
             self.root.geometry(f"{sw}x{sh - 40}+0+0")
             self._is_maximized = True
+        if hasattr(self, "_max_btn") and self._max_btn.winfo_exists():
+            self._max_btn.config(text="❐" if self._is_maximized else "□")
 
     def _open_settings(self):
         existing = getattr(self, "_settings_overlay", None)

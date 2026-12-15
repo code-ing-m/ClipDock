@@ -62,6 +62,7 @@ class YouTubeDownloaderApp:
         self._is_maximized = False
         self._restore_geom = None
         self.root.bind("<Map>", self._on_root_map, add="+")
+        self._init_frameless_resize()
         self.root.option_add("*TCombobox*Listbox.font", F_SMALL)
 
         try:
@@ -596,7 +597,7 @@ class YouTubeDownloaderApp:
             return b
 
         _win_btn("✕", lambda: on_closing(self, self.root), hover_bg=RED, hover_fg="#ffffff")
-        _win_btn("□", self._toggle_maximize)
+        self._max_btn = _win_btn("□", self._toggle_maximize)
         _win_btn("—", self._minimize_window)
 
         # 상단 액센트 바 (슬림 2px)
@@ -896,6 +897,86 @@ class YouTubeDownloaderApp:
         self.log_box.tag_config("warn", foreground=AMBER)
         self.log_box.tag_config("err", foreground=RED)
 
+    def _init_frameless_resize(self):
+        self._resize_edge = ""
+        self._resize_data = None
+        M = 6
+
+        def _hit_test(e):
+            if getattr(self, "_is_maximized", False):
+                return ""
+            rx, ry = self.root.winfo_rootx(), self.root.winfo_rooty()
+            rw, rh = self.root.winfo_width(), self.root.winfo_height()
+            x, y = e.x_root - rx, e.y_root - ry
+            left = x <= M
+            right = x >= rw - M
+            top = y <= M
+            bottom = y >= rh - M
+            edge = ""
+            if top:
+                edge += "n"
+            elif bottom:
+                edge += "s"
+            if left:
+                edge += "w"
+            elif right:
+                edge += "e"
+            return edge
+
+        _CURSORS = {
+            "n": "size_ns", "s": "size_ns",
+            "w": "size_we", "e": "size_we",
+            "nw": "size_nw_se", "se": "size_nw_se",
+            "ne": "size_ne_sw", "sw": "size_ne_sw",
+        }
+
+        def _on_motion(e):
+            if self._resize_data is not None:
+                return
+            edge = _hit_test(e)
+            self.root.config(cursor=_CURSORS.get(edge, ""))
+
+        def _on_press(e):
+            edge = _hit_test(e)
+            if edge:
+                self._resize_edge = edge
+                self._resize_data = (
+                    e.x_root, e.y_root,
+                    self.root.winfo_width(), self.root.winfo_height(),
+                    self.root.winfo_x(), self.root.winfo_y(),
+                )
+                return "break"
+
+        def _on_drag(e):
+            if not self._resize_data:
+                return
+            sx, sy, sw, sh, rx, ry = self._resize_data
+            dx, dy = e.x_root - sx, e.y_root - sy
+            nw, nh, nx, ny = sw, sh, rx, ry
+            min_w, min_h = 860, 560
+            edge = self._resize_edge
+            if "e" in edge:
+                nw = max(min_w, sw + dx)
+            if "s" in edge:
+                nh = max(min_h, sh + dy)
+            if "w" in edge:
+                nw = max(min_w, sw - dx)
+                nx = rx + (sw - nw)
+            if "n" in edge:
+                nh = max(min_h, sh - dy)
+                ny = ry + (sh - nh)
+            self.root.geometry(f"{nw}x{nh}+{nx}+{ny}")
+            return "break"
+
+        def _on_release(_e):
+            self._resize_data = None
+            self._resize_edge = ""
+
+        self.root.bind("<Motion>", _on_motion, add="+")
+        self.root.bind("<ButtonPress-1>", _on_press, add="+")
+        self.root.bind("<B1-Motion>", _on_drag, add="+")
+        self.root.bind("<ButtonRelease-1>", _on_release, add="+")
+
     def _minimize_window(self):
         if sys.platform == "win32":
             try:
@@ -923,8 +1004,10 @@ class YouTubeDownloaderApp:
             sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
             self.root.geometry(f"{sw}x{sh - 40}+0+0")
             self._is_maximized = True
+        if hasattr(self, "_max_btn") and self._max_btn.winfo_exists():
+            self._max_btn.config(text="❐" if self._is_maximized else "□")
 
-    def _open_settings(self):
+    def _open_settings(self, animate: bool = True):
         existing = getattr(self, "_settings_overlay", None)
         if existing is not None and existing.winfo_exists():
             existing.destroy()
@@ -962,19 +1045,20 @@ class YouTubeDownloaderApp:
 
         W, H, R = 740, 530, 16
         modal_wrap = tk.Canvas(overlay, width=W, height=H, bg="#050609", highlightthickness=0, bd=0)
-        modal_wrap.place(relx=0.5, rely=0.56, anchor="center")
+        modal_wrap.place(relx=0.5, rely=0.56 if animate else 0.5, anchor="center")
         modal_wrap.bind("<Button-1>", lambda e: "break")
 
-        def _anim_up(step=0):
-            if not modal_wrap.winfo_exists():
-                return
-            t = min(1.0, step / 8.0)
-            ease = 1.0 - (1.0 - t) ** 3
-            modal_wrap.place_configure(rely=0.56 - 0.06 * ease)
-            if step < 8:
-                self.root.after(12, lambda: _anim_up(step + 1))
+        if animate:
+            def _anim_up(step=0):
+                if not modal_wrap.winfo_exists():
+                    return
+                t = min(1.0, step / 8.0)
+                ease = 1.0 - (1.0 - t) ** 3
+                modal_wrap.place_configure(rely=0.56 - 0.06 * ease)
+                if step < 8:
+                    self.root.after(12, lambda: _anim_up(step + 1))
 
-        self.root.after(10, _anim_up)
+            self.root.after(10, _anim_up)
 
         if Image is not None:
             S = 2
@@ -2394,12 +2478,19 @@ class YouTubeDownloaderApp:
                 except Exception:
                     pass
             if self.cfg_notify_done.get():
-                first_file = ""
-                for it in items:
-                    if it.get("files"):
-                        first_file = it["files"][0]
-                        break
-                self._send_windows_toast(self._tr("toast_done_title"), self._tr("toast_done_msg").format(n=len(items)), first_file)
+                err_cnt = sum(1 for it in items if it.get("state") == "err")
+                ok_cnt = len(items) - err_cnt
+                if err_cnt > 0 and ok_cnt == 0:
+                    self._send_windows_toast("ClipDock 다운로드 실패", f"{err_cnt}개 항목 다운로드에 실패했습니다.")
+                elif err_cnt > 0:
+                    self._send_windows_toast("ClipDock 다운로드 일부 실패", f"완료 {ok_cnt}개 / 실패 {err_cnt}개")
+                else:
+                    first_file = ""
+                    for it in items:
+                        if it.get("files"):
+                            first_file = it["files"][0]
+                            break
+                    self._send_windows_toast(self._tr("toast_done_title"), self._tr("toast_done_msg").format(n=len(items)), first_file)
 
         except Exception as ex:
             err = re.sub(r'\x1b\[[0-9;]*m', '', str(ex))
@@ -2409,6 +2500,8 @@ class YouTubeDownloaderApp:
             else:
                 self._log(f"오류: {err}", "err")
                 self.root.after(0, lambda: self._set_status(self._tr("status_error"), RED))
+                if self.cfg_notify_done.get():
+                    self._send_windows_toast("ClipDock 다운로드 실패", err[:120] or "다운로드 중 오류가 발생했습니다.")
         finally:
             self.is_running = False
             self.is_paused = False

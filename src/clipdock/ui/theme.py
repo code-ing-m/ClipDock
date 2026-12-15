@@ -342,12 +342,14 @@ class RoundedColorPicker(tk.Toplevel):
         self._sv_canvas.pack(pady=(0, 8))
         self._sv_canvas.bind("<Button-1>", self._on_sv)
         self._sv_canvas.bind("<B1-Motion>", self._on_sv)
+        self._sv_canvas.bind("<ButtonRelease-1>", self._on_release)
 
         self._hue_w, self._hue_h = 210, 20
         self._hue_canvas = tk.Canvas(wrap, width=self._hue_w, height=self._hue_h, bg=CARD, highlightthickness=0, cursor="hand2")
         self._hue_canvas.pack()
         self._hue_canvas.bind("<Button-1>", self._on_hue)
         self._hue_canvas.bind("<B1-Motion>", self._on_hue)
+        self._hue_canvas.bind("<ButtonRelease-1>", self._on_release)
 
         self._draw_hue()
         self._draw_sv()
@@ -408,13 +410,13 @@ class RoundedColorPicker(tk.Toplevel):
         self._h = max(0.0, min(1.0, e.x / max(1, self._hue_w - 1)))
         self._draw_hue()
         self._draw_sv()
-        if self._on_pick:
-            self._on_pick(self._current_hex())
 
     def _on_sv(self, e):
         self._s = max(0.0, min(1.0, e.x / max(1, self._sv_w - 1)))
         self._v = max(0.0, min(1.0, 1.0 - e.y / max(1, self._sv_h - 1)))
         self._draw_sv()
+
+    def _on_release(self, _e=None):
         if self._on_pick:
             self._on_pick(self._current_hex())
 
@@ -449,7 +451,13 @@ def apply_rounded_window(win, caption_hex: str = SURFACE, text_hex: str = TEXT, 
         dwm.DwmSetWindowAttribute(
             hwnd, 36, ctypes.byref(ctypes.c_int(_to_colorref(text_hex))), ctypes.sizeof(ctypes.c_int)
         )
-        # 4. Keep frameless window visible in Alt+Tab and Taskbar
+        # 4. Keep frameless window visible in Alt+Tab, Taskbar, and enable smooth DWM minimize animation
+        GWL_STYLE = -16
+        WS_MINIMIZEBOX = 0x00020000
+        WS_SYSMENU = 0x00080000
+        style = ctypes.windll.user32.GetWindowLongW(hwnd, GWL_STYLE)
+        ctypes.windll.user32.SetWindowLongW(hwnd, GWL_STYLE, style | WS_MINIMIZEBOX | WS_SYSMENU)
+
         GWL_EXSTYLE = -20
         WS_EX_APPWINDOW = 0x00040000
         WS_EX_TOOLWINDOW = 0x00000080
