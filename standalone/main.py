@@ -2,7 +2,7 @@
 import urllib.request, json, io
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-CURRENT_VERSION = "v1.8.2"
+CURRENT_VERSION = "v1.8.3"
 
 I18N = {
     "ko": {
@@ -2887,17 +2887,34 @@ class YouTubeDownloaderApp:
             w.bind("<B1-Motion>", _do_move)
             w.bind("<Double-Button-1>", lambda _e: self._toggle_maximize())
 
-        def _win_btn(txt, cmd, hover_bg=HOVER, hover_fg=TEXT):
-            b = tk.Label(titlebar, text=txt, font=F_SMALL, bg=SURFACE, fg=TEXT2, width=4, cursor="hand2")
-            b.pack(side="right", fill="y")
-            b.bind("<Enter>", lambda _e: b.config(bg=hover_bg, fg=hover_fg))
-            b.bind("<Leave>", lambda _e: b.config(bg=SURFACE, fg=TEXT2))
-            b.bind("<Button-1>", lambda _e: cmd())
-            return b
+        def _draw_win_icon(cv, kind, color):
+            cv.delete("all")
+            cx, cy = 22, 17
+            if kind == "min":
+                cv.create_line(cx - 5, cy, cx + 6, cy, fill=color, width=1)
+            elif kind == "max":
+                cv.create_rectangle(cx - 4, cy - 4, cx + 5, cy + 5, outline=color, width=1)
+            elif kind == "restore":
+                cv.create_line(cx - 2, cy - 5, cx + 5, cy - 5, cx + 5, cy + 2, fill=color, width=1)
+                cv.create_rectangle(cx - 5, cy - 2, cx + 2, cy + 5, outline=color, width=1)
+            elif kind == "close":
+                cv.create_line(cx - 4, cy - 4, cx + 5, cy + 5, fill=color, width=1)
+                cv.create_line(cx + 4, cy - 4, cx - 5, cy + 5, fill=color, width=1)
 
-        _win_btn("✕", lambda: on_closing(self, self.root), hover_bg=RED, hover_fg="#ffffff")
-        self._max_btn = _win_btn("□", self._toggle_maximize)
-        _win_btn("—", self._minimize_window)
+        def _win_btn(kind, cmd, hover_bg=HOVER, hover_fg=TEXT):
+            cv = tk.Canvas(titlebar, width=44, height=34, bg=SURFACE, highlightthickness=0, bd=0, cursor="hand2")
+            cv._kind = kind
+            cv.pack(side="right", fill="y")
+            _draw_win_icon(cv, kind, TEXT2)
+            cv.bind("<Enter>", lambda _e: (cv.config(bg=hover_bg), _draw_win_icon(cv, cv._kind, hover_fg)))
+            cv.bind("<Leave>", lambda _e: (cv.config(bg=SURFACE), _draw_win_icon(cv, cv._kind, TEXT2)))
+            cv.bind("<Button-1>", lambda _e: cmd())
+            return cv
+
+        self._draw_win_icon = _draw_win_icon
+        _win_btn("close", lambda: on_closing(self, self.root), hover_bg=RED, hover_fg="#ffffff")
+        self._max_btn = _win_btn("max", self._toggle_maximize)
+        _win_btn("min", self._minimize_window)
 
         # 상단 액센트 바 (슬림 2px)
         tk.Frame(outer, bg=ACCENT, height=2).pack(fill="x")
@@ -3255,6 +3272,15 @@ class YouTubeDownloaderApp:
                 )
                 return "break"
 
+        self._resize_pending = False
+        self._resize_target_geom = None
+
+        def _apply_resize():
+            self._resize_pending = False
+            if self._resize_target_geom:
+                self.root.geometry(self._resize_target_geom)
+                self._resize_target_geom = None
+
         def _on_drag(e):
             if not self._resize_data:
                 return
@@ -3273,10 +3299,17 @@ class YouTubeDownloaderApp:
             if "n" in edge:
                 nh = max(min_h, sh - dy)
                 ny = ry + (sh - nh)
-            self.root.geometry(f"{nw}x{nh}+{nx}+{ny}")
+            self._resize_target_geom = f"{nw}x{nh}+{nx}+{ny}"
+            if not self._resize_pending:
+                self._resize_pending = True
+                self.root.after(16, _apply_resize)
             return "break"
 
         def _on_release(_e):
+            if self._resize_target_geom:
+                self.root.geometry(self._resize_target_geom)
+                self._resize_target_geom = None
+            self._resize_pending = False
             self._resize_data = None
             self._resize_edge = ""
 
@@ -3313,7 +3346,8 @@ class YouTubeDownloaderApp:
             self.root.geometry(f"{sw}x{sh - 40}+0+0")
             self._is_maximized = True
         if hasattr(self, "_max_btn") and self._max_btn.winfo_exists():
-            self._max_btn.config(text="❐" if self._is_maximized else "□")
+            self._max_btn._kind = "restore" if self._is_maximized else "max"
+            self._draw_win_icon(self._max_btn, self._max_btn._kind, TEXT2)
 
     def _open_settings(self):
         existing = getattr(self, "_settings_overlay", None)
@@ -3534,14 +3568,14 @@ class YouTubeDownloaderApp:
         PillButton(
             c_btns, text=self._tr("btn_reset"), font=F_SMALL, bg=CARD2, hover_bg=HOVER, fg=TEXT2,
             border=BORDER, padx=12, pady=6,
-            command=lambda: (self.cfg_accent.set("#7c3aed"), self._save_config(), self._switch_theme_live(win))
+            command=lambda: (self.cfg_accent.set("#7c3aed"), self._save_config(), self._apply_accent_live())
         ).pack(side="right", padx=(8, 0))
         def pick_color():
             col = colorchooser.askcolor(color=self.cfg_accent.get(), title=self._tr("color_picker_title"), parent=win)
             if col and col[1]:
                 self.cfg_accent.set(col[1])
                 self._save_config()
-                self._switch_theme_live(win)
+                self._apply_accent_live()
         PillButton(
             c_btns, text=self._tr("btn_choose_color"), font=F_SMALL, bg=ACCENT, hover_bg=ACCENT2, fg=_contrast_fg(ACCENT),
             padx=14, pady=6, command=pick_color
@@ -3763,6 +3797,35 @@ class YouTubeDownloaderApp:
         ).pack(side="left", expand=True, fill="x", padx=(4, 0))
 
         show_page("general")
+
+    def _apply_accent_live(self):
+        old_accent = ACCENT
+        self._apply_palette()
+        new_fg = _contrast_fg(ACCENT)
+
+        def _walk(widget):
+            for w in widget.winfo_children():
+                if isinstance(w, PillButton) and getattr(w, "_bg", None) == old_accent:
+                    w._bg = ACCENT
+                    w._hover_bg = ACCENT2
+                    w._fg = new_fg
+                    w._redraw()
+                elif isinstance(w, tk.Label):
+                    try:
+                        if w.cget("fg") == old_accent:
+                            w.config(fg=ACCENT)
+                    except tk.TclError:
+                        pass
+                elif isinstance(w, tk.Frame):
+                    try:
+                        if w.cget("bg") == old_accent:
+                            w.config(bg=ACCENT)
+                    except tk.TclError:
+                        pass
+                _walk(w)
+
+        _walk(self.root)
+        self._set_status(self._tr("status_theme_changed"), GREEN)
 
     def _switch_theme_live(self, settings_win=None):
         apply_rounded_window(self.root, caption_hex=SURFACE, text_hex=TEXT, dark_mode=not self.cfg_light_mode.get())
