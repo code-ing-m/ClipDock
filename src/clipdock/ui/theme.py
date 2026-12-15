@@ -1,3 +1,4 @@
+import colorsys
 import math
 import sys
 import tkinter as tk
@@ -320,6 +321,102 @@ class PillDropdown(PillButton):
 
     def set_values(self, values: list):
         self._values = list(values)
+
+
+class RoundedColorPicker(tk.Toplevel):
+    """Sleek HSV rounded color picker popup."""
+
+    def __init__(self, master, initial_hex: str = ACCENT, on_pick=None):
+        super().__init__(master)
+        self.overrideredirect(True)
+        self.configure(bg=CARD)
+        self._on_pick = on_pick
+        self._h, self._s, self._v = self._hex_to_hsv(initial_hex)
+
+        W, H = 228, 196
+        wrap = tk.Frame(self, bg=CARD, highlightbackground=BORDER, highlightthickness=1, padx=8, pady=8)
+        wrap.pack(fill="both", expand=True)
+
+        self._sv_w, self._sv_h = 210, 146
+        self._sv_canvas = tk.Canvas(wrap, width=self._sv_w, height=self._sv_h, bg=CARD, highlightthickness=0, cursor="crosshair")
+        self._sv_canvas.pack(pady=(0, 8))
+        self._sv_canvas.bind("<Button-1>", self._on_sv)
+        self._sv_canvas.bind("<B1-Motion>", self._on_sv)
+
+        self._hue_w, self._hue_h = 210, 20
+        self._hue_canvas = tk.Canvas(wrap, width=self._hue_w, height=self._hue_h, bg=CARD, highlightthickness=0, cursor="hand2")
+        self._hue_canvas.pack()
+        self._hue_canvas.bind("<Button-1>", self._on_hue)
+        self._hue_canvas.bind("<B1-Motion>", self._on_hue)
+
+        self._draw_hue()
+        self._draw_sv()
+
+        self.update_idletasks()
+        apply_rounded_window(self, caption_hex=CARD, text_hex=TEXT)
+        self.focus_set()
+        self.bind("<FocusOut>", lambda _e: self.destroy() if self.winfo_exists() else None)
+        self.bind("<Escape>", lambda _e: self.destroy() if self.winfo_exists() else None)
+
+    @staticmethod
+    def _hex_to_hsv(hx: str):
+        c = (hx or "").lstrip("#")
+        if len(c) != 6:
+            return 0.72, 0.75, 0.95
+        r, g, b = int(c[0:2], 16) / 255.0, int(c[2:4], 16) / 255.0, int(c[4:6], 16) / 255.0
+        return colorsys.rgb_to_hsv(r, g, b)
+
+    def _current_hex(self) -> str:
+        r, g, b = colorsys.hsv_to_rgb(self._h, self._s, self._v)
+        return f"#{int(r * 255):02x}{int(g * 255):02x}{int(b * 255):02x}"
+
+    def _draw_hue(self):
+        if Image is None:
+            return
+        img = Image.new("RGB", (self._hue_w, self._hue_h))
+        px = img.load()
+        for x in range(self._hue_w):
+            r, g, b = colorsys.hsv_to_rgb(x / max(1, self._hue_w - 1), 1.0, 1.0)
+            col = (int(r * 255), int(g * 255), int(b * 255))
+            for y in range(self._hue_h):
+                px[x, y] = col
+        self._hue_photo = ImageTk.PhotoImage(img)
+        self._hue_canvas.delete("all")
+        self._hue_canvas.create_image(0, 0, image=self._hue_photo, anchor="nw")
+        kx = int(self._h * (self._hue_w - 1))
+        self._hue_canvas.create_oval(kx - 7, 3, kx + 7, self._hue_h - 3, outline="#ffffff", width=2)
+
+    def _draw_sv(self):
+        if Image is None:
+            return
+        img = Image.new("RGB", (self._sv_w, self._sv_h))
+        px = img.load()
+        for y in range(self._sv_h):
+            v = 1.0 - y / max(1, self._sv_h - 1)
+            for x in range(self._sv_w):
+                s = x / max(1, self._sv_w - 1)
+                r, g, b = colorsys.hsv_to_rgb(self._h, s, v)
+                px[x, y] = (int(r * 255), int(g * 255), int(b * 255))
+        self._sv_photo = ImageTk.PhotoImage(img)
+        self._sv_canvas.delete("all")
+        self._sv_canvas.create_image(0, 0, image=self._sv_photo, anchor="nw")
+        kx = int(self._s * (self._sv_w - 1))
+        ky = int((1.0 - self._v) * (self._sv_h - 1))
+        self._sv_canvas.create_oval(kx - 6, ky - 6, kx + 6, ky + 6, outline="#ffffff", width=2)
+
+    def _on_hue(self, e):
+        self._h = max(0.0, min(1.0, e.x / max(1, self._hue_w - 1)))
+        self._draw_hue()
+        self._draw_sv()
+        if self._on_pick:
+            self._on_pick(self._current_hex())
+
+    def _on_sv(self, e):
+        self._s = max(0.0, min(1.0, e.x / max(1, self._sv_w - 1)))
+        self._v = max(0.0, min(1.0, 1.0 - e.y / max(1, self._sv_h - 1)))
+        self._draw_sv()
+        if self._on_pick:
+            self._on_pick(self._current_hex())
 
 
 def apply_rounded_window(win, caption_hex: str = SURFACE, text_hex: str = TEXT, dark_mode: bool = True):

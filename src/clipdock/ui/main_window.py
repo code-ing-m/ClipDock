@@ -32,6 +32,7 @@ from clipdock.ui.theme import (
     create_icon as _create_icon,
     PillButton,
     PillDropdown,
+    RoundedColorPicker,
     apply_rounded_window,
 )
 
@@ -763,11 +764,20 @@ class YouTubeDownloaderApp:
         self.search_var = tk.StringVar()
         self.search_var.trace_add("write", lambda *_: self._refresh_list_visibility())
         tk.Label(action_bar, text=self._tr("search"), font=F_TINY, bg=BG, fg=TEXT2).pack(side="left", padx=(0, 6))
+        search_wrap = tk.Canvas(action_bar, width=210, height=28, bg=BG, highlightthickness=0, bd=0)
+        search_wrap.pack(side="left", padx=(0, 8))
+        if Image is not None:
+            S = 2
+            s_img = Image.new("RGBA", (210 * S, 28 * S), (0, 0, 0, 0))
+            sd = ImageDraw.Draw(s_img)
+            sd.rounded_rectangle([1, 1, 210 * S - 2, 28 * S - 2], radius=14 * S, fill=INPUT, outline=BORDER, width=2)
+            self._search_bg_photo = ImageTk.PhotoImage(s_img.resize((210, 28), Image.LANCZOS))
+            search_wrap.create_image(0, 0, image=self._search_bg_photo, anchor="nw")
         self.search_entry = tk.Entry(
-            action_bar, textvariable=self.search_var, font=F_SMALL,
+            search_wrap, textvariable=self.search_var, font=F_SMALL,
             bg=INPUT, fg=TEXT, insertbackground=TEXT, relief="flat",
-            highlightbackground=BORDER, highlightthickness=1, width=24)
-        self.search_entry.pack(side="left", padx=(0, 8), ipady=2)
+            highlightthickness=0, bd=0, width=22)
+        search_wrap.create_window(12, 14, window=self.search_entry, anchor="w", width=186)
         self.search_entry.bind("<Escape>", lambda e: self.root.focus_set())
         self.root.bind("<Button-1>", lambda e: (
             self.root.focus_set()
@@ -1136,11 +1146,14 @@ class YouTubeDownloaderApp:
             command=lambda: (self.cfg_accent.set("#7c3aed"), self._save_config(), self._switch_theme_live(win))
         ).pack(side="right", padx=(8, 0))
         def pick_color():
-            col = colorchooser.askcolor(color=self.cfg_accent.get(), title=self._tr("color_picker_title"), parent=win)
-            if col and col[1]:
-                self.cfg_accent.set(col[1])
+            def _apply_col(hex_col):
+                self.cfg_accent.set(hex_col)
                 self._save_config()
                 self._switch_theme_live(win)
+            picker = RoundedColorPicker(win, initial_hex=self.cfg_accent.get(), on_pick=_apply_col)
+            px = c_btns.winfo_rootx()
+            py = c_btns.winfo_rooty() + c_btns.winfo_height() + 6
+            picker.geometry(f"+{px}+{py}")
         PillButton(
             c_btns, text=self._tr("btn_choose_color"), font=F_SMALL, bg=ACCENT, hover_bg=ACCENT2, fg=_contrast_fg(ACCENT),
             padx=14, pady=6, command=pick_color
