@@ -2,7 +2,7 @@
 import urllib.request, json, io
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-CURRENT_VERSION = "v1.7.9"
+CURRENT_VERSION = "v1.7.10"
 
 I18N = {
     "ko": {
@@ -16,6 +16,11 @@ I18N = {
         "tab_all": "전체", "tab_video": "동영상", "tab_audio": "오디오",
         "tab_active": "진행 중", "tab_done": "완료", "tab_err": "실패",
         "pause": " 일시 중지", "cancel": " 취소", "clear_all": "전체 삭제",
+        "clear_list_only": "목록만 전체 비우기", "clear_list_and_files": "목록 + 저장된 파일 모두 삭제",
+        "tab_shortcuts": "단축키", "shortcuts_title": "키보드 단축키",
+        "sc_paste": "클립보드 링크 바로 다운로드", "sc_search": "다운로드 목록 검색",
+        "sc_url_bar": "URL 직접 입력 바 열기/닫기", "sc_settings": "설정 창 열기",
+        "btn_backup": "백업", "btn_restore": "복원",
         "search": "검색", "retry_failed": "실패 재시도", "clear_done": "완료 정리",
         "log_title": "실행 로그", "save_prefix": "저장: ",
         "settings_title": "ClipDock 설정",
@@ -167,6 +172,11 @@ I18N = {
         "tab_all": "All", "tab_video": "Video", "tab_audio": "Audio",
         "tab_active": "Active", "tab_done": "Done", "tab_err": "Failed",
         "pause": " Pause", "cancel": " Cancel", "clear_all": "Clear All",
+        "clear_list_only": "Clear list only", "clear_list_and_files": "Clear list + delete saved files",
+        "tab_shortcuts": "Shortcuts", "shortcuts_title": "Keyboard Shortcuts",
+        "sc_paste": "Paste & download clipboard link", "sc_search": "Search download list",
+        "sc_url_bar": "Toggle direct URL bar", "sc_settings": "Open settings",
+        "btn_backup": "Backup", "btn_restore": "Restore",
         "search": "Search", "retry_failed": "Retry Failed", "clear_done": "Clear Done",
         "log_title": "Execution Log", "save_prefix": "Save: ",
         "settings_title": "ClipDock Settings",
@@ -318,6 +328,11 @@ I18N = {
         "tab_all": "すべて", "tab_video": "動画", "tab_audio": "音声",
         "tab_active": "進行中", "tab_done": "完了", "tab_err": "失敗",
         "pause": " 一時停止", "cancel": " キャンセル", "clear_all": "すべて削除",
+        "clear_list_only": "リストのみ空にする", "clear_list_and_files": "リスト＋保存ファイルをすべて削除",
+        "tab_shortcuts": "ショートカット", "shortcuts_title": "キーボードショートカット",
+        "sc_paste": "クリップボードのリンクをすぐダウンロード", "sc_search": "ダウンロード一覧を検索",
+        "sc_url_bar": "URL直接入力バーを開閉", "sc_settings": "設定を開く",
+        "btn_backup": "バックアップ", "btn_restore": "復元",
         "search": "検索", "retry_failed": "失敗を再試行", "clear_done": "完了を整理",
         "log_title": "実行ログ", "save_prefix": "保存先: ",
         "settings_title": "ClipDock 設定",
@@ -470,6 +485,11 @@ I18N = {
         "tab_all": "全部", "tab_video": "视频", "tab_audio": "音频",
         "tab_active": "进行中", "tab_done": "已完成", "tab_err": "失败",
         "pause": " 暂停", "cancel": " 取消", "clear_all": "全部删除",
+        "clear_list_only": "仅清空列表", "clear_list_and_files": "清空列表 + 删除已保存文件",
+        "tab_shortcuts": "快捷键", "shortcuts_title": "键盘快捷键",
+        "sc_paste": "立即下载剪贴板链接", "sc_search": "搜索下载列表",
+        "sc_url_bar": "打开/关闭 URL 输入栏", "sc_settings": "打开设置",
+        "btn_backup": "备份", "btn_restore": "恢复",
         "search": "搜索", "retry_failed": "重试失败项", "clear_done": "清理已完成",
         "log_title": "运行日志", "save_prefix": "保存至: ",
         "settings_title": "ClipDock 设置",
@@ -1984,6 +2004,42 @@ def _create_icon(kind: str, color: str = TEXT, size: int = 16):
     return ImageTk.PhotoImage(img)
 
 
+def _contrast_fg(hex_color: str) -> str:
+    """Return #ffffff or #111827 depending on background luminance."""
+    c = (hex_color or "").lstrip("#")
+    if len(c) != 6:
+        return "#ffffff"
+    try:
+        r, g, b = int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16)
+        lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
+        return "#111827" if lum > 0.6 else "#ffffff"
+    except ValueError:
+        return "#ffffff"
+
+
+def export_config(config_path: str, backup_path: str) -> None:
+    """Export configuration JSON to a backup file."""
+    if not os.path.isfile(config_path):
+        raise FileNotFoundError(f"Config file not found: {config_path}")
+    parent = os.path.dirname(backup_path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    shutil.copy2(config_path, backup_path)
+
+
+def import_config(backup_path: str, config_path: str) -> dict:
+    """Validate and restore configuration JSON from a backup file."""
+    with open(backup_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    if not isinstance(data, dict):
+        raise ValueError("Invalid config backup: expected a JSON object.")
+    parent = os.path.dirname(config_path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    shutil.copy2(backup_path, config_path)
+    return data
+
+
 class YouTubeDownloaderApp:
     def __init__(self, root: tk.Tk):
         self.root = root
@@ -2727,6 +2783,30 @@ class YouTubeDownloaderApp:
         log_inner.pack(fill="both", expand=True)
         self._ui_log(log_inner)
 
+        # 키보드 단축키 바인딩
+        self.root.bind("<Control-f>", lambda _e: self._focus_search())
+        self.root.bind("<Control-s>", lambda _e: self._open_settings())
+        self.root.bind("<Control-comma>", lambda _e: self._open_settings())
+        self.root.bind("<Control-l>", lambda _e: self._toggle_url_bar())
+
+    def _focus_search(self):
+        if hasattr(self, "search_entry"):
+            self.search_entry.focus_set()
+            self.search_entry.select_range(0, "end")
+
+    def _filter_items(self, *_args):
+        q = self.search_var.get().strip().lower() if hasattr(self, "search_var") else ""
+        for it in getattr(self, "_items", []):
+            card = it.get("card")
+            if not card:
+                continue
+            title = it["title"].cget("text").lower() if it.get("title") else ""
+            url = (it.get("url") or "").lower()
+            if not q or q in title or q in url:
+                card.pack(fill="x", pady=(0, 8))
+            else:
+                card.pack_forget()
+
     def _ui_log(self, f):
         hdr = tk.Frame(f, bg=CARD)
         hdr.pack(fill="x", pady=(0, 6))
@@ -3051,6 +3131,42 @@ class YouTubeDownloaderApp:
             b.pack(fill="x", padx=8, pady=(8 if key == "general" else 2, 2))
             tab_btns[key] = b
 
+        def _backup_cfg():
+            dst = filedialog.asksaveasfilename(
+                parent=win, defaultextension=".json",
+                filetypes=[("JSON", "*.json")], initialfile="clipdock_config_backup.json",
+            )
+            if dst:
+                try:
+                    self._save_config()
+                    export_config(self._config_path(), dst)
+                    messagebox.showinfo("ClipDock", "설정이 백업되었습니다.", parent=win)
+                except Exception as exc:
+                    messagebox.showerror("ClipDock", f"백업 실패: {exc}", parent=win)
+
+        def _restore_cfg():
+            src = filedialog.askopenfilename(
+                parent=win, filetypes=[("JSON", "*.json")],
+            )
+            if src:
+                try:
+                    import_config(src, self._config_path())
+                    self._load_config()
+                    messagebox.showinfo("ClipDock", "설정이 복원되었습니다.", parent=win)
+                except Exception as exc:
+                    messagebox.showerror("ClipDock", f"복원 실패: {exc}", parent=win)
+
+        cfg_io_row = tk.Frame(sidebar, bg=SURFACE)
+        cfg_io_row.pack(side="bottom", fill="x", padx=8, pady=8)
+        tk.Button(
+            cfg_io_row, text=self._tr("btn_backup"), font=F_TINY, bg=CARD2, fg=TEXT,
+            relief="flat", cursor="hand2", padx=8, pady=4, bd=0, command=_backup_cfg,
+        ).pack(side="left", expand=True, fill="x", padx=(0, 4))
+        tk.Button(
+            cfg_io_row, text=self._tr("btn_restore"), font=F_TINY, bg=CARD2, fg=TEXT,
+            relief="flat", cursor="hand2", padx=8, pady=4, bd=0, command=_restore_cfg,
+        ).pack(side="left", expand=True, fill="x", padx=(4, 0))
+
         show_page("general")
         win.update_idletasks()
         rx = self.root.winfo_x() + (self.root.winfo_width() - 680) // 2
@@ -3290,9 +3406,9 @@ class YouTubeDownloaderApp:
     def _show_clear_all_menu(self):
         if not self._items:
             return
-        menu = tk.Menu(self.root, tearoff=0, bg=CARD2, fg=TEXT, activebackground=ACCENT, activeforeground=TEXT)
-        menu.add_command(label="목록만 전체 비우기", command=lambda: self._clear_all_items(delete_files=False))
-        menu.add_command(label="목록 + 저장된 파일 모두 삭제", command=lambda: self._clear_all_items(delete_files=True))
+        menu = tk.Menu(self.root, tearoff=0, bg=CARD2, fg=TEXT, activebackground=ACCENT, activeforeground=_contrast_fg(ACCENT))
+        menu.add_command(label=self._tr("clear_list_only"), command=lambda: self._clear_all_items(delete_files=False))
+        menu.add_command(label=self._tr("clear_list_and_files"), command=lambda: self._clear_all_items(delete_files=True))
         try:
             menu.tk_popup(
                 self.clear_all_btn.winfo_rootx(),

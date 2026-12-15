@@ -69,3 +69,17 @@
 Made with ❤️ for simple & fast offline viewing · [參與貢獻 (Contributing)](CONTRIBUTING.en.md)
 
 </div>
+
+
+---
+
+## 截圖
+
+| | | |
+| :---: | :---: | :---: |
+| ![Main](../public/images/main_screenshot.png) | ![Downloaded](../public/images/downloaded_screenshot.png) | ![Playlist](../public/images/playlist-downloaded_screenshot.png) |
+| ![Settings](../public/images/setting_screenshot.png) | ![Theme](../public/images/setting-color_screenshot.png) | ![Shortcuts](../public/images/key_screenshot.png) |
+
+## 常見問題與疑難排解
+
+- 如果找不到 FFmpeg，請使用 ClipDock_Setup.exe 或將 fmpeg.exe 放在 ClipDock.exe 同層資料夾。更新失敗時會自動從 .bak 備份回滾。

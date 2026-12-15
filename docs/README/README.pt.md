@@ -69,3 +69,17 @@
 Made with ❤️ for simple & fast offline viewing · [Contribuir (Contributing)](CONTRIBUTING.en.md)
 
 </div>
+
+
+---
+
+## Capturas de tela
+
+| | | |
+| :---: | :---: | :---: |
+| ![Main](../public/images/main_screenshot.png) | ![Downloaded](../public/images/downloaded_screenshot.png) | ![Playlist](../public/images/playlist-downloaded_screenshot.png) |
+| ![Settings](../public/images/setting_screenshot.png) | ![Theme](../public/images/setting-color_screenshot.png) | ![Shortcuts](../public/images/key_screenshot.png) |
+
+## FAQ e Solução de Problemas
+
+- Se o FFmpeg estiver ausente, use ClipDock_Setup.exe ou coloque fmpeg.exe ao lado de ClipDock.exe. Atualizações com falha são revertidas automaticamente via .bak.

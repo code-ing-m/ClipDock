@@ -81,3 +81,15 @@ Made with ❤️ for simple & fast offline viewing · [기여하기 (Contributin
   - PyInstaller로 패키징된 개인/오픈소스 실행 파일은 코드 서명이 없어 오탐이 발생할 수 있습니다. 릴리스 페이지의 `.sha256` 체크섬 파일로 무결성을 검증한 뒤 실행해 주세요.
 - **Q. 자동 업데이트 중 다운로드가 멈추거나 실패합니다.**
   - 다운로드가 진행 중일 때는 안전을 위해 업데이트가 차단되며, 업데이트 실패 시 기존 파일(`.bak`)로 자동 롤백됩니다.
+
+---
+
+## 스크린샷 (Screenshots)
+
+| 메인 화면 | 다운로드 진행 / 완료 |
+| :---: | :---: |
+| ![메인 화면](docs/public/images/main_screenshot.png) | ![다운로드 완료](docs/public/images/downloaded_screenshot.png) |
+
+| 재생목록 다운로드 | 설정 & 테마 커스텀 | 단축키 안내 |
+| :---: | :---: | :---: |
+| ![재생목록](docs/public/images/playlist-downloaded_screenshot.png) | ![설정](docs/public/images/setting-color_screenshot.png) | ![단축키](docs/public/images/key_screenshot.png) |

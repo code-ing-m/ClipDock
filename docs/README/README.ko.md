@@ -69,3 +69,17 @@
 Made with ❤️ for simple & fast offline viewing · [기여하기 (Contributing)](CONTRIBUTING.ko.md)
 
 </div>
+
+
+---
+
+## 스크린샷
+
+| | | |
+| :---: | :---: | :---: |
+| ![Main](../public/images/main_screenshot.png) | ![Downloaded](../public/images/downloaded_screenshot.png) | ![Playlist](../public/images/playlist-downloaded_screenshot.png) |
+| ![Settings](../public/images/setting_screenshot.png) | ![Theme](../public/images/setting-color_screenshot.png) | ![Shortcuts](../public/images/key_screenshot.png) |
+
+## FAQ & 문제 해결
+
+- FFmpeg를 찾을 수 없다는 오류가 발생하면 ClipDock_Setup.exe를 사용하거나 ClipDock.exe와 같은 폴더에 fmpeg.exe를 두세요. 업데이트 실패 시 .bak 백업으로 자동 롤백됩니다.

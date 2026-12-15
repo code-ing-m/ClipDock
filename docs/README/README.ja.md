@@ -69,3 +69,17 @@
 Made with ❤️ for simple & fast offline viewing · [貢献する (Contributing)](CONTRIBUTING.en.md)
 
 </div>
+
+
+---
+
+## スクリーンショット
+
+| | | |
+| :---: | :---: | :---: |
+| ![Main](../public/images/main_screenshot.png) | ![Downloaded](../public/images/downloaded_screenshot.png) | ![Playlist](../public/images/playlist-downloaded_screenshot.png) |
+| ![Settings](../public/images/setting_screenshot.png) | ![Theme](../public/images/setting-color_screenshot.png) | ![Shortcuts](../public/images/key_screenshot.png) |
+
+## FAQ・トラブルシューティング
+
+- FFmpegが見つからない場合は ClipDock_Setup.exe を使用するか、ClipDock.exe と同じフォルダに fmpeg.exe を配置してください。アップデート失敗時は .bak から自動ロールバックされます。

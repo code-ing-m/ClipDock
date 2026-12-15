@@ -69,3 +69,17 @@
 Made with ❤️ for simple & fast offline viewing · [Berkontribusi (Contributing)](CONTRIBUTING.en.md)
 
 </div>
+
+
+---
+
+## Tangkapan Layar
+
+| | | |
+| :---: | :---: | :---: |
+| ![Main](../public/images/main_screenshot.png) | ![Downloaded](../public/images/downloaded_screenshot.png) | ![Playlist](../public/images/playlist-downloaded_screenshot.png) |
+| ![Settings](../public/images/setting_screenshot.png) | ![Theme](../public/images/setting-color_screenshot.png) | ![Shortcuts](../public/images/key_screenshot.png) |
+
+## FAQ & Pemecahan Masalah
+
+- Jika FFmpeg tidak ditemukan, gunakan ClipDock_Setup.exe atau letakkan fmpeg.exe di folder yang sama dengan ClipDock.exe. Pembaruan yang gagal akan otomatis dikembalikan dari .bak.

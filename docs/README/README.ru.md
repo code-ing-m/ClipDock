@@ -69,3 +69,17 @@
 Made with ❤️ for simple & fast offline viewing · [Участвовать в разработке (Contributing)](CONTRIBUTING.en.md)
 
 </div>
+
+
+---
+
+## Скриншоты
+
+| | | |
+| :---: | :---: | :---: |
+| ![Main](../public/images/main_screenshot.png) | ![Downloaded](../public/images/downloaded_screenshot.png) | ![Playlist](../public/images/playlist-downloaded_screenshot.png) |
+| ![Settings](../public/images/setting_screenshot.png) | ![Theme](../public/images/setting-color_screenshot.png) | ![Shortcuts](../public/images/key_screenshot.png) |
+
+## FAQ и устранение неполадок
+
+- Если FFmpeg отсутствует, используйте ClipDock_Setup.exe или поместите fmpeg.exe рядом с ClipDock.exe. Неудачные обновления автоматически откатываются из .bak.

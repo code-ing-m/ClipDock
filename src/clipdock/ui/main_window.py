@@ -532,7 +532,7 @@ class YouTubeDownloaderApp:
 
         self.paste_btn = tk.Button(
             toolbar, text=self._tr("paste"), image=self._icons.get("paste"), compound="left",
-            font=F_BTN, bg=ACCENT, fg=TEXT, activebackground=ACCENT2, activeforeground=TEXT,
+            font=F_BTN, bg=ACCENT, fg=_contrast_fg(ACCENT), activebackground=ACCENT2, activeforeground=_contrast_fg(ACCENT),
             relief="flat", cursor="hand2", padx=16, pady=8, bd=0,
             command=self._paste_and_download)
         self.paste_btn.pack(side="left", padx=(0, 14))
@@ -621,7 +621,7 @@ class YouTubeDownloaderApp:
             activebackground=BORDER, activeforeground=TEXT, relief="flat", cursor="hand2",
             padx=8, pady=3, bd=0, command=self._dismiss_clip_banner).pack(side="right", padx=(6, 0))
         tk.Button(
-            self.clip_banner, text=self._tr("dl_now"), font=F_TINY, bg=ACCENT, fg=TEXT,
+            self.clip_banner, text=self._tr("dl_now"), font=F_TINY, bg=ACCENT, fg=_contrast_fg(ACCENT),
             activebackground=ACCENT2, activeforeground=TEXT, relief="flat", cursor="hand2",
             padx=10, pady=3, bd=0, command=self._download_clip_banner).pack(side="right")
         self.root.bind("<FocusIn>", lambda e: self.root.after(120, self._check_clipboard_banner), add="+")
@@ -645,7 +645,7 @@ class YouTubeDownloaderApp:
 
         self.dl_btn = tk.Button(
             row, text=self._tr("download"), image=self._icons.get("download"), compound="left",
-            font=F_BTN, bg=ACCENT, fg=TEXT, activebackground=ACCENT2, activeforeground=TEXT,
+            font=F_BTN, bg=ACCENT, fg=_contrast_fg(ACCENT), activebackground=ACCENT2, activeforeground=_contrast_fg(ACCENT),
             relief="flat", cursor="hand2", padx=12, bd=0,
             command=self._start_download)
         self.dl_btn.pack(side="left", fill="y", padx=(0, 4))
@@ -757,7 +757,7 @@ class YouTubeDownloaderApp:
         empty_btns.pack()
         eb1 = tk.Button(
             empty_btns, text=self._tr("empty_paste"), image=self._icons.get("paste"), compound="left",
-            font=F_BTN, bg=ACCENT, fg=TEXT, activebackground=ACCENT2, activeforeground=TEXT,
+            font=F_BTN, bg=ACCENT, fg=_contrast_fg(ACCENT), activebackground=ACCENT2, activeforeground=_contrast_fg(ACCENT),
             relief="flat", cursor="hand2", padx=14, pady=8, bd=0,
             command=self._paste_and_download)
         eb1.pack(side="left", padx=(0, 8))
@@ -943,13 +943,13 @@ class YouTubeDownloaderApp:
         is_light = self.cfg_light_mode.get()
         tk.Button(
             t_btns, text=self._tr("theme_dark_short"), font=F_SMALL,
-            bg=CARD2 if is_light else ACCENT, fg=TEXT2 if is_light else "#ffffff",
+            bg=CARD2 if is_light else ACCENT, fg=TEXT2 if is_light else _contrast_fg(ACCENT),
             relief="flat", cursor="hand2", padx=12, pady=4, bd=0,
             command=lambda: (self.cfg_light_mode.set(False), self._save_config(), self._switch_theme_live(win)) if self.cfg_light_mode.get() else None
         ).pack(side="left", padx=(0, 4))
         tk.Button(
             t_btns, text=self._tr("theme_light_short"), font=F_SMALL,
-            bg=ACCENT if is_light else CARD2, fg="#ffffff" if is_light else TEXT2,
+            bg=ACCENT if is_light else CARD2, fg=_contrast_fg(ACCENT) if is_light else TEXT2,
             relief="flat", cursor="hand2", padx=12, pady=4, bd=0,
             command=lambda: (self.cfg_light_mode.set(True), self._save_config(), self._switch_theme_live(win)) if not self.cfg_light_mode.get() else None
         ).pack(side="left")
@@ -981,7 +981,7 @@ class YouTubeDownloaderApp:
         upd_row.pack(fill="x")
         tk.Label(upd_row, text=f"{self._tr('cur_ver_prefix')}{CURRENT_VERSION}", font=F_SMALL, bg=CARD, fg=TEXT2).pack(side="left")
         tk.Button(
-            upd_row, text=self._tr("check_update_now"), font=F_SMALL, bg=ACCENT, fg=TEXT,
+            upd_row, text=self._tr("check_update_now"), font=F_SMALL, bg=ACCENT, fg=_contrast_fg(ACCENT),
             activebackground=ACCENT2, activeforeground=TEXT,
             relief="flat", cursor="hand2", padx=12, pady=5, bd=0,
             command=lambda: self._check_for_updates(manual=True)
@@ -1127,12 +1127,12 @@ class YouTubeDownloaderApp:
         pages["account"] = p_acc
 
         p_shortcuts = tk.Frame(content, bg=CARD)
-        tk.Label(p_shortcuts, text="키보드 단축키", font=("맑은 고딕", 12, "bold"), bg=CARD, fg=TEXT).pack(anchor="w", pady=(0, 12))
+        tk.Label(p_shortcuts, text=self._tr("shortcuts_title"), font=("맑은 고딕", 12, "bold"), bg=CARD, fg=TEXT).pack(anchor="w", pady=(0, 12))
         for shortcut_key, shortcut_desc in [
-            ("Ctrl + V", "클립보드 링크 바로 다운로드"),
-            ("Ctrl + F", "다운로드 목록 검색"),
-            ("Ctrl + L", "URL 직접 입력 바 열기/닫기"),
-            ("Ctrl + S / Ctrl + ,", "설정 창 열기"),
+            ("Ctrl + V", self._tr("sc_paste")),
+            ("Ctrl + F", self._tr("sc_search")),
+            ("Ctrl + L", self._tr("sc_url_bar")),
+            ("Ctrl + S / Ctrl + ,", self._tr("sc_settings")),
         ]:
             s_row = tk.Frame(p_shortcuts, bg=SURFACE, padx=12, pady=8, highlightbackground=BORDER, highlightthickness=1)
             s_row.pack(fill="x", pady=(0, 6))
@@ -1140,7 +1140,7 @@ class YouTubeDownloaderApp:
             tk.Label(s_row, text=shortcut_desc, font=F_SMALL, bg=SURFACE, fg=TEXT2).pack(side="right")
         pages["shortcuts"] = p_shortcuts
 
-        for key, title in [("general", self._tr("tab_general")), ("advanced", self._tr("tab_adv")), ("notify", self._tr("tab_noti")), ("shortcuts", "단축키"), ("account", self._tr("tab_account"))]:
+        for key, title in [("general", self._tr("tab_general")), ("advanced", self._tr("tab_adv")), ("notify", self._tr("tab_noti")), ("shortcuts", self._tr("tab_shortcuts")), ("account", self._tr("tab_account"))]:
             b = tk.Button(
                 sidebar, text=f"  {title}", font=F_LABEL, bg=SURFACE, fg=TEXT2,
                 activebackground=CARD2, activeforeground=TEXT, anchor="w",
@@ -1177,11 +1177,11 @@ class YouTubeDownloaderApp:
         cfg_io_row = tk.Frame(sidebar, bg=SURFACE)
         cfg_io_row.pack(side="bottom", fill="x", padx=8, pady=8)
         tk.Button(
-            cfg_io_row, text="백업", font=F_TINY, bg=CARD2, fg=TEXT,
+            cfg_io_row, text=self._tr("btn_backup"), font=F_TINY, bg=CARD2, fg=TEXT,
             relief="flat", cursor="hand2", padx=8, pady=4, bd=0, command=_backup_cfg,
         ).pack(side="left", expand=True, fill="x", padx=(0, 4))
         tk.Button(
-            cfg_io_row, text="복원", font=F_TINY, bg=CARD2, fg=TEXT,
+            cfg_io_row, text=self._tr("btn_restore"), font=F_TINY, bg=CARD2, fg=TEXT,
             relief="flat", cursor="hand2", padx=8, pady=4, bd=0, command=_restore_cfg,
         ).pack(side="left", expand=True, fill="x")
 
@@ -1424,9 +1424,9 @@ class YouTubeDownloaderApp:
     def _show_clear_all_menu(self):
         if not self._items:
             return
-        menu = tk.Menu(self.root, tearoff=0, bg=CARD2, fg=TEXT, activebackground=ACCENT, activeforeground=TEXT)
-        menu.add_command(label="목록만 전체 비우기", command=lambda: self._clear_all_items(delete_files=False))
-        menu.add_command(label="목록 + 저장된 파일 모두 삭제", command=lambda: self._clear_all_items(delete_files=True))
+        menu = tk.Menu(self.root, tearoff=0, bg=CARD2, fg=TEXT, activebackground=ACCENT, activeforeground=_contrast_fg(ACCENT))
+        menu.add_command(label=self._tr("clear_list_only"), command=lambda: self._clear_all_items(delete_files=False))
+        menu.add_command(label=self._tr("clear_list_and_files"), command=lambda: self._clear_all_items(delete_files=True))
         try:
             menu.tk_popup(
                 self.clear_all_btn.winfo_rootx(),

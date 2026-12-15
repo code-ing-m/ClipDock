@@ -69,3 +69,17 @@
 Made with ❤️ for simple & fast offline viewing · [Đóng góp (Contributing)](CONTRIBUTING.en.md)
 
 </div>
+
+
+---
+
+## Ảnh chụp màn hình
+
+| | | |
+| :---: | :---: | :---: |
+| ![Main](../public/images/main_screenshot.png) | ![Downloaded](../public/images/downloaded_screenshot.png) | ![Playlist](../public/images/playlist-downloaded_screenshot.png) |
+| ![Settings](../public/images/setting_screenshot.png) | ![Theme](../public/images/setting-color_screenshot.png) | ![Shortcuts](../public/images/key_screenshot.png) |
+
+## FAQ & Khắc phục sự cố
+
+- Nếu thiếu FFmpeg, hãy dùng ClipDock_Setup.exe hoặc đặt fmpeg.exe cạnh ClipDock.exe. Cập nhật lỗi sẽ tự động khôi phục từ bản sao lưu .bak.

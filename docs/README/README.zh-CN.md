@@ -69,3 +69,17 @@
 Made with ❤️ for simple & fast offline viewing · [参与贡献 (Contributing)](CONTRIBUTING.en.md)
 
 </div>
+
+
+---
+
+## 截图
+
+| | | |
+| :---: | :---: | :---: |
+| ![Main](../public/images/main_screenshot.png) | ![Downloaded](../public/images/downloaded_screenshot.png) | ![Playlist](../public/images/playlist-downloaded_screenshot.png) |
+| ![Settings](../public/images/setting_screenshot.png) | ![Theme](../public/images/setting-color_screenshot.png) | ![Shortcuts](../public/images/key_screenshot.png) |
+
+## 常见问题与故障排除
+
+- 如果找不到 FFmpeg，请使用 ClipDock_Setup.exe 或将 fmpeg.exe 放在 ClipDock.exe 同级目录。更新失败时会自动从 .bak 备份回滚。
