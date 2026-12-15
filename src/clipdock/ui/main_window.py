@@ -90,6 +90,8 @@ class YouTubeDownloaderApp:
         self.cfg_accent = tk.StringVar(value="#7c3aed")
         self.cfg_log_var = tk.BooleanVar(value=False)
         self.cfg_max_workers = tk.IntVar(value=2)
+        self.cfg_speed_limit = tk.StringVar(value="Unlimited")
+        self.cfg_filename_template = tk.StringVar(value="%(title)s.%(ext)s")
         self.cfg_minimize_to_tray = tk.BooleanVar(value=False)
         self.cfg_lang = tk.StringVar(value="ko")
         self.cfg_yt_cookie_source = tk.StringVar(value="")
@@ -365,6 +367,10 @@ class YouTubeDownloaderApp:
                     self.cfg_light_mode.set(cfg["light_mode"])
                 if isinstance(cfg.get("max_workers"), int) and 1 <= cfg["max_workers"] <= 4:
                     self.cfg_max_workers.set(cfg["max_workers"])
+                if "speed_limit" in cfg:
+                    self.cfg_speed_limit.set(cfg["speed_limit"])
+                if "filename_template" in cfg:
+                    self.cfg_filename_template.set(cfg["filename_template"])
                 if isinstance(cfg.get("minimize_to_tray"), bool):
                     self.cfg_minimize_to_tray.set(cfg["minimize_to_tray"])
                 if cfg.get("lang") in ("ko", "en"):
@@ -406,6 +412,8 @@ class YouTubeDownloaderApp:
                 "light_mode": self.cfg_light_mode.get(),
                 "accent_color": self.cfg_accent.get(),
                 "max_workers": self.cfg_max_workers.get(),
+                "speed_limit": self.cfg_speed_limit.get(),
+                "filename_template": self.cfg_filename_template.get(),
                 "minimize_to_tray": self.cfg_minimize_to_tray.get(),
                 "lang": self.cfg_lang.get(),
                 "yt_cookie_source": self.cfg_yt_cookie_source.get(),
@@ -844,7 +852,7 @@ class YouTubeDownloaderApp:
     def _open_settings(self):
         win = tk.Toplevel(self.root)
         win.title(self._tr("settings_title"))
-        win.geometry("680x480")
+        win.geometry("740x530")
         win.resizable(False, False)
         win.configure(bg=BG)
         win.transient(self.root)
@@ -859,7 +867,7 @@ class YouTubeDownloaderApp:
         body = tk.Frame(win, bg=BG)
         body.pack(fill="both", expand=True)
 
-        sidebar = tk.Frame(body, bg=SURFACE, width=160)
+        sidebar = tk.Frame(body, bg=SURFACE, width=190)
         sidebar.pack(side="left", fill="y")
         sidebar.pack_propagate(False)
 
@@ -945,25 +953,44 @@ class YouTubeDownloaderApp:
             self._tr("tray_minimize_desc")
         )
 
-        # 화면 테마 선택 (다크 / 화이트 버튼)
+        # 화면 테마 선택 (Motrix 스타일 시각적 카드)
         t_row = tk.Frame(p_gen, bg=CARD, pady=8)
         t_row.pack(fill="x")
-        tk.Label(t_row, text=self._tr("theme_label"), font=F_LABEL, bg=CARD, fg=TEXT).pack(side="left")
-        t_btns = tk.Frame(t_row, bg=CARD)
-        t_btns.pack(side="right")
+        tk.Label(t_row, text=self._tr("theme_label"), font=F_LABEL, bg=CARD, fg=TEXT).pack(side="left", anchor="n", pady=6)
+        t_cards = tk.Frame(t_row, bg=CARD)
+        t_cards.pack(side="right")
         is_light = self.cfg_light_mode.get()
-        tk.Button(
-            t_btns, text=self._tr("theme_dark_short"), font=F_SMALL,
-            bg=CARD2 if is_light else ACCENT, fg=TEXT2 if is_light else _contrast_fg(ACCENT),
-            relief="flat", cursor="hand2", padx=12, pady=4, bd=0,
-            command=lambda: (self.cfg_light_mode.set(False), self._save_config(), self._switch_theme_live(win)) if self.cfg_light_mode.get() else None
-        ).pack(side="left", padx=(0, 4))
-        tk.Button(
-            t_btns, text=self._tr("theme_light_short"), font=F_SMALL,
-            bg=ACCENT if is_light else CARD2, fg=_contrast_fg(ACCENT) if is_light else TEXT2,
-            relief="flat", cursor="hand2", padx=12, pady=4, bd=0,
-            command=lambda: (self.cfg_light_mode.set(True), self._save_config(), self._switch_theme_live(win)) if not self.cfg_light_mode.get() else None
-        ).pack(side="left")
+
+        def _make_theme_card(parent, label_text, light_preview, active, on_click):
+            border_col = ACCENT if active else BORDER
+            card_wrap = tk.Frame(parent, bg=border_col, padx=2, pady=2, cursor="hand2")
+            card_wrap.pack(side="left", padx=(8, 0))
+            inner = tk.Frame(card_wrap, bg=CARD2, padx=6, pady=5, cursor="hand2")
+            inner.pack()
+            prev_bg = "#f3f4f6" if light_preview else "#1e1f26"
+            prev_side = "#e5e7eb" if light_preview else "#14151a"
+            prev = tk.Canvas(inner, width=68, height=40, bg=prev_bg, highlightthickness=0, cursor="hand2")
+            prev.pack()
+            prev.create_rectangle(0, 0, 18, 40, fill=prev_side, outline="")
+            prev.create_rectangle(24, 8, 60, 14, fill=ACCENT if active else "#6b7280", outline="")
+            prev.create_rectangle(24, 20, 52, 24, fill="#9ca3af" if light_preview else "#4b5563", outline="")
+            prev.create_rectangle(24, 28, 44, 32, fill="#9ca3af" if light_preview else "#4b5563", outline="")
+            lbl = tk.Label(
+                inner, text=label_text, font=F_TINY,
+                bg=CARD2, fg=ACCENT if active else TEXT2, cursor="hand2"
+            )
+            lbl.pack(pady=(4, 0))
+            for w in (card_wrap, inner, prev, lbl):
+                w.bind("<Button-1>", lambda _e: on_click())
+
+        _make_theme_card(
+            t_cards, self._tr("theme_dark_short"), False, not is_light,
+            lambda: (self.cfg_light_mode.set(False), self._save_config(), self._switch_theme_live(win)) if self.cfg_light_mode.get() else None
+        )
+        _make_theme_card(
+            t_cards, self._tr("theme_light_short"), True, is_light,
+            lambda: (self.cfg_light_mode.set(True), self._save_config(), self._switch_theme_live(win)) if not self.cfg_light_mode.get() else None
+        )
 
         # 메인 테마 색 변경 & 초기화
         c_row = tk.Frame(p_gen, bg=CARD, pady=8)
@@ -1009,6 +1036,29 @@ class YouTubeDownloaderApp:
                                state="readonly", width=4, font=F_SMALL, style="Dark.TCombobox")
         w_combo.pack(side="right")
         w_combo.bind("<<ComboboxSelected>>", lambda e: self._save_config())
+
+        sp_row = tk.Frame(p_adv, bg=CARD, pady=6)
+        sp_row.pack(fill="x")
+        tk.Label(sp_row, text=self._tr("speed_limit_label"), font=F_LABEL, bg=CARD, fg=TEXT, anchor="w").pack(side="left")
+        sp_combo = ttk.Combobox(
+            sp_row, textvariable=self.cfg_speed_limit,
+            values=["Unlimited", "10 MB/s", "5 MB/s", "2 MB/s", "1 MB/s", "512 KB/s"],
+            state="readonly", width=11, font=F_SMALL, style="Dark.TCombobox"
+        )
+        sp_combo.pack(side="right")
+        sp_combo.bind("<<ComboboxSelected>>", lambda e: self._save_config())
+
+        fn_row = tk.Frame(p_adv, bg=CARD, pady=6)
+        fn_row.pack(fill="x")
+        tk.Label(fn_row, text=self._tr("filename_template_label"), font=F_LABEL, bg=CARD, fg=TEXT, anchor="w").pack(side="left")
+        fn_entry = tk.Entry(
+            fn_row, textvariable=self.cfg_filename_template,
+            font=F_SMALL, bg=SURFACE, fg=TEXT, insertbackground=TEXT,
+            relief="flat", bd=4, width=22
+        )
+        fn_entry.pack(side="right")
+        fn_entry.bind("<FocusOut>", lambda e: self._save_config())
+        fn_entry.bind("<Return>", lambda e: self._save_config())
         add_toggle(p_adv, self._tr("prefer_h264"), self.cfg_prefer_h264, self._tr("prefer_h264_desc"))
         add_toggle(p_adv, self._tr("subtitles"), self.cfg_subtitles, self._tr("subtitles_desc"))
         add_toggle(p_adv, self._tr("embed_thumb"), self.cfg_embed_thumb, self._tr("embed_thumb_desc"))

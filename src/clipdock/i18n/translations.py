@@ -1,5 +1,6 @@
 I18N = {
     "ko": {
+        "speed_limit_label": "다운로드 속도 제한", "filename_template_label": "파일명 템플릿",
         "paste": " 링크 붙여넣기", "format": "포맷", "quality": "화질",
         "direct_input": "직접 입력", "upgrade": " 업그레이드", "log": " 로그",
         "clip_detected": "복사된 링크 감지: ", "dl_now": "바로 다운로드", "close": "닫기",
@@ -156,6 +157,7 @@ I18N = {
         "tray_quit": "종료",
     },
     "en": {
+        "speed_limit_label": "Download speed limit", "filename_template_label": "Filename template",
         "paste": " Paste Link", "format": "Format", "quality": "Quality",
         "direct_input": "Enter URL", "upgrade": " Upgrade", "log": " Log",
         "clip_detected": "Link detected: ", "dl_now": "Download Now", "close": "Close",
@@ -312,6 +314,7 @@ I18N = {
         "tray_quit": "Quit",
     },
     "ja": {
+        "speed_limit_label": "ダウンロード速度制限", "filename_template_label": "ファイル名テンプレート",
         "paste": " リンクを貼り付け", "format": "形式", "quality": "画質",
         "direct_input": "URL入力", "upgrade": " アップグレード", "log": " ログ",
         "clip_detected": "リンクを検出: ", "dl_now": "今すぐダウンロード", "close": "閉じる",
@@ -469,6 +472,7 @@ I18N = {
         "tray_quit": "終了",
     },
     "zh-CN": {
+        "speed_limit_label": "下载速度限制", "filename_template_label": "文件名模板",
         "paste": " 粘贴链接", "format": "格式", "quality": "画质",
         "direct_input": "输入链接", "upgrade": " 升级", "log": " 日志",
         "clip_detected": "检测到链接: ", "dl_now": "立即下载", "close": "关闭",
@@ -626,6 +630,7 @@ I18N = {
         "tray_quit": "退出",
     },
     "zh-TW": {
+        "speed_limit_label": "下載速度限制", "filename_template_label": "檔案名稱範本",
         "paste": " 貼上連結", "format": "格式", "quality": "畫質",
         "direct_input": "輸入連結", "upgrade": " 升級", "log": " 日誌",
         "clip_detected": "偵測到連結: ", "dl_now": "立即下載", "close": "關閉",
@@ -778,6 +783,7 @@ I18N = {
         "tray_quit": "結束",
     },
     "es": {
+        "speed_limit_label": "Límite de velocidad", "filename_template_label": "Plantilla de nombre",
         "paste": " Pegar enlace", "format": "Formato", "quality": "Calidad",
         "direct_input": "Ingresar URL", "upgrade": " Actualizar", "log": " Registro",
         "clip_detected": "Enlace detectado: ", "dl_now": "Descargar ahora", "close": "Cerrar",
@@ -930,6 +936,7 @@ I18N = {
         "tray_quit": "Salir",
     },
     "fr": {
+        "speed_limit_label": "Limite de vitesse", "filename_template_label": "Modèle de nom",
         "paste": " Coller le lien", "format": "Format", "quality": "Qualité",
         "direct_input": "Saisir URL", "upgrade": " Mise à jour", "log": " Journal",
         "clip_detected": "Lien détecté : ", "dl_now": "Télécharger", "close": "Fermer",
@@ -1082,6 +1089,7 @@ I18N = {
         "tray_quit": "Quitter",
     },
     "de": {
+        "speed_limit_label": "Geschwindigkeitslimit", "filename_template_label": "Dateinamensvorlage",
         "paste": " Link einfügen", "format": "Format", "quality": "Qualität",
         "direct_input": "URL eingeben", "upgrade": " Aktualisieren", "log": " Protokoll",
         "clip_detected": "Link erkannt: ", "dl_now": "Jetzt laden", "close": "Schließen",
@@ -1234,6 +1242,7 @@ I18N = {
         "tray_quit": "Beenden",
     },
     "pt": {
+        "speed_limit_label": "Limite de velocidade", "filename_template_label": "Modelo de nome",
         "paste": " Colar link", "format": "Formato", "quality": "Qualidade",
         "direct_input": "Inserir URL", "upgrade": " Atualizar", "log": " Registro",
         "clip_detected": "Link detectado: ", "dl_now": "Baixar agora", "close": "Fechar",
@@ -1386,6 +1395,7 @@ I18N = {
         "tray_quit": "Sair",
     },
     "ru": {
+        "speed_limit_label": "Ограничение скорости", "filename_template_label": "Шаблон имени файла",
         "paste": " Вставить ссылку", "format": "Формат", "quality": "Качество",
         "direct_input": "Ввести URL", "upgrade": " Обновить", "log": " Журнал",
         "clip_detected": "Найдена ссылка: ", "dl_now": "Скачать сейчас", "close": "Закрыть",
@@ -1538,6 +1548,7 @@ I18N = {
         "tray_quit": "Выход",
     },
     "vi": {
+        "speed_limit_label": "Giới hạn tốc độ", "filename_template_label": "Mẫu tên tệp",
         "paste": " Dán liên kết", "format": "Định dạng", "quality": "Chất lượng",
         "direct_input": "Nhập URL", "upgrade": " Nâng cấp", "log": " Nhật ký",
         "clip_detected": "Đã phát hiện liên kết: ", "dl_now": "Tải ngay", "close": "Đóng",
@@ -1690,6 +1701,7 @@ I18N = {
         "tray_quit": "Thoát",
     },
     "id": {
+        "speed_limit_label": "Batas kecepatan", "filename_template_label": "Templat nama file",
         "paste": " Tempel Tautan", "format": "Format", "quality": "Kualitas",
         "direct_input": "Masukkan URL", "upgrade": " Tingkatkan", "log": " Log",
         "clip_detected": "Tautan terdeteksi: ", "dl_now": "Unduh Sekarang", "close": "Tutup",
