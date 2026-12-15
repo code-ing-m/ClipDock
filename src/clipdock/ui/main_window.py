@@ -726,12 +726,12 @@ class YouTubeDownloaderApp:
         self.search_var = tk.StringVar()
         self.search_var.trace_add("write", lambda *_: self._refresh_list_visibility())
         tk.Label(action_bar, text=self._tr("search"), font=F_TINY, bg=BG, fg=TEXT2).pack(side="left", padx=(0, 6))
-        search_entry = tk.Entry(
+        self.search_entry = tk.Entry(
             action_bar, textvariable=self.search_var, font=F_SMALL,
             bg=INPUT, fg=TEXT, insertbackground=TEXT, relief="flat",
             highlightbackground=BORDER, highlightthickness=1, width=24)
-        search_entry.pack(side="left", padx=(0, 8), ipady=2)
-        search_entry.bind("<Escape>", lambda e: self.root.focus_set())
+        self.search_entry.pack(side="left", padx=(0, 8), ipady=2)
+        self.search_entry.bind("<Escape>", lambda e: self.root.focus_set())
         self.root.bind("<Button-1>", lambda e: (
             self.root.focus_set()
             if not isinstance(e.widget, (tk.Entry, tk.Text, ttk.Combobox))
@@ -1696,7 +1696,11 @@ class YouTubeDownloaderApp:
             os.startfile(p)
 
     def _on_ctrl_key(self, event=None):
-        if event and event.keycode == 86:
+        if not event:
+            return
+        if event.keycode == 70:
+            self._focus_search()
+        elif event.keycode == 86:
             if self.root.focus_get() == self.url_entry:
                 return
             self._paste_and_download()
