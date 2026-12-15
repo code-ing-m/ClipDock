@@ -2,7 +2,7 @@
 import urllib.request, json, io
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-CURRENT_VERSION = "v1.7.10"
+CURRENT_VERSION = "v1.7.11"
 
 I18N = {
     "ko": {
@@ -2420,14 +2420,20 @@ class YouTubeDownloaderApp:
         base = os.path.dirname(os.path.abspath(sys.executable)) if is_frozen() else os.path.dirname(os.path.abspath(__file__))
         return os.path.join(base, "history.json")
 
-    def _load_history(self):
+    def _load_history(self, auto_resume: bool = True):
         try:
             p = self._history_path()
             if not os.path.exists(p):
                 return
             with open(p, "r", encoding="utf-8") as f:
                 rows = json.load(f)
+            incomplete_urls = []
             for row in reversed(rows[:100]):
+                if row.get("status") == "incomplete":
+                    url = row.get("url", "")
+                    if url:
+                        incomplete_urls.append(url)
+                    continue
                 it = self._add_download_item(
                     row.get("url", ""), row.get("fmt", "mp4"),
                     row.get("quality", "최고 화질"), row.get("save_path", self.download_path.get())
@@ -2439,6 +2445,8 @@ class YouTubeDownloaderApp:
                 it["meta"].config(text=f"{it['fmt'].upper()} · {self._tr('meta_done')}", fg=GREEN)
                 it["pause_btn"].pack_forget()
                 it["open_btn"].config(state="normal", fg=GREEN)
+            if auto_resume and incomplete_urls:
+                self.root.after(300, lambda urls=incomplete_urls: self._begin_urls("\n".join(urls)))
         except Exception:
             pass
 
@@ -2446,14 +2454,17 @@ class YouTubeDownloaderApp:
         try:
             rows = []
             for it in self._items:
-                if not it.get("active") and it.get("files"):
+                is_done = not it.get("active") and bool(it.get("files"))
+                is_incomplete = bool(it.get("active"))
+                if is_done or is_incomplete:
                     rows.append({
                         "url": it["url"],
                         "title": it["title"].cget("text"),
                         "fmt": it["fmt"],
                         "quality": it["quality"],
                         "save_path": it["save_path"],
-                        "files": it["files"],
+                        "files": it.get("files", []),
+                        "status": "completed" if is_done else "incomplete",
                     })
                 if len(rows) >= 100:
                     break
@@ -3176,12 +3187,14 @@ class YouTubeDownloaderApp:
     def _switch_theme_live(self, settings_win=None):
         if settings_win and settings_win.winfo_exists():
             settings_win.destroy()
+        self._save_history()
         for w in list(self.root.winfo_children()):
             w.destroy()
         self._items.clear()
         self._apply_palette()
         self._init_icons()
         self._build_ui()
+        self._load_history(auto_resume=False)
         if not self._log_visible:
             self._log_visible = True
             self._toggle_log_panel()
