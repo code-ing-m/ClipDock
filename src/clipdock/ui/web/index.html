@@ -406,9 +406,12 @@
       <span class="lbl-muted">포맷</span>
       <select id="fmtSelect" class="pill-select" onchange="saveSetting('format', this.value)">
         <option value="mp4">mp4</option>
-        <option value="mp3">mp3</option>
         <option value="mkv">mkv</option>
         <option value="webm">webm</option>
+        <option value="mp3">mp3 (오디오)</option>
+        <option value="m4a">m4a (고음질)</option>
+        <option value="flac">flac (무손실)</option>
+        <option value="wav">wav (무손실)</option>
       </select>
       <span class="lbl-muted">화질</span>
       <select id="qualSelect" class="pill-select" onchange="saveSetting('quality', this.value)">
@@ -474,6 +477,7 @@
           <button class="nav-btn" onclick="switchTab('advanced', this)">고급 설정</button>
           <button class="nav-btn" onclick="switchTab('notify', this)">알림</button>
           <button class="nav-btn" onclick="switchTab('shortcuts', this)">단축키</button>
+          <button class="nav-btn" onclick="switchTab('help', this)">도움말</button>
         </div>
         <div class="row-group" style="justify-content:center;">
           <button class="pill-btn sm" onclick="apiCall('backup_config')">백업</button>
@@ -608,6 +612,38 @@
           <div class="shortcut-row"><span class="shortcut-key">Ctrl + S / Ctrl + ,</span><span>설정 창 열기</span></div>
         </div>
 
+        <!-- 도움말 -->
+        <div id="tab-help" style="display:none; flex-direction:column; gap:12px; font-size:13px; line-height:1.6;">
+          <div style="padding:12px; border-radius:10px; border:1px solid var(--border); background:var(--surface-2);">
+            <div style="font-weight:700; margin-bottom:6px;">✂️ 구간 자르기</div>
+            <div style="color:var(--text-muted);">
+              영상 전체가 아닌 원하는 구간만 잘라서 다운로드할 수 있습니다.<br>
+              1. 상단 <b>직접 URL 입력</b> 버튼(또는 <code>Ctrl + L</code>)을 누릅니다.<br>
+              2. 유튜브 링크를 붙여넣은 뒤, 아래 <b>구간 자르기(선택)</b> 칸에 시간을 입력합니다.<br>
+              &nbsp;&nbsp;• <b>시작 시간</b>: 예) <code>00:30</code> 또는 <code>1:20:15</code> (비워두면 0초부터)<br>
+              &nbsp;&nbsp;• <b>종료 시간</b>: 예) <code>01:45</code> (비워두면 영상 끝까지)<br>
+              3. <b>다운로드 시작</b>을 누르면 해당 구간만 저장됩니다.
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Confirm Modal -->
+  <div id="confirmModal" class="modal-overlay" onclick="if(event.target===this) resolveConfirm(false)">
+    <div class="modal-box" style="width:380px;padding:18px;display:flex;flex-direction:column;gap:14px;">
+      <div class="modal-header" style="padding:0;border:none;">
+        <h3 style="font-size:15px;">목록 전체 삭제</h3>
+        <button class="pill-btn sm" onclick="resolveConfirm(null)">✕</button>
+      </div>
+      <div id="confirmMsg" style="font-size:13px;color:var(--text-muted);line-height:1.5;">
+        다운로드된 파일도 함께 삭제하시겠습니까?
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button class="pill-btn" onclick="resolveConfirm(false)">목록만 삭제</button>
+        <button class="pill-btn primary" onclick="resolveConfirm(true)">목록 + 파일 삭제</button>
       </div>
     </div>
   </div>
@@ -1004,8 +1040,20 @@
       syncState();
     }
 
+    let _confirmResolver = null;
+    function showConfirmModal(msg) {
+      document.getElementById('confirmMsg').textContent = msg;
+      document.getElementById('confirmModal').classList.add('open');
+      return new Promise((resolve) => { _confirmResolver = resolve; });
+    }
+    function resolveConfirm(val) {
+      document.getElementById('confirmModal').classList.remove('open');
+      if (_confirmResolver) { _confirmResolver(val); _confirmResolver = null; }
+    }
+
     async function confirmClearAll() {
-      const deleteFiles = confirm("다운로드된 파일도 함께 삭제하시겠습니까?\n(확인: 목록 + 파일 삭제 / 취소: 목록만 삭제)");
+      const deleteFiles = await showConfirmModal("다운로드된 파일도 함께 삭제하시겠습니까?");
+      if (deleteFiles === null) return;
       await apiCall('clear_all', deleteFiles);
       syncState();
     }
@@ -1190,6 +1238,38 @@
       closeUrlModal();
       syncState();
     }
+
+    document.getElementById('urlArea')?.addEventListener('paste', () => {
+      setTimeout(() => {
+        const val = document.getElementById('urlArea').value.trim();
+        if (val && /^https?:\/\//i.test(val.split(/\r?\n/)[0])) previewUrlInput();
+      }, 60);
+    });
+
+    document.addEventListener('dragover', (e) => { e.preventDefault(); });
+    document.addEventListener('drop', (e) => {
+      e.preventDefault();
+      const dropped = (e.dataTransfer?.getData('text/uri-list') || e.dataTransfer?.getData('text/plain') || '').trim();
+      if (/^https?:\/\//i.test(dropped)) {
+        document.getElementById('urlArea').value = dropped;
+        openUrlModal();
+        previewUrlInput();
+      }
+    });
+
+    let _lastClipUrl = '';
+    window.addEventListener('focus', async () => {
+      if (!state?.config?.clipboard_watch) return;
+      try {
+        const clip = await apiCall('read_clipboard_url');
+        if (clip && clip !== _lastClipUrl) {
+          _lastClipUrl = clip;
+          document.getElementById('urlArea').value = clip;
+          openUrlModal();
+          previewUrlInput();
+        }
+      } catch (_) {}
+    });
 
     document.addEventListener('keydown', (e) => {
       if (e.ctrlKey && e.key.toLowerCase() === 'v' && !['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) {

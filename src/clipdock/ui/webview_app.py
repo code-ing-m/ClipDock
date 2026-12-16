@@ -125,7 +125,7 @@ def _parse_speed_limit(val: str) -> Optional[int]:
 
 
 def _build_format_selector(fmt: str, quality: str, h264: bool) -> str:
-    if fmt == "mp3":
+    if fmt in ("mp3", "m4a", "flac", "wav"):
         return "bestaudio/best"
     q_map = {
         "1080p": "[height<=1080]",
@@ -210,13 +210,15 @@ class ClipDockApi:
             pass
         return False
 
-    def _show_windows_toast(self, title: str, msg: str) -> None:
+    def _show_windows_toast(self, title: str, msg: str, actions: Optional[List[str]] = None) -> None:
         if sys.platform != "win32":
             return
         try:
             from winotify import Notification
             icon_path = str((Path(__file__).resolve().parents[3] / "assets" / "icon.ico"))
             toast = Notification(app_id="ClipDock", title=title, msg=msg, icon=icon_path if os.path.exists(icon_path) else "")
+            if actions and "업데이트" in msg:
+                toast.add_actions(label="업데이트 페이지 열기", launch="https://github.com/seojin0113/YT_DN/releases/latest")
             toast.show()
         except Exception:
             pass
@@ -237,7 +239,7 @@ class ClipDockApi:
             except Exception:
                 pass
         if self._is_window_minimized():
-            self._show_windows_toast("ClipDock", msg)
+            self._show_windows_toast("ClipDock", msg, actions=actions)
             return
         self._toast_seq += 1
         self._toast_msg = msg
@@ -245,8 +247,12 @@ class ClipDockApi:
 
     def respond_toast(self, answer: str) -> None:
         self._toast_actions = []
-        if answer == "yes":
-            self.open_folder()
+        if answer in ("yes", "예"):
+            if "업데이트" in self._toast_msg:
+                import webbrowser
+                webbrowser.open("https://github.com/seojin0113/YT_DN/releases/latest")
+            else:
+                self.open_folder()
 
     def get_state(self) -> Dict[str, Any]:
         with self._lock:
@@ -310,7 +316,7 @@ class ClipDockApi:
                 if r.status_code == 200:
                     tag = (r.json().get("tag_name") or "").lstrip("v")
                     if tag and tag != CURRENT_VERSION:
-                        self._notify_toast(f"새 버전 v{tag} 이(가) 있습니다!")
+                        self._notify_toast(f"새 버전 v{tag} 이(가) 있습니다! 업데이트하시겠습니까?", actions=["예", "아니오"])
                     else:
                         self._notify_toast(f"현재 최신 버전(v{CURRENT_VERSION})입니다.")
                 else:
@@ -400,6 +406,21 @@ class ClipDockApi:
             return dict(self._config)
         return None
 
+    def read_clipboard_url(self) -> str:
+        """Return clipboard text if it looks like a YouTube URL, else empty string."""
+        try:
+            import tkinter as tk
+            r = tk.Tk()
+            r.withdraw()
+            text = r.clipboard_get() or ""
+            r.destroy()
+        except Exception:
+            return ""
+        text = text.strip()
+        if re.search(r"https?://(www\.|m\.)?(youtube\.com|youtu\.be)/", text):
+            return text.splitlines()[0].strip()
+        return ""
+
     def paste_and_download(self, fmt: str, quality: str) -> List[Dict[str, Any]]:
         text = ""
         try:
@@ -481,7 +502,7 @@ class ClipDockApi:
                 "title": url,
                 "format": fmt,
                 "quality": quality,
-                "kind": "audio" if fmt == "mp3" else "video",
+                "kind": "audio" if fmt in ("mp3", "m4a", "flac", "wav") else "video",
                 "status": "failed" if validation_error else "downloading",
                 "progress": 0.0,
                 "speed": "",
@@ -570,9 +591,13 @@ class ClipDockApi:
         }
         if FFMPEG_EXE:
             extra["ffmpeg_location"] = FFMPEG_EXE
-        if item["format"] == "mp3":
+        if item["format"] in ("mp3", "m4a", "flac", "wav"):
             extra["postprocessors"] = [
-                {"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "192"}
+                {
+                    "key": "FFmpegExtractAudio",
+                    "preferredcodec": item["format"],
+                    "preferredquality": "0" if item["format"] in ("flac", "wav") else "192",
+                }
             ]
         elif item["format"] in ("mp4", "webm", "mkv"):
             extra["merge_output_format"] = item["format"]
