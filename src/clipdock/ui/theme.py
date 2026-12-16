@@ -9,22 +9,22 @@ try:
 except ImportError:
     Image = ImageDraw = ImageTk = None
 
-# ── 색상/폰트 (Codex / Antigravity Sleek Dark Theme) ─────────────────
-BG      = "#090a0f"
-SURFACE = "#0f1118"
-CARD    = "#141720"
-CARD2   = "#1b1f2c"
-HOVER   = "#252a3b"
+# ── 색상/폰트 (Antigravity / Codex Sleek Dark Theme) ─────────────────
+BG      = "#0d0e11"
+SURFACE = "#131418"
+CARD    = "#16181f"
+CARD2   = "#1d2029"
+HOVER   = "#262a36"
 ACCENT  = "#6d5dfc"
 ACCENT2 = "#8b7eff"
 ACCENT3 = "#c4b5fd"
 RED     = "#f43f5e"
 AMBER   = "#f59e0b"
 GREEN   = "#10b981"
-TEXT    = "#f8fafc"
-TEXT2   = "#94a3b8"
-BORDER  = "#232838"
-INPUT   = "#0c0e14"
+TEXT    = "#f3f4f6"
+TEXT2   = "#9ca3af"
+BORDER  = "#23252c"
+INPUT   = "#0f1015"
 
 UI_FONT  = "Malgun Gothic"
 F_TITLE  = (UI_FONT, 12, "bold")
@@ -455,8 +455,9 @@ def apply_rounded_window(win, caption_hex: str = SURFACE, text_hex: str = TEXT, 
         GWL_STYLE = -16
         WS_MINIMIZEBOX = 0x00020000
         WS_SYSMENU = 0x00080000
+        WS_CLIPCHILDREN = 0x02000000
         style = ctypes.windll.user32.GetWindowLongW(hwnd, GWL_STYLE)
-        ctypes.windll.user32.SetWindowLongW(hwnd, GWL_STYLE, style | WS_MINIMIZEBOX | WS_SYSMENU)
+        ctypes.windll.user32.SetWindowLongW(hwnd, GWL_STYLE, style | WS_MINIMIZEBOX | WS_SYSMENU | WS_CLIPCHILDREN)
 
         GWL_EXSTYLE = -20
         WS_EX_APPWINDOW = 0x00040000

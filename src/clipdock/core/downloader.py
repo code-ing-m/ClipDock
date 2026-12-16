@@ -59,3 +59,22 @@ def make_opts(
         o["cookiefile"] = cfile
     o.update(extra or {})
     return o
+
+
+_ERROR_PATTERNS = (
+    (("sign in to confirm", "age-restricted", "confirm your age"), "auth_or_age", "로그인이 필요하거나 연령 제한이 걸린 영상입니다. 쿠키 설정을 확인해 주세요."),
+    (("private video", "this video is private"), "private", "비공개 영상은 다운로드할 수 없습니다."),
+    (("video unavailable", "has been removed", "account associated with this video has been terminated"), "unavailable", "삭제되었거나 이용할 수 없는 영상입니다."),
+    (("geo-restricted", "not available in your country"), "geo_blocked", "지역 제한으로 인해 현재 국가에서 접근할 수 없습니다."),
+    (("timed out", "connection", "name resolution", "network is unreachable", "urlopen error"), "network", "네트워크 연결이 불안정하거나 시간 초과되었습니다."),
+    (("no space left", "permission denied", "disk full"), "disk", "저장 공간이 부족하거나 폴더 쓰기 권한이 없습니다."),
+)
+
+
+def classify_download_error(error: Exception | str) -> tuple[str, str]:
+    """Classify a yt-dlp/download error into (category, user_message)."""
+    msg = str(error or "").lower()
+    for keywords, category, friendly in _ERROR_PATTERNS:
+        if any(kw in msg for kw in keywords):
+            return category, friendly
+    return "unknown", f"다운로드 중 오류가 발생했습니다: {error}"

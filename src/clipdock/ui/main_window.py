@@ -23,6 +23,7 @@ from clipdock.core.downloader import (
     base_opts as _base_opts,
     make_opts as _make_opts,
 )
+from clipdock.core.security import validate_url
 from clipdock.ui.theme import (
     Image, ImageDraw, ImageTk,
     BG, SURFACE, CARD, CARD2, HOVER,
@@ -823,7 +824,16 @@ class YouTubeDownloaderApp:
         self.canvas = tk.Canvas(list_wrap, bg=SURFACE, highlightthickness=0)
         scrollbar = ttk.Scrollbar(list_wrap, orient="vertical", command=self.canvas.yview, style="Dark.Vertical.TScrollbar")
         self.list_frame = tk.Frame(self.canvas, bg=SURFACE)
-        self.list_frame.bind("<Configure>", lambda e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
+        self._scroll_after_id = None
+
+        def _on_list_configure(_e=None):
+            if self._scroll_after_id is not None:
+                self.root.after_cancel(self._scroll_after_id)
+            self._scroll_after_id = self.root.after(
+                16, lambda: self.canvas.configure(scrollregion=self.canvas.bbox("all")) if self.canvas.winfo_exists() else None
+            )
+
+        self.list_frame.bind("<Configure>", _on_list_configure)
         self._canvas_win = self.canvas.create_window((0, 0), window=self.list_frame, anchor="nw")
         self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfig(self._canvas_win, width=e.width))
         self.canvas.configure(yscrollcommand=scrollbar.set)
@@ -969,11 +979,23 @@ class YouTubeDownloaderApp:
         self._resize_pending = False
         self._resize_target_geom = None
 
+        def _force_redraw():
+            self.root.update_idletasks()
+            if sys.platform == "win32":
+                try:
+                    import ctypes
+                    hwnd = ctypes.windll.user32.GetParent(self.root.winfo_id()) or self.root.winfo_id()
+                    # RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN = 0x0085
+                    ctypes.windll.user32.RedrawWindow(hwnd, None, None, 0x0085)
+                except Exception:
+                    pass
+
         def _apply_resize():
             self._resize_pending = False
             if self._resize_target_geom:
                 self.root.geometry(self._resize_target_geom)
                 self._resize_target_geom = None
+                _force_redraw()
 
         def _on_drag(e):
             if not self._resize_data:
@@ -1003,6 +1025,7 @@ class YouTubeDownloaderApp:
             if self._resize_target_geom:
                 self.root.geometry(self._resize_target_geom)
                 self._resize_target_geom = None
+                _force_redraw()
             self._resize_pending = False
             self._resize_data = None
             self._resize_edge = ""
@@ -1072,29 +1095,47 @@ class YouTubeDownloaderApp:
         self._settings_overlay = overlay
 
         def _close_settings(_e=None):
-            if overlay.winfo_exists():
-                overlay.destroy()
-            self._settings_overlay = None
+            if not overlay.winfo_exists() or getattr(overlay, "_closing", False):
+                return
+            overlay._closing = True
+            def _anim_out(step=0):
+                if not overlay.winfo_exists():
+                    return
+                t = min(1.0, step / 5.0)
+                scale = 1.0 - 0.12 * (t * t)
+                if modal_wrap.winfo_exists():
+                    modal_wrap.place_configure(width=int(W * scale), height=int(H * scale))
+                if step < 5:
+                    self.root.after(12, lambda: _anim_out(step + 1))
+                else:
+                    if overlay.winfo_exists():
+                        overlay.destroy()
+                    self._settings_overlay = None
+            _anim_out(0)
 
         overlay.bind("<Button-1>", _close_settings)
         self.root.bind("<Escape>", _close_settings, add="+")
 
         W, H, R = 740, 530, 16
         modal_wrap = tk.Canvas(overlay, width=W, height=H, bg="#050609", highlightthickness=0, bd=0)
-        modal_wrap.place(relx=0.5, rely=0.56 if animate else 0.5, anchor="center")
         modal_wrap.bind("<Button-1>", lambda e: "break")
-
-        if animate:
-            def _anim_up(step=0):
-                if not modal_wrap.winfo_exists():
-                    return
-                t = min(1.0, step / 8.0)
-                ease = 1.0 - (1.0 - t) ** 3
-                modal_wrap.place_configure(rely=0.56 - 0.06 * ease)
-                if step < 8:
-                    self.root.after(12, lambda: _anim_up(step + 1))
-
-            self.root.after(10, _anim_up)
+        def _start_modal_anim():
+            if animate:
+                modal_wrap.update_idletasks()
+                modal_wrap.place(relx=0.5, rely=0.5, anchor="center", width=int(W * 0.88), height=int(H * 0.88))
+                def _anim_in(step=0):
+                    if not modal_wrap.winfo_exists():
+                        return
+                    t = min(1.0, step / 6.0)
+                    ease = 1.0 - (1.0 - t) ** 3
+                    scale = 0.88 + 0.12 * ease
+                    modal_wrap.place_configure(width=int(W * scale), height=int(H * scale))
+                    if step < 6:
+                        self.root.after(12, lambda: _anim_in(step + 1))
+                self.root.after(10, _anim_in)
+            else:
+                modal_wrap.place(relx=0.5, rely=0.5, anchor="center")
+        self.root.after_idle(_start_modal_anim)
 
         if Image is not None:
             S = 2
@@ -1175,6 +1216,7 @@ class YouTubeDownloaderApp:
                 if on_change:
                     on_change()
 
+            sw._redraw_toggle = draw_sw
             sw.bind("<Button-1>", toggle_sw)
             draw_sw()
 
@@ -1534,6 +1576,8 @@ class YouTubeDownloaderApp:
                             w.config(bg=ACCENT)
                     except tk.TclError:
                         pass
+                elif getattr(w, "_redraw_toggle", None) is not None:
+                    w._redraw_toggle()
                 _walk(w)
 
         _walk(self.root)
@@ -2126,8 +2170,16 @@ class YouTubeDownloaderApp:
         if not os.path.isdir(save_path):
             messagebox.showerror(self._tr("path_error_title"), self._tr("path_error_msg"))
             return
-        urls = [u.strip() for u in re.split(r'[\s,]+', raw_text) if u.strip()]
+        raw_urls = [u.strip() for u in re.split(r'[\s,]+', raw_text) if u.strip()]
+        urls = []
+        for u in raw_urls:
+            try:
+                urls.append(validate_url(u))
+            except ValueError as exc:
+                self._log(f"차단된 URL ({u}): {exc}", "error")
         if not urls:
+            if raw_urls:
+                messagebox.showwarning(self._tr("url_required_title"), "유효한 http/https URL이 없습니다.")
             return
 
         has_collection = any(

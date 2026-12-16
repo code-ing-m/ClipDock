@@ -2,7 +2,7 @@
 import urllib.request, json, io
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-CURRENT_VERSION = "v1.8.3"
+CURRENT_VERSION = "v1.9.0"
 
 I18N = {
     "ko": {
@@ -1958,305 +1958,31 @@ def _make_opts(extra):
     o.update(extra or {})
     return o
 
-# ── 색상/폰트 (Codex / Antigravity Sleek Dark Theme) ─────────────────
-BG      = "#090a0f"
-SURFACE = "#0f1118"
-CARD    = "#141720"
-CARD2   = "#1b1f2c"
-HOVER   = "#252a3b"
-ACCENT  = "#6d5dfc"
-ACCENT2 = "#8b7eff"
+# ── 색상/폰트 (Modern Dark Theme) ─────────────────
+BG      = "#0b0c10"
+SURFACE = "#12131a"
+CARD    = "#181a24"
+CARD2   = "#212432"
+HOVER   = "#2a2e40"
+ACCENT  = "#7c3aed"
+ACCENT2 = "#8b5cf6"
 ACCENT3 = "#c4b5fd"
-RED     = "#f43f5e"
+RED     = "#ef4444"
 AMBER   = "#f59e0b"
 GREEN   = "#10b981"
-TEXT    = "#f8fafc"
-TEXT2   = "#94a3b8"
-BORDER  = "#232838"
-INPUT   = "#0c0e14"
+TEXT    = "#f3f4f6"
+TEXT2   = "#9ca3af"
+BORDER  = "#272a3a"
+INPUT   = "#101118"
 
 UI_FONT  = "Malgun Gothic"
-F_TITLE  = (UI_FONT, 12, "bold")
+F_TITLE  = (UI_FONT, 13, "bold")
 F_LABEL  = (UI_FONT, 10)
 F_SMALL  = (UI_FONT, 9)
 F_MONO   = (UI_FONT, 9)
 F_BTN    = (UI_FONT, 9, "bold")
 F_STATUS = (UI_FONT, 9)
 F_TINY   = (UI_FONT, 8)
-
-import tkinter.font as tkfont
-
-
-class PillButton(tk.Canvas):
-    """Anti-aliased rounded pill button with fluid 12-language text sizing."""
-
-    def __init__(
-        self,
-        master,
-        text: str = "",
-        image=None,
-        command=None,
-        bg: str = CARD2,
-        hover_bg: str = HOVER,
-        fg: str = TEXT,
-        border: str = "",
-        font=F_SMALL,
-        padx: int = 12,
-        pady: int = 6,
-        radius: int = 999,
-        parent_bg: str = None,
-        **kwargs,
-    ):
-        p_bg = parent_bg or master.cget("bg")
-        super().__init__(master, bg=p_bg, highlightthickness=0, bd=0, cursor="hand2", **kwargs)
-        self._text = text
-        self._image = image
-        self._command = command
-        self._bg_color = bg
-        self._hover_bg = hover_bg
-        self._fg_color = fg
-        self._border_color = border
-        self._font = font
-        self._padx = padx
-        self._pady = pady
-        self._radius = radius
-        self._state = "normal"
-        self._hovered = False
-        self._bg_photo = None
-
-        self.bind("<Enter>", self._on_enter)
-        self.bind("<Leave>", self._on_leave)
-        self.bind("<Button-1>", self._on_click)
-        self._redraw()
-
-    def _measure(self):
-        f = tkfont.Font(font=self._font)
-        tw = f.measure(self._text) if self._text else 0
-        th = f.metrics("linespace")
-        iw = self._image.width() if self._image else 0
-        ih = self._image.height() if self._image else 0
-        gap = 6 if (self._text and self._image) else 0
-        w = max(28, tw + iw + gap + self._padx * 2)
-        h = max(26, max(th, ih) + self._pady * 2)
-        return int(w), int(h), iw, gap
-
-    def _redraw(self):
-        self.delete("all")
-        w, h, iw, gap = self._measure()
-        super().configure(width=w, height=h)
-
-        fill = self._hover_bg if (self._hovered and self._state != "disabled") else self._bg_color
-        r = min(self._radius, h // 2)
-
-        if Image is not None:
-            S = 2
-            img = Image.new("RGBA", (w * S, h * S), (0, 0, 0, 0))
-            d = ImageDraw.Draw(img)
-            outline = self._border_color if self._border_color else None
-            d.rounded_rectangle(
-                [1, 1, w * S - 2, h * S - 2],
-                radius=r * S,
-                fill=fill,
-                outline=outline,
-                width=2 if outline else 0,
-            )
-            img = img.resize((w, h), Image.LANCZOS)
-            self._bg_photo = ImageTk.PhotoImage(img)
-            self.create_image(0, 0, image=self._bg_photo, anchor="nw")
-        else:
-            self.create_rectangle(0, 0, w, h, fill=fill, outline=self._border_color or fill)
-
-        cy = h // 2
-        if self._image and self._text:
-            f = tkfont.Font(font=self._font)
-            tw = f.measure(self._text)
-            total_w = iw + gap + tw
-            start_x = (w - total_w) // 2
-            self.create_image(start_x + iw // 2, cy, image=self._image, anchor="center")
-            self.create_text(start_x + iw + gap, cy, text=self._text, fill=self._fg_color, font=self._font, anchor="w")
-        elif self._image:
-            self.create_image(w // 2, cy, image=self._image, anchor="center")
-        elif self._text:
-            self.create_text(w // 2, cy, text=self._text, fill=self._fg_color, font=self._font, anchor="center")
-
-    def _on_enter(self, _e=None):
-        if self._state != "disabled":
-            self._hovered = True
-            self._redraw()
-
-    def _on_leave(self, _e=None):
-        self._hovered = False
-        self._redraw()
-
-    def _on_click(self, _e=None):
-        if self._state != "disabled" and self._command:
-            self._command()
-
-    def cget(self, key):
-        if key == "state":
-            return self._state
-        return super().cget(key)
-
-    def __getitem__(self, key):
-        return self.cget(key)
-
-    def configure(self, cnf=None, **kw):
-        if isinstance(cnf, dict):
-            kw.update(cnf)
-        redraw = False
-        if "text" in kw:
-            self._text = kw.pop("text")
-            redraw = True
-        if "image" in kw:
-            self._image = kw.pop("image")
-            redraw = True
-        if "command" in kw:
-            self._command = kw.pop("command")
-        if "bg" in kw:
-            self._bg_color = kw.pop("bg")
-            redraw = True
-        if "hover_bg" in kw:
-            self._hover_bg = kw.pop("hover_bg")
-            redraw = True
-        if "fg" in kw:
-            self._fg_color = kw.pop("fg")
-            redraw = True
-        if "border" in kw:
-            self._border_color = kw.pop("border")
-            redraw = True
-        if "state" in kw:
-            self._state = kw.pop("state")
-            super().configure(cursor="arrow" if self._state == "disabled" else "hand2")
-            redraw = True
-        if "parent_bg" in kw:
-            super().configure(bg=kw.pop("parent_bg"))
-        if kw:
-            super().configure(**kw)
-        if redraw:
-            self._redraw()
-
-    config = configure
-
-
-class PillDropdown(PillButton):
-    """Rounded pill dropdown using PillButton + tk.Menu."""
-
-    def __init__(
-        self,
-        master,
-        textvariable: tk.StringVar,
-        values: list,
-        command=None,
-        font=F_SMALL,
-        bg: str = CARD2,
-        hover_bg: str = HOVER,
-        fg: str = TEXT,
-        border: str = BORDER,
-        padx: int = 12,
-        pady: int = 5,
-        **kwargs,
-    ):
-        self._var = textvariable
-        self._values = list(values)
-        self._on_select = command
-        super().__init__(
-            master,
-            text=f"{self._var.get()}  ▾",
-            command=self._open_menu,
-            bg=bg,
-            hover_bg=hover_bg,
-            fg=fg,
-            border=border,
-            font=font,
-            padx=padx,
-            pady=pady,
-            **kwargs,
-        )
-        self._var.trace_add("write", lambda *_: self.config(text=f"{self._var.get()}  ▾"))
-
-    def _open_menu(self):
-        pop = tk.Toplevel(self)
-        pop.overrideredirect(True)
-        pop.configure(bg=CARD2)
-        wrap = tk.Frame(pop, bg=CARD2, highlightbackground=BORDER, highlightthickness=1, padx=4, pady=4)
-        wrap.pack(fill="both", expand=True)
-
-        def _pick(val):
-            pop.destroy()
-            self._var.set(val)
-            if self._on_select:
-                self._on_select()
-
-        for v in self._values:
-            lbl = tk.Label(
-                wrap, text=str(v), font=self._font, bg=CARD2, fg=TEXT,
-                anchor="w", padx=12, pady=5, cursor="hand2"
-            )
-            lbl.pack(fill="x")
-            lbl.bind("<Enter>", lambda _e, w=lbl: w.config(bg=ACCENT, fg="#ffffff"))
-            lbl.bind("<Leave>", lambda _e, w=lbl: w.config(bg=CARD2, fg=TEXT))
-            lbl.bind("<Button-1>", lambda _e, val=v: _pick(val))
-
-        x = self.winfo_rootx()
-        y = self.winfo_rooty() + self.winfo_height() + 4
-        pop.geometry(f"+{x}+{y}")
-        apply_rounded_window(pop, caption_hex=CARD2, text_hex=TEXT)
-        pop.focus_set()
-        pop.bind("<FocusOut>", lambda _e: pop.destroy() if pop.winfo_exists() else None)
-        pop.bind("<Escape>", lambda _e: pop.destroy() if pop.winfo_exists() else None)
-
-    def set_values(self, values: list):
-        self._values = list(values)
-
-
-def apply_rounded_window(win, caption_hex: str = SURFACE, text_hex: str = TEXT, dark_mode: bool = True):
-    """Apply Windows 11 native rounded corners and dark/light titlebar (DWM)."""
-    if sys.platform != "win32":
-        return
-    try:
-        import ctypes
-        win.update_idletasks()
-        hwnd = ctypes.windll.user32.GetParent(win.winfo_id()) or win.winfo_id()
-        dwm = ctypes.windll.dwmapi
-
-        # 1. Rounded corners (DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWCP_ROUND = 2)
-        dwm.DwmSetWindowAttribute(
-            hwnd, 33, ctypes.byref(ctypes.c_int(2)), ctypes.sizeof(ctypes.c_int)
-        )
-        # 2. Dark/Light mode titlebar (DWMWA_USE_IMMERSIVE_DARK_MODE = 20)
-        dwm.DwmSetWindowAttribute(
-            hwnd, 20, ctypes.byref(ctypes.c_int(1 if dark_mode else 0)), ctypes.sizeof(ctypes.c_int)
-        )
-        # 3. Custom caption & text color (DWMWA_CAPTION_COLOR = 35, DWMWA_TEXT_COLOR = 36)
-        def _to_colorref(hex_c: str) -> int:
-            c = hex_c.lstrip("#")
-            r, g, b = int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16)
-            return (b << 16) | (g << 8) | r
-
-        dwm.DwmSetWindowAttribute(
-            hwnd, 35, ctypes.byref(ctypes.c_int(_to_colorref(caption_hex))), ctypes.sizeof(ctypes.c_int)
-        )
-        dwm.DwmSetWindowAttribute(
-            hwnd, 36, ctypes.byref(ctypes.c_int(_to_colorref(text_hex))), ctypes.sizeof(ctypes.c_int)
-        )
-        # 4. Keep frameless window visible in Alt+Tab, Taskbar, and enable smooth DWM minimize animation
-        GWL_STYLE = -16
-        WS_MINIMIZEBOX = 0x00020000
-        WS_SYSMENU = 0x00080000
-        style = ctypes.windll.user32.GetWindowLongW(hwnd, GWL_STYLE)
-        ctypes.windll.user32.SetWindowLongW(hwnd, GWL_STYLE, style | WS_MINIMIZEBOX | WS_SYSMENU)
-
-        GWL_EXSTYLE = -20
-        WS_EX_APPWINDOW = 0x00040000
-        WS_EX_TOOLWINDOW = 0x00000080
-        ex_style = ctypes.windll.user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
-        new_style = (ex_style & ~WS_EX_TOOLWINDOW) | WS_EX_APPWINDOW
-        if new_style != ex_style:
-            ctypes.windll.user32.SetWindowLongW(hwnd, GWL_EXSTYLE, new_style)
-            win.withdraw()
-            win.after(10, win.deiconify)
-    except Exception:
-        pass
 
 
 def _create_icon(kind: str, color: str = TEXT, size: int = 16):
@@ -2356,12 +2082,6 @@ class YouTubeDownloaderApp:
         self.root.minsize(860, 560)
         self.root.configure(bg=BG)
         self.root.resizable(True, True)
-        self.root.overrideredirect(True)
-        apply_rounded_window(self.root)
-        self._is_maximized = False
-        self._restore_geom = None
-        self.root.bind("<Map>", self._on_root_map, add="+")
-        self._init_frameless_resize()
         self.root.option_add("*TCombobox*Listbox.font", F_SMALL)
 
         try:
@@ -2854,87 +2574,27 @@ class YouTubeDownloaderApp:
         outer = tk.Frame(self.root, bg=BG)
         outer.pack(fill="both", expand=True)
 
-        # 커스텀 안티그래비티 스타일 타이틀바
-        titlebar = tk.Frame(outer, bg=SURFACE, height=34)
-        titlebar.pack(fill="x")
-        titlebar.pack_propagate(False)
+        # 상단 액센트 바
+        tk.Frame(outer, bg=ACCENT, height=3).pack(fill="x")
 
-        self._title_icon = None
-        if Image is not None:
-            try:
-                ip = get_icon_path("icon.ico")
-                if os.path.exists(ip):
-                    im = Image.open(ip).convert("RGBA").resize((18, 18), Image.LANCZOS)
-                    self._title_icon = ImageTk.PhotoImage(im)
-            except Exception:
-                pass
-        title_lbl = tk.Label(
-            titlebar, text="  ClipDock", image=self._title_icon, compound="left",
-            font=F_SMALL, bg=SURFACE, fg=TEXT2, anchor="w"
-        )
-        title_lbl.pack(side="left", fill="y", padx=(8, 0))
-
-        def _start_move(e):
-            self._drag_x = e.x_root - self.root.winfo_x()
-            self._drag_y = e.y_root - self.root.winfo_y()
-
-        def _do_move(e):
-            if not getattr(self, "_is_maximized", False):
-                self.root.geometry(f"+{e.x_root - self._drag_x}+{e.y_root - self._drag_y}")
-
-        for w in (titlebar, title_lbl):
-            w.bind("<ButtonPress-1>", _start_move)
-            w.bind("<B1-Motion>", _do_move)
-            w.bind("<Double-Button-1>", lambda _e: self._toggle_maximize())
-
-        def _draw_win_icon(cv, kind, color):
-            cv.delete("all")
-            cx, cy = 22, 17
-            if kind == "min":
-                cv.create_line(cx - 5, cy, cx + 6, cy, fill=color, width=1)
-            elif kind == "max":
-                cv.create_rectangle(cx - 4, cy - 4, cx + 5, cy + 5, outline=color, width=1)
-            elif kind == "restore":
-                cv.create_line(cx - 2, cy - 5, cx + 5, cy - 5, cx + 5, cy + 2, fill=color, width=1)
-                cv.create_rectangle(cx - 5, cy - 2, cx + 2, cy + 5, outline=color, width=1)
-            elif kind == "close":
-                cv.create_line(cx - 4, cy - 4, cx + 5, cy + 5, fill=color, width=1)
-                cv.create_line(cx + 4, cy - 4, cx - 5, cy + 5, fill=color, width=1)
-
-        def _win_btn(kind, cmd, hover_bg=HOVER, hover_fg=TEXT):
-            cv = tk.Canvas(titlebar, width=44, height=34, bg=SURFACE, highlightthickness=0, bd=0, cursor="hand2")
-            cv._kind = kind
-            cv.pack(side="right", fill="y")
-            _draw_win_icon(cv, kind, TEXT2)
-            cv.bind("<Enter>", lambda _e: (cv.config(bg=hover_bg), _draw_win_icon(cv, cv._kind, hover_fg)))
-            cv.bind("<Leave>", lambda _e: (cv.config(bg=SURFACE), _draw_win_icon(cv, cv._kind, TEXT2)))
-            cv.bind("<Button-1>", lambda _e: cmd())
-            return cv
-
-        self._draw_win_icon = _draw_win_icon
-        _win_btn("close", lambda: on_closing(self, self.root), hover_bg=RED, hover_fg="#ffffff")
-        self._max_btn = _win_btn("max", self._toggle_maximize)
-        _win_btn("min", self._minimize_window)
-
-        # 상단 액센트 바 (슬림 2px)
-        tk.Frame(outer, bg=ACCENT, height=2).pack(fill="x")
-
-        # 1. 상단 원라인 툴바 (Codex/Antigravity 슬림 필 스타일)
-        toolbar = tk.Frame(outer, bg=SURFACE, pady=10, padx=16)
+        # 1. 상단 원라인 툴바
+        toolbar = tk.Frame(outer, bg=SURFACE, pady=12, padx=16)
         toolbar.pack(fill="x")
 
-        self.paste_btn = PillButton(
-            toolbar, text=self._tr("paste"), image=self._icons.get("paste"),
-            font=F_BTN, bg=ACCENT, hover_bg=ACCENT2, fg=_contrast_fg(ACCENT),
-            padx=16, pady=10, command=self._paste_and_download)
-        self.paste_btn.pack(side="left", padx=(0, 12))
+        self.paste_btn = tk.Button(
+            toolbar, text=self._tr("paste"), image=self._icons.get("paste"), compound="left",
+            font=F_BTN, bg=ACCENT, fg=TEXT, activebackground=ACCENT2, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=16, pady=8, bd=0,
+            command=self._paste_and_download)
+        self.paste_btn.pack(side="left", padx=(0, 14))
+        self._bind_hover(self.paste_btn, ACCENT, ACCENT2)
 
         # 포맷 선택
         tk.Label(toolbar, text=self._tr("format"), font=F_SMALL, bg=SURFACE, fg=TEXT2).pack(side="left", padx=(4, 6))
-        fmt_menu = PillDropdown(
-            toolbar, textvariable=self.format_var, values=["mp4", "mp3", "mkv", "webm"],
-            command=self._on_fmt, font=F_SMALL, padx=10, pady=5)
+        fmt_menu = ttk.Combobox(toolbar, textvariable=self.format_var, values=["mp4", "mp3", "mkv", "webm"],
+                                state="readonly", width=6, font=F_SMALL, style="Dark.TCombobox")
         fmt_menu.pack(side="left", padx=(0, 12))
+        fmt_menu.bind("<<ComboboxSelected>>", lambda e: self._on_fmt())
 
         # 화질 선택
         tk.Label(toolbar, text=self._tr("quality"), font=F_SMALL, bg=SURFACE, fg=TEXT2).pack(side="left", padx=(0, 6))
@@ -2943,10 +2603,9 @@ class YouTubeDownloaderApp:
             best_q = "Best" if self.cfg_lang.get() == "en" else "최고 화질"
         if self.quality_var.get() in BEST_QUALITY_LABELS:
             self.quality_var.set(best_q)
-        self.qual_menu = PillDropdown(
-            toolbar, textvariable=self.quality_var,
-            values=[best_q, "1080p", "720p", "480p", "360p"],
-            font=F_SMALL, padx=10, pady=5)
+        self.qual_menu = ttk.Combobox(toolbar, textvariable=self.quality_var,
+                                      values=[best_q, "1080p", "720p", "480p", "360p"],
+                                      state="readonly", width=9, font=F_SMALL, style="Dark.TCombobox")
         self.qual_menu.pack(side="left", padx=(0, 12))
 
         # 저장 경로 버튼
@@ -3222,224 +2881,30 @@ class YouTubeDownloaderApp:
         self.log_box.tag_config("warn", foreground=AMBER)
         self.log_box.tag_config("err", foreground=RED)
 
-    def _init_frameless_resize(self):
-        self._resize_edge = ""
-        self._resize_data = None
-        M = 6
-
-        def _hit_test(e):
-            if getattr(self, "_is_maximized", False):
-                return ""
-            rx, ry = self.root.winfo_rootx(), self.root.winfo_rooty()
-            rw, rh = self.root.winfo_width(), self.root.winfo_height()
-            x, y = e.x_root - rx, e.y_root - ry
-            left = x <= M
-            right = x >= rw - M
-            top = y <= M
-            bottom = y >= rh - M
-            edge = ""
-            if top:
-                edge += "n"
-            elif bottom:
-                edge += "s"
-            if left:
-                edge += "w"
-            elif right:
-                edge += "e"
-            return edge
-
-        _CURSORS = {
-            "n": "size_ns", "s": "size_ns",
-            "w": "size_we", "e": "size_we",
-            "nw": "size_nw_se", "se": "size_nw_se",
-            "ne": "size_ne_sw", "sw": "size_ne_sw",
-        }
-
-        def _on_motion(e):
-            if self._resize_data is not None:
-                return
-            edge = _hit_test(e)
-            self.root.config(cursor=_CURSORS.get(edge, ""))
-
-        def _on_press(e):
-            edge = _hit_test(e)
-            if edge:
-                self._resize_edge = edge
-                self._resize_data = (
-                    e.x_root, e.y_root,
-                    self.root.winfo_width(), self.root.winfo_height(),
-                    self.root.winfo_x(), self.root.winfo_y(),
-                )
-                return "break"
-
-        self._resize_pending = False
-        self._resize_target_geom = None
-
-        def _apply_resize():
-            self._resize_pending = False
-            if self._resize_target_geom:
-                self.root.geometry(self._resize_target_geom)
-                self._resize_target_geom = None
-
-        def _on_drag(e):
-            if not self._resize_data:
-                return
-            sx, sy, sw, sh, rx, ry = self._resize_data
-            dx, dy = e.x_root - sx, e.y_root - sy
-            nw, nh, nx, ny = sw, sh, rx, ry
-            min_w, min_h = 860, 560
-            edge = self._resize_edge
-            if "e" in edge:
-                nw = max(min_w, sw + dx)
-            if "s" in edge:
-                nh = max(min_h, sh + dy)
-            if "w" in edge:
-                nw = max(min_w, sw - dx)
-                nx = rx + (sw - nw)
-            if "n" in edge:
-                nh = max(min_h, sh - dy)
-                ny = ry + (sh - nh)
-            self._resize_target_geom = f"{nw}x{nh}+{nx}+{ny}"
-            if not self._resize_pending:
-                self._resize_pending = True
-                self.root.after(16, _apply_resize)
-            return "break"
-
-        def _on_release(_e):
-            if self._resize_target_geom:
-                self.root.geometry(self._resize_target_geom)
-                self._resize_target_geom = None
-            self._resize_pending = False
-            self._resize_data = None
-            self._resize_edge = ""
-
-        self.root.bind("<Motion>", _on_motion, add="+")
-        self.root.bind("<ButtonPress-1>", _on_press, add="+")
-        self.root.bind("<B1-Motion>", _on_drag, add="+")
-        self.root.bind("<ButtonRelease-1>", _on_release, add="+")
-
-    def _minimize_window(self):
-        if sys.platform == "win32":
-            try:
-                import ctypes
-                hwnd = ctypes.windll.user32.GetParent(self.root.winfo_id()) or self.root.winfo_id()
-                ctypes.windll.user32.ShowWindow(hwnd, 6)  # SW_MINIMIZE
-                return
-            except Exception:
-                pass
-        self.root.overrideredirect(False)
-        self.root.iconify()
-
-    def _on_root_map(self, _e=None):
-        if self.root.state() == "normal" and not self.root.overrideredirect():
-            self.root.overrideredirect(True)
-            apply_rounded_window(self.root, caption_hex=SURFACE, text_hex=TEXT, dark_mode=not self.cfg_light_mode.get())
-
-    def _toggle_maximize(self):
-        if getattr(self, "_is_maximized", False):
-            if self._restore_geom:
-                self.root.geometry(self._restore_geom)
-            self._is_maximized = False
-        else:
-            self._restore_geom = self.root.geometry()
-            sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
-            self.root.geometry(f"{sw}x{sh - 40}+0+0")
-            self._is_maximized = True
-        if hasattr(self, "_max_btn") and self._max_btn.winfo_exists():
-            self._max_btn._kind = "restore" if self._is_maximized else "max"
-            self._draw_win_icon(self._max_btn, self._max_btn._kind, TEXT2)
-
     def _open_settings(self):
-        existing = getattr(self, "_settings_overlay", None)
-        if existing is not None and existing.winfo_exists():
-            existing.destroy()
-            self._settings_overlay = None
-            return
-
-        overlay = tk.Frame(self.root, bg="#050609")
+        win = tk.Toplevel(self.root)
+        win.title(self._tr("settings_title"))
+        win.geometry("740x530")
+        win.resizable(False, False)
+        win.configure(bg=BG)
+        win.transient(self.root)
+        win.grab_set()
         try:
-            from PIL import ImageGrab, ImageFilter, ImageEnhance
-            self.root.update_idletasks()
-            rx, ry = self.root.winfo_rootx(), self.root.winfo_rooty()
-            rw, rh = self.root.winfo_width(), self.root.winfo_height()
-            if rw > 10 and rh > 10:
-                snap = ImageGrab.grab(bbox=(rx, ry, rx + rw, ry + rh))
-                snap = snap.filter(ImageFilter.GaussianBlur(radius=10))
-                snap = ImageEnhance.Brightness(snap).enhance(0.45)
-                self._blur_snap_pil = snap
-                self._blur_bg_photo = ImageTk.PhotoImage(snap)
-                bg_lbl = tk.Label(overlay, image=self._blur_bg_photo, bd=0)
-                bg_lbl.place(relx=0, rely=0, relwidth=1, relheight=1)
-                bg_lbl.bind("<Button-1>", lambda _e: _close_settings())
+            p = get_icon_path("icon.ico")
+            if os.path.exists(p):
+                win.iconbitmap(p)
         except Exception:
             pass
-        overlay.place(relx=0, rely=0, relwidth=1, relheight=1)
-        overlay.lift()
-        self._settings_overlay = overlay
 
-        def _close_settings(_e=None):
-            if overlay.winfo_exists():
-                overlay.destroy()
-            self._settings_overlay = None
-
-        overlay.bind("<Button-1>", _close_settings)
-        self.root.bind("<Escape>", _close_settings, add="+")
-
-        W, H, R = 740, 530, 16
-        modal_wrap = tk.Canvas(overlay, width=W, height=H, bg="#050609", highlightthickness=0, bd=0)
-        modal_wrap.place(relx=0.5, rely=0.56, anchor="center")
-        modal_wrap.bind("<Button-1>", lambda e: "break")
-
-        def _anim_up(step=0):
-            if not modal_wrap.winfo_exists():
-                return
-            t = min(1.0, step / 8.0)
-            ease = 1.0 - (1.0 - t) ** 3
-            modal_wrap.place_configure(rely=0.56 - 0.06 * ease)
-            if step < 8:
-                self.root.after(12, lambda: _anim_up(step + 1))
-
-        self.root.after(10, _anim_up)
-
-        if Image is not None:
-            S = 2
-            base_bg = None
-            try:
-                if hasattr(self, "_blur_snap_pil") and self._blur_snap_pil is not None:
-                    bw, bh = self._blur_snap_pil.size
-                    x0 = max(0, (bw - W) // 2)
-                    y0 = max(0, (bh - H) // 2)
-                    base_bg = self._blur_snap_pil.crop((x0, y0, x0 + W, y0 + H)).convert("RGBA")
-            except Exception:
-                base_bg = None
-            img = base_bg.resize((W * S, H * S), Image.LANCZOS) if base_bg else Image.new("RGBA", (W * S, H * S), (0, 0, 0, 0))
-            d = ImageDraw.Draw(img)
-            d.rounded_rectangle([1, 1, W * S - 2, H * S - 2], radius=R * S, fill=CARD, outline=BORDER, width=2)
-            img = img.resize((W, H), Image.LANCZOS)
-            self._settings_bg_photo = ImageTk.PhotoImage(img)
-            modal_wrap.create_image(0, 0, image=self._settings_bg_photo, anchor="nw")
-        else:
-            modal_wrap.create_rectangle(0, 0, W, H, fill=CARD, outline=BORDER)
-
-        win = overlay  # compatibility alias for child widgets & _switch_theme_live
-
-        body = tk.Frame(modal_wrap, bg=CARD)
-        modal_wrap.create_window(12, 12, window=body, anchor="nw", width=W - 24, height=H - 24)
+        body = tk.Frame(win, bg=BG)
+        body.pack(fill="both", expand=True)
 
         sidebar = tk.Frame(body, bg=SURFACE, width=190)
         sidebar.pack(side="left", fill="y")
         sidebar.pack_propagate(False)
 
-        content = tk.Frame(body, bg=CARD, padx=24, pady=16)
+        content = tk.Frame(body, bg=CARD, padx=24, pady=20)
         content.pack(side="left", fill="both", expand=True)
-
-        # 우측 상단 닫기(✕) 버튼 (안티그래비티 스타일)
-        close_row = tk.Frame(content, bg=CARD)
-        close_row.pack(fill="x", pady=(0, 2))
-        PillButton(
-            close_row, text="✕", font=F_SMALL, bg=CARD, hover_bg=HOVER, fg=TEXT2,
-            padx=8, pady=3, command=_close_settings,
-        ).pack(side="right")
 
         pages = {}
         tab_btns = {}
@@ -3565,28 +3030,31 @@ class YouTubeDownloaderApp:
         tk.Label(c_row, text=self._tr("accent_color"), font=F_LABEL, bg=CARD, fg=TEXT).pack(side="left")
         c_btns = tk.Frame(c_row, bg=CARD)
         c_btns.pack(side="right")
-        PillButton(
-            c_btns, text=self._tr("btn_reset"), font=F_SMALL, bg=CARD2, hover_bg=HOVER, fg=TEXT2,
-            border=BORDER, padx=12, pady=6,
-            command=lambda: (self.cfg_accent.set("#7c3aed"), self._save_config(), self._apply_accent_live())
-        ).pack(side="right", padx=(8, 0))
+        tk.Button(
+            c_btns, text=self._tr("btn_reset"), font=F_TINY, bg=CARD2, fg=TEXT2,
+            relief="flat", cursor="hand2", padx=8, pady=4, bd=0,
+            command=lambda: (self.cfg_accent.set("#7c3aed"), self._save_config(), self._switch_theme_live(win))
+        ).pack(side="right", padx=(6, 0))
         def pick_color():
             col = colorchooser.askcolor(color=self.cfg_accent.get(), title=self._tr("color_picker_title"), parent=win)
             if col and col[1]:
                 self.cfg_accent.set(col[1])
                 self._save_config()
-                self._apply_accent_live()
-        PillButton(
-            c_btns, text=self._tr("btn_choose_color"), font=F_SMALL, bg=ACCENT, hover_bg=ACCENT2, fg=_contrast_fg(ACCENT),
-            padx=14, pady=6, command=pick_color
+                self._switch_theme_live(win)
+        tk.Button(
+            c_btns, text=self._tr("btn_choose_color"), font=F_SMALL, bg=ACCENT, fg="#ffffff",
+            relief="flat", cursor="hand2", padx=10, pady=4, bd=0,
+            command=pick_color
         ).pack(side="right")
 
         upd_row = tk.Frame(p_gen, bg=CARD, pady=12)
         upd_row.pack(fill="x")
         tk.Label(upd_row, text=f"{self._tr('cur_ver_prefix')}{CURRENT_VERSION}", font=F_SMALL, bg=CARD, fg=TEXT2).pack(side="left")
-        PillButton(
-            upd_row, text=self._tr("check_update_now"), font=F_SMALL, bg=ACCENT, hover_bg=ACCENT2, fg=_contrast_fg(ACCENT),
-            padx=16, pady=7, command=lambda: self._check_for_updates(manual=True)
+        tk.Button(
+            upd_row, text=self._tr("check_update_now"), font=F_SMALL, bg=ACCENT, fg=TEXT,
+            activebackground=ACCENT2, activeforeground=TEXT,
+            relief="flat", cursor="hand2", padx=12, pady=5, bd=0,
+            command=lambda: self._check_for_updates(manual=True)
         ).pack(side="right")
         pages["general"] = p_gen
 
@@ -3797,38 +3265,12 @@ class YouTubeDownloaderApp:
         ).pack(side="left", expand=True, fill="x", padx=(4, 0))
 
         show_page("general")
-
-    def _apply_accent_live(self):
-        old_accent = ACCENT
-        self._apply_palette()
-        new_fg = _contrast_fg(ACCENT)
-
-        def _walk(widget):
-            for w in widget.winfo_children():
-                if isinstance(w, PillButton) and getattr(w, "_bg", None) == old_accent:
-                    w._bg = ACCENT
-                    w._hover_bg = ACCENT2
-                    w._fg = new_fg
-                    w._redraw()
-                elif isinstance(w, tk.Label):
-                    try:
-                        if w.cget("fg") == old_accent:
-                            w.config(fg=ACCENT)
-                    except tk.TclError:
-                        pass
-                elif isinstance(w, tk.Frame):
-                    try:
-                        if w.cget("bg") == old_accent:
-                            w.config(bg=ACCENT)
-                    except tk.TclError:
-                        pass
-                _walk(w)
-
-        _walk(self.root)
-        self._set_status(self._tr("status_theme_changed"), GREEN)
+        win.update_idletasks()
+        rx = self.root.winfo_x() + (self.root.winfo_width() - 680) // 2
+        ry = self.root.winfo_y() + (self.root.winfo_height() - 400) // 2
+        win.geometry(f"+{rx}+{ry}")
 
     def _switch_theme_live(self, settings_win=None):
-        apply_rounded_window(self.root, caption_hex=SURFACE, text_hex=TEXT, dark_mode=not self.cfg_light_mode.get())
         if settings_win and settings_win.winfo_exists():
             settings_win.destroy()
         self._save_history()
