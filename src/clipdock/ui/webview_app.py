@@ -14,7 +14,12 @@ import webview
 from clipdock import CURRENT_VERSION
 from clipdock.core.config import atomic_write_json, export_config, import_config
 import yt_dlp
-from clipdock.core.downloader import FFMPEG_EXE, classify_download_error, make_opts
+from clipdock.core.downloader import (
+    FFMPEG_EXE,
+    classify_download_error,
+    extract_info_with_fallback,
+    make_opts,
+)
 from clipdock.core.security import validate_url
 
 
@@ -46,7 +51,10 @@ def _load_config() -> Dict[str, Any]:
         "h264_prefer": True,
         "subtitles": False,
         "embed_thumbnail": True,
+        "embed_chapters": True,
         "playlist_subfolder": False,
+        "force_ipv4": False,
+        "clipboard_watch": False,
         "notify_popup": True,
         "notify_sound": True,
         "auto_check_update": True,
@@ -70,6 +78,36 @@ def _guess_thumbnail(url: str) -> str:
     if not match:
         return ""
     return f"https://i.ytimg.com/vi/{match.group(1)}/mqdefault.jpg"
+
+
+def _format_bytes(size: float) -> str:
+    """Format byte count into human-readable string."""
+    if not size or size <= 0:
+        return ""
+    for unit in ("B", "KB", "MB", "GB", "TB"):
+        if size < 1024.0 or unit == "TB":
+            return f"{size:.1f} {unit}" if unit != "B" else f"{int(size)} B"
+        size /= 1024.0
+    return ""
+
+
+def _parse_timestamp(ts: str) -> Optional[float]:
+    """Parse 'HH:MM:SS', 'MM:SS', or seconds string into float seconds."""
+    val = (ts or "").strip()
+    if not val:
+        return None
+    parts = val.split(":")
+    try:
+        nums = [float(p) for p in parts]
+    except ValueError:
+        return None
+    if len(nums) == 1:
+        return max(0.0, nums[0])
+    if len(nums) == 2:
+        return max(0.0, nums[0] * 60.0 + nums[1])
+    if len(nums) == 3:
+        return max(0.0, nums[0] * 3600.0 + nums[1] * 60.0 + nums[2])
+    return None
 
 
 def _parse_speed_limit(val: str) -> Optional[int]:
@@ -377,7 +415,56 @@ class ClipDockApi:
             return []
         return self.add_download(text, fmt, quality)
 
-    def add_download(self, raw_urls: str, fmt: str, quality: str) -> List[Dict[str, Any]]:
+    def preview_url(self, raw_url: str) -> Dict[str, Any]:
+        """Fetch lightweight metadata for a URL (video or playlist) without downloading."""
+        try:
+            url = validate_url(raw_url.strip())
+        except ValueError as exc:
+            return {"ok": False, "error": str(exc)}
+        opts = make_opts(
+            {"extract_flat": "in_playlist", "noplaylist": False},
+            force_ipv4=bool(self._config.get("force_ipv4", False)),
+        )
+        browser = self._config.get("cookie_browser")
+        if browser and browser != "None":
+            opts["cookiesfrombrowser"] = (browser.lower(),)
+        try:
+            info = extract_info_with_fallback(yt_dlp.YoutubeDL, url, opts, download=False, log_fn=self._log)
+        except Exception as exc:
+            _, friendly = classify_download_error(exc)
+            return {"ok": False, "error": friendly}
+        if not info:
+            return {"ok": False, "error": "영상 정보를 가져올 수 없습니다."}
+        is_playlist = info.get("_type") == "playlist" or bool(info.get("entries"))
+        entries = []
+        if is_playlist:
+            for e in (info.get("entries") or [])[:50]:
+                if not e:
+                    continue
+                entries.append({
+                    "title": e.get("title") or e.get("url") or "제목 없음",
+                    "url": e.get("webpage_url") or e.get("url") or "",
+                    "duration": e.get("duration") or 0,
+                })
+        return {
+            "ok": True,
+            "url": url,
+            "title": info.get("title") or url,
+            "uploader": info.get("uploader") or info.get("channel") or "",
+            "duration": info.get("duration") or 0,
+            "thumbnail": info.get("thumbnail") or _guess_thumbnail(url),
+            "is_playlist": is_playlist,
+            "entries": entries,
+        }
+
+    def add_download(
+        self,
+        raw_urls: str,
+        fmt: str,
+        quality: str,
+        start_time: str = "",
+        end_time: str = "",
+    ) -> List[Dict[str, Any]]:
         urls = [u.strip() for u in raw_urls.splitlines() if u.strip()]
         created: List[Dict[str, Any]] = []
         for raw_url in urls:
@@ -398,10 +485,13 @@ class ClipDockApi:
                 "status": "failed" if validation_error else "downloading",
                 "progress": 0.0,
                 "speed": "",
+                "size_text": "",
                 "error": validation_error,
                 "thumbnail": _guess_thumbnail(url),
                 "filepath": "",
                 "paused": False,
+                "start_time": (start_time or "").strip(),
+                "end_time": (end_time or "").strip(),
             }
             pause_ev = threading.Event()
             pause_ev.set()
@@ -458,6 +548,9 @@ class ClipDockApi:
                     downloaded = d.get("downloaded_bytes") or 0
                     if total > 0:
                         target["progress"] = round(min(100.0, (downloaded / total) * 100.0), 1)
+                        target["size_text"] = f"{_format_bytes(downloaded)} / {_format_bytes(total)}"
+                    elif downloaded > 0:
+                        target["size_text"] = _format_bytes(downloaded)
                     target["speed"] = (d.get("_speed_str") or "").strip()
                     if target["status"] not in ("paused", "cancelling"):
                         target["status"] = "downloading"
@@ -498,26 +591,44 @@ class ClipDockApi:
                 extra,
                 embed_subtitles=bool(self._config.get("subtitles", False)),
                 embed_metadata=embed_thumb,
+                embed_chapters=bool(self._config.get("embed_chapters", True)),
+                force_ipv4=bool(self._config.get("force_ipv4", False)),
             )
+            if self._config.get("playlist_subfolder", False):
+                opts["outtmpl"] = os.path.join(out_dir, "%(playlist_title,.)s", tpl)
+            start_sec = _parse_timestamp(item.get("start_time", ""))
+            end_sec = _parse_timestamp(item.get("end_time", ""))
+            if start_sec is not None or end_sec is not None:
+                s = start_sec if start_sec is not None else 0.0
+                e = end_sec if end_sec is not None else float("inf")
+                if e > s:
+                    opts["download_ranges"] = yt_dlp.utils.download_range_func(None, [(s, e)])
+                    opts["force_keyframes_at_cuts"] = True
             if embed_thumb:
                 opts["writethumbnail"] = True
                 pps = list(opts.get("postprocessors") or [])
                 if not any(isinstance(p, dict) and p.get("key") == "EmbedThumbnail" for p in pps):
                     pps.append({"key": "EmbedThumbnail"})
                 opts["postprocessors"] = pps
-            with yt_dlp.YoutubeDL(opts) as ydl:
-                info = ydl.extract_info(item["url"], download=True) or {}
-                title = info.get("title") or item["url"]
-                filepath = ""
-                downloads = info.get("requested_downloads") or []
-                if downloads:
-                    filepath = downloads[-1].get("filepath") or downloads[-1].get("filename") or ""
-                if not filepath:
-                    try:
+            info = extract_info_with_fallback(
+                yt_dlp.YoutubeDL,
+                item["url"],
+                opts,
+                download=True,
+                log_fn=self._log,
+            )
+            title = info.get("title") or item["url"]
+            filepath = ""
+            downloads = info.get("requested_downloads") or []
+            if downloads:
+                filepath = downloads[-1].get("filepath") or downloads[-1].get("filename") or ""
+            if not filepath:
+                try:
+                    with yt_dlp.YoutubeDL(opts) as ydl:
                         filepath = ydl.prepare_filename(info)
-                    except Exception:
-                        filepath = ""
-                thumb = info.get("thumbnail") or ""
+                except Exception:
+                    filepath = ""
+            thumb = info.get("thumbnail") or ""
             with self._lock:
                 target = next((x for x in self._items if x["id"] == item_id), None)
                 if target:
@@ -528,6 +639,8 @@ class ClipDockApi:
                     target["paused"] = False
                     if filepath:
                         target["filepath"] = filepath
+                        if os.path.isfile(filepath):
+                            target["size_text"] = _format_bytes(os.path.getsize(filepath))
                     if thumb and not target.get("thumbnail"):
                         target["thumbnail"] = thumb
                 self._refresh_status_locked()
@@ -553,7 +666,6 @@ class ClipDockApi:
                         target["status"] = "failed"
                         _, friendly_err = classify_download_error(exc)
                         target["error"] = friendly_err
-                        target["error"] = msg
                 self._refresh_status_locked()
             _save_history(self._items)
 

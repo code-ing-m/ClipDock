@@ -617,6 +617,14 @@
     <div class="modal-box url-modal-box">
       <div class="modal-header"><h3>직접 URL 입력</h3><button class="pill-btn sm" onclick="closeUrlModal()">✕</button></div>
       <textarea id="urlArea" class="url-area" placeholder="유튜브 URL을 한 줄에 하나씩 입력하세요..."></textarea>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--text-muted);">
+        <span>구간 자르기(선택):</span>
+        <input id="startTimeInput" type="text" placeholder="시작 (예: 00:30)" style="width:115px;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-size:12px;">
+        <span>~</span>
+        <input id="endTimeInput" type="text" placeholder="종료 (예: 01:45)" style="width:115px;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-size:12px;">
+        <button class="pill-btn sm" onclick="previewUrlInput()" style="margin-left:auto;">미리보기</button>
+      </div>
+      <div id="urlPreviewBox" style="display:none;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);font-size:12px;max-height:180px;overflow:auto;"></div>
       <div style="display:flex;justify-content:flex-end;gap:8px;">
         <button class="pill-btn" onclick="closeUrlModal()">취소</button>
         <button class="pill-btn primary" onclick="submitUrls()">다운로드 시작</button>
@@ -971,8 +979,8 @@
       if (it.status === 'cancelling') return `${fmt} · 취소 중...`;
       if (it.status === 'cancelled') return `${fmt} · 취소됨`;
       if (paused || it.status === 'paused') return `${fmt} · 일시 중지됨`;
-      if (it.status === 'downloading') return `${fmt} · ${it.quality || ''} · ${it.progress || 0}% ${it.speed || ''}`.replace(/\s+/g, ' ').trim();
-      if (it.status === 'completed') return `${fmt} · 완료`;
+      if (it.status === 'downloading') return `${fmt} · ${it.quality || ''} · ${it.progress || 0}%${it.size_text ? ' · ' + it.size_text : ''} ${it.speed || ''}`.replace(/\s+/g, ' ').trim();
+      if (it.status === 'completed') return `${fmt} · 완료${it.size_text ? ' · ' + it.size_text : ''}`;
       if (it.status === 'failed') return `${fmt} · 실패`;
       return `${fmt} · ${it.quality || ''}`;
     }
@@ -1135,11 +1143,50 @@
     function openUrlModal() { document.getElementById('urlModal').classList.add('open'); }
     function closeUrlModal() { document.getElementById('urlModal').classList.remove('open'); }
 
+    async function previewUrlInput() {
+      const raw = document.getElementById('urlArea').value.trim();
+      if (!raw) return;
+      const firstUrl = raw.split(/\r?\n/)[0].trim();
+      const box = document.getElementById('urlPreviewBox');
+      box.style.display = 'block';
+      box.innerHTML = '<span style="color:var(--text-muted);">영상 정보를 불러오는 중...</span>';
+      const res = await apiCall('preview_url', firstUrl);
+      if (!res || !res.ok) {
+        box.innerHTML = `<span style="color:#ff5c7c;">${(res && res.error) || '미리보기 실패'}</span>`;
+        return;
+      }
+      if (res.is_playlist && res.entries && res.entries.length) {
+        const rows = res.entries.map((e, i) => `
+          <label style="display:flex;align-items:center;gap:6px;padding:3px 0;cursor:pointer;">
+            <input type="checkbox" class="pl-entry-chk" value="${e.url.replace(/"/g, '&quot;')}" checked>
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${i + 1}. ${e.title}</span>
+          </label>`).join('');
+        box.innerHTML = `<div style="font-weight:600;margin-bottom:6px;">재생목록: ${res.title} (${res.entries.length}개)</div>${rows}`;
+      } else {
+        const dur = res.duration ? `${Math.floor(res.duration / 60)}:${String(Math.floor(res.duration % 60)).padStart(2, '0')}` : '';
+        box.innerHTML = `
+          <div style="display:flex;gap:10px;align-items:center;">
+            ${res.thumbnail ? `<img src="${res.thumbnail}" style="width:88px;height:50px;object-fit:cover;border-radius:6px;">` : ''}
+            <div style="min-width:0;">
+              <div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${res.title}</div>
+              <div style="color:var(--text-muted);margin-top:2px;">${res.uploader || ''}${dur ? ' · ' + dur : ''}</div>
+            </div>
+          </div>`;
+      }
+    }
+
     async function submitUrls() {
-      const raw = document.getElementById('urlArea').value;
+      const checked = Array.from(document.querySelectorAll('.pl-entry-chk:checked')).map(el => el.value).filter(Boolean);
+      const raw = checked.length ? checked.join('\n') : document.getElementById('urlArea').value;
       if (!raw.trim()) return;
-      await apiCall('add_download', raw, document.getElementById('fmtSelect').value, document.getElementById('qualSelect').value);
+      const startT = document.getElementById('startTimeInput').value.trim();
+      const endT = document.getElementById('endTimeInput').value.trim();
+      await apiCall('add_download', raw, document.getElementById('fmtSelect').value, document.getElementById('qualSelect').value, startT, endT);
       document.getElementById('urlArea').value = '';
+      document.getElementById('startTimeInput').value = '';
+      document.getElementById('endTimeInput').value = '';
+      document.getElementById('urlPreviewBox').style.display = 'none';
+      document.getElementById('urlPreviewBox').innerHTML = '';
       closeUrlModal();
       syncState();
     }

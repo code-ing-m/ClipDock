@@ -16,6 +16,7 @@ def base_opts():
         "extractor_retries": 5,
         "file_access_retries": 3,
         "socket_timeout": 30,
+        "sleep_interval_requests": 1,
         "geo_bypass": True,
         "ignoreerrors": False,
         "ffmpeg_location": FFMPEG_EXE,
@@ -30,10 +31,13 @@ def make_opts(
     embed_metadata: bool = False,
     embed_chapters: bool = False,
     resume: bool = True,
+    force_ipv4: bool = False,
 ) -> dict:
     o = base_opts()
     if resume:
         o["continuedl"] = True
+    if force_ipv4:
+        o["force_ipv4"] = True
     if embed_subtitles:
         o["writesubtitles"] = True
         o["writeautomaticsub"] = True
@@ -78,3 +82,43 @@ def classify_download_error(error: Exception | str) -> tuple[str, str]:
         if any(kw in msg for kw in keywords):
             return category, friendly
     return "unknown", f"다운로드 중 오류가 발생했습니다: {error}"
+
+
+CLIENT_FALLBACK_PROFILES = (
+    None,
+    {"youtube": {"player_client": ["android", "web"]}},
+    {"youtube": {"player_client": ["ios", "tv"]}},
+)
+
+
+def should_retry_with_fallback(error: Exception | str) -> bool:
+    """Return True if an error may be resolved by switching YouTube player_client."""
+    msg = str(error or "").lower()
+    if "cancelled" in msg or "취소" in msg:
+        return False
+    category, _ = classify_download_error(error)
+    return category not in ("private", "unavailable", "disk")
+
+
+def extract_info_with_fallback(ydl_cls, url: str, opts: dict, *, download: bool = True, log_fn=None) -> dict:
+    """Run yt-dlp extract_info, falling back to alternative YouTube player clients on retryable errors."""
+    last_exc = None
+    for idx, profile in enumerate(CLIENT_FALLBACK_PROFILES):
+        attempt_opts = dict(opts)
+        if profile is not None:
+            existing_args = dict(attempt_opts.get("extractor_args") or {})
+            existing_args.update(profile)
+            attempt_opts["extractor_args"] = existing_args
+            if log_fn:
+                clients = profile.get("youtube", {}).get("player_client", [])
+                log_fn(f"클라이언트 폴백 재시도 ({', '.join(clients)}): {url}")
+        try:
+            with ydl_cls(attempt_opts) as ydl:
+                return ydl.extract_info(url, download=download) or {}
+        except Exception as exc:
+            last_exc = exc
+            if idx == len(CLIENT_FALLBACK_PROFILES) - 1 or not should_retry_with_fallback(exc):
+                raise
+    if last_exc is not None:
+        raise last_exc
+    return {}
