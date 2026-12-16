@@ -31,7 +31,7 @@ jobs:
 
       - name: Build EXE (onefile)
         run: |
-          pyinstaller --noconfirm --onefile --windowed --paths src --name "ClipDock" --icon="assets/icon.ico" --add-data "assets/icon.ico;assets" --add-data "assets/icon.png;assets" main.py
+          pyinstaller --noconfirm --onefile --windowed --paths src --name "ClipDock" --icon="assets/icon.ico" --add-data "assets/icon.ico;assets" --add-data "assets/icon.png;assets" --add-data "src/clipdock/ui/web/index.html;clipdock/ui/web" main.py
 
       - name: Package Auto-Update ZIP
         shell: pwsh

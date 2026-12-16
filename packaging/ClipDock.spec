@@ -8,7 +8,7 @@ a = Analysis(
     [os.path.join(ROOT_DIR, 'main.py')],
     pathex=[SRC_DIR, ROOT_DIR],
     binaries=[],
-    datas=[('../assets/icon.ico', 'assets'), ('../assets/icon.png', 'assets')],
+    datas=[('../assets/icon.ico', 'assets'), ('../assets/icon.png', 'assets'), ('../src/clipdock/ui/web/index.html', 'clipdock/ui/web')],
     hiddenimports=[
         'clipdock',
         'clipdock.ui',
