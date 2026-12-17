@@ -876,7 +876,8 @@
       if (hi && document.activeElement !== hi) hi.value = acc;
       document.getElementById('statusText').textContent = state.status_text || '준비 완료';
       document.getElementById('saveDirText').textContent = (state.strings?.save_prefix || '저장:') + ' ' + (cfg.download_dir || '');
-      document.getElementById('versionText').textContent = 'v' + (state.version || '1.8.3');
+      const rawVer = String(state.version || '1.8.3');
+      document.getElementById('versionText').textContent = rawVer.startsWith('v') ? rawVer : 'v' + rawVer;
       const ub = document.getElementById('upgradeBtn');
       if (ub) ub.style.display = state.is_frozen ? 'none' : '';
       const cub = document.getElementById('checkUpdateBtn');
@@ -1321,7 +1322,10 @@
       const genKeys = ['auto_update', 'log_feature', 'tray_minimize', 'lang_label', 'theme_label', 'accent_color', 'save_folder_label', 'cur_ver_prefix'];
       genKeys.forEach((k, i) => {
         if (!genTitles[i]) return;
-        if (k === 'cur_ver_prefix' && s[k]) genTitles[i].textContent = s[k] + 'v' + (state.version || '1.8.3');
+        if (k === 'cur_ver_prefix' && s[k]) {
+          const rawVer = String(state.version || '1.8.3');
+          genTitles[i].textContent = s[k] + (rawVer.startsWith('v') ? rawVer : 'v' + rawVer);
+        }
         else if (k === 'save_folder_label' && s.save_prefix) genTitles[i].textContent = s.save_prefix.replace(/[:\s]+$/, '');
         else if (s[k]) genTitles[i].textContent = s[k];
       });

@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -442,13 +443,22 @@ class ClipDockApi:
                 if getattr(sys, "frozen", False):
                     cur_exe = sys.executable
                     old_exe = cur_exe + ".old"
-                    if os.path.exists(old_exe):
+                    if os.path.exists(old_exe) and os.path.exists(cur_exe):
                         try:
                             os.remove(old_exe)
                         except OSError:
                             pass
-                    os.replace(cur_exe, old_exe)
-                    shutil.copy2(tmp_path, cur_exe)
+                    if os.path.exists(cur_exe):
+                        os.replace(cur_exe, old_exe)
+                    try:
+                        shutil.copy2(tmp_path, cur_exe)
+                    except Exception:
+                        if os.path.exists(old_exe) and not os.path.exists(cur_exe):
+                            try:
+                                os.replace(old_exe, cur_exe)
+                            except OSError:
+                                pass
+                        raise
                     try:
                         os.remove(tmp_path)
                     except OSError:
