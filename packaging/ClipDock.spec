@@ -57,7 +57,7 @@ splash = Splash(
     os.path.join(ROOT_DIR, 'assets', 'splash.png'),
     binaries=a.binaries,
     datas=a.datas,
-    text_pos=(80, 206),
+    text_pos=(24, 206),
     text_size=10,
     text_color='#9ca3af',
     minify_script=True,
