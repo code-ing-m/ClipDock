@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import unicodedata
 import time
 import uuid
 from pathlib import Path
@@ -204,6 +205,32 @@ def _load_history() -> List[Dict[str, Any]]:
     return []
 
 
+def _groups_history_path() -> Path:
+    return _history_path().parent / "groups_history.json"
+
+
+def _load_groups() -> List[Dict[str, Any]]:
+    p = _groups_history_path()
+    if p.exists():
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+            if isinstance(data, list):
+                for g in data:
+                    if g.get("status") == "downloading":
+                        g["status"] = "cancelled"
+                return data
+        except Exception:
+            pass
+    return []
+
+
+def _save_groups(groups: List[Dict[str, Any]]) -> None:
+    try:
+        atomic_write_json(str(_groups_history_path()), groups[-50:])
+    except Exception:
+        pass
+
+
 def _save_history(items: List[Dict[str, Any]]) -> None:
     try:
         atomic_write_json(str(_history_path()), items[-200:])
@@ -218,11 +245,14 @@ class ClipDockApi:
         self._window: Optional[webview.Window] = None
         self._config: Dict[str, Any] = _load_config()
         self._items: List[Dict[str, Any]] = _load_history()
+        self._groups: List[Dict[str, Any]] = _load_groups()
         self._groups: List[Dict[str, Any]] = []
         self._logs: List[str] = ["[ClipDock] 앱이 시작되었습니다."]
         self._cancel_flags: Dict[str, bool] = {}
         self._pause_events: Dict[str, threading.Event] = {}
         self._global_pause = threading.Event()
+        self._dl_cond = threading.Condition()
+        self._active_dl_count = 0
         self._global_pause.set()
         self._global_paused = False
         self._lock = threading.Lock()
@@ -728,6 +758,7 @@ class ClipDockApi:
             g_copy["checked_count"] = total_checked
             g_copy["progress"] = round(total_progress / total_checked, 1) if total_checked > 0 else 0.0
             group_items = [it for it in self._items if it.get("group_id") == g.get("id")]
+            g_copy["done_count"] = sum(1 for it in group_items if it.get("status") == "completed")
             active_items = [it for it in group_items if it.get("status") in ("downloading", "paused", "cancelling")]
             g_copy["paused"] = bool(active_items) and all(it.get("status") == "paused" or it.get("paused") for it in active_items)
             if g_copy.get("status") == "downloading" and active_count == 0 and total_checked > 0:
@@ -1043,6 +1074,18 @@ class ClipDockApi:
         return created
 
     def _run_download(self, item_id: str) -> None:
+        with self._dl_cond:
+            while self._active_dl_count >= max(1, min(4, int(self._config.get("max_workers", 4)))):
+                self._dl_cond.wait(timeout=1.0)
+            self._active_dl_count += 1
+        try:
+            self._run_download_inner(item_id)
+        finally:
+            with self._dl_cond:
+                self._active_dl_count = max(0, self._active_dl_count - 1)
+                self._dl_cond.notify_all()
+
+    def _run_download_inner(self, item_id: str) -> None:
         with self._lock:
             item = next((x for x in self._items if x["id"] == item_id), None)
         if not item:
@@ -1132,6 +1175,18 @@ class ClipDockApi:
         if browser and browser != "None":
             extra["cookiesfrombrowser"] = (browser.lower(),)
 
+        speed_limit = str(self._config.get("speed_limit") or "Unlimited").strip()
+        if speed_limit and speed_limit.lower() != "unlimited":
+            m_rate = re.match(r"^\s*(\d+(?:\.\d+)?)\s*([kmg]?)", speed_limit, re.IGNORECASE)
+            if m_rate:
+                val = float(m_rate.group(1))
+                unit = m_rate.group(2).lower()
+                mult = {"k": 1024, "m": 1024 * 1024, "g": 1024 * 1024 * 1024}.get(unit, 1024 * 1024)
+                extra["ratelimit"] = int(val * mult)
+
+        if self._config.get("h264_prefer", True):
+            extra["format_sort"] = ["vcodec:h264"]
+
         try:
             embed_thumb = bool(self._config.get("embed_thumbnail", True))
             opts = make_opts(
@@ -1176,6 +1231,17 @@ class ClipDockApi:
                         filepath = ydl.prepare_filename(info)
                 except Exception:
                     filepath = ""
+            if filepath and os.path.exists(filepath):
+                d_dir = os.path.dirname(filepath)
+                b_name = os.path.basename(filepath)
+                nfc_name = unicodedata.normalize("NFC", b_name)
+                if nfc_name != b_name:
+                    nfc_path = os.path.join(d_dir, nfc_name)
+                    try:
+                        os.replace(filepath, nfc_path)
+                        filepath = nfc_path
+                    except OSError:
+                        pass
             thumb = info.get("thumbnail") or ""
             channel = info.get("channel") or info.get("uploader") or ""
             with self._lock:
@@ -1218,6 +1284,16 @@ class ClipDockApi:
                         _, friendly_err = classify_download_error(exc)
                         target["error"] = friendly_err
                 self._refresh_status_locked()
+            if cancelled:
+                stem_hint = sanitize_filename((item.get("title") or "").strip(), "")
+                if stem_hint and os.path.isdir(out_dir):
+                    for fn in os.listdir(out_dir):
+                        low = fn.lower()
+                        if stem_hint.lower() in low and low.endswith((".part", ".ytdl", ".temp", ".webp", ".jpg", ".jpeg", ".png")):
+                            try:
+                                os.remove(os.path.join(out_dir, fn))
+                            except OSError:
+                                pass
             _save_history(self._items)
 
     def _refresh_status_locked(self) -> None:
@@ -1327,6 +1403,7 @@ class ClipDockApi:
             if grp and grp.get("status") == "downloading":
                 grp["status"] = "cancelled"
             self._refresh_status_locked()
+        _save_groups(self._groups)
 
     def open_group_folder(self, group_id: str) -> None:
         folder = ""

@@ -16,6 +16,7 @@ def base_opts():
         "extractor_retries": 5,
         "file_access_retries": 3,
         "socket_timeout": 30,
+        "remote_components": ["ejs:github"],
         "sleep_interval_requests": 1,
         "geo_bypass": True,
         "ignoreerrors": False,
