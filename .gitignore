@@ -5,3 +5,6 @@ build/
 README_ADMIN.md
 release.ps1
 release.bat
+
+# Bundled build-only binaries
+packaging/deno.exe
