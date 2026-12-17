@@ -436,10 +436,10 @@ class ClipDockApi:
                             "assets": data.get("assets", []),
                             "html_url": data.get("html_url", "https://github.com/code-ing-m/ClipDock/releases/latest"),
                         }
-                        msg = s.get("update_available", "새 버전 v{ver} 이(가) 있습니다! 업데이트하시겠습니까?").format(ver=tag)
+                        msg = s.get("update_available", "새 버전 v{ver} 이(가) 있습니다! 업데이트하시겠습니까?").format(ver=tag.lstrip("vV"))
                         self._notify_toast(msg, actions=["yes", "no"], kind="update")
                     elif not silent:
-                        msg = s.get("update_latest", "현재 최신 버전(v{ver})입니다.").format(ver=CURRENT_VERSION)
+                        msg = s.get("update_latest", "현재 최신 버전(v{ver})입니다.").format(ver=CURRENT_VERSION.lstrip("vV"))
                         self._notify_toast(msg)
                 elif not silent:
                     self._notify_toast(s.get("update_check_failed", "업데이트 확인에 실패했습니다."))

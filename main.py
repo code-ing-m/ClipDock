@@ -37,8 +37,11 @@ if __name__ == "__main__":
         import certifi
         ca_path = certifi.where()
         if ca_path and os.path.exists(ca_path):
-            os.environ.setdefault("SSL_CERT_FILE", ca_path)
-            os.environ.setdefault("REQUESTS_CA_BUNDLE", ca_path)
+            os.environ["SSL_CERT_FILE"] = ca_path
+            os.environ["REQUESTS_CA_BUNDLE"] = ca_path
+        else:
+            os.environ.pop("SSL_CERT_FILE", None)
+            os.environ.pop("REQUESTS_CA_BUNDLE", None)
     except Exception:
         pass
 
