@@ -155,6 +155,9 @@ I18N = {
         "toast_done_msg": "총 {n}개 항목의 다운로드가 완료되었습니다.",
         "tray_open": "ClipDock 열기",
         "tray_quit": "종료",
+        "nav_help": '도움말',
+        "help_trim_title": '✂️ 구간 자르기',
+        "help_trim_desc": '영상 전체가 아닌 원하는 구간만 잘라서 다운로드할 수 있습니다.<br>1. 상단 <b>직접 URL 입력</b> 버튼(또는 <code>Ctrl + L</code>)을 누릅니다.<br>2. 유튜브 링크를 붙여넣은 뒤, 아래 <b>구간 자르기(선택)</b> 칸에 시간을 입력합니다.<br>&nbsp;&nbsp;• <b>시작 시간</b>: 예) <code>00:30</code> 또는 <code>1:20:15</code> (비워두면 0초부터)<br>&nbsp;&nbsp;• <b>종료 시간</b>: 예) <code>01:45</code> (비워두면 영상 끝까지)<br>3. <b>다운로드 시작</b>을 누르면 해당 구간만 저장됩니다.',
     },
     "en": {
         "speed_limit_label": "Download speed limit", "filename_template_label": "Filename template",
@@ -312,6 +315,9 @@ I18N = {
         "toast_done_msg": "Finished downloading {n} item(s).",
         "tray_open": "Open ClipDock",
         "tray_quit": "Quit",
+        "nav_help": 'Help',
+        "help_trim_title": '✂️ Trim / Clip',
+        "help_trim_desc": 'Download only a specific section of a video.<br>1. Click <b>Direct URL</b> (or press <code>Ctrl + L</code>).<br>2. Paste a YouTube link and enter times in <b>Trim (Optional)</b>.<br>&nbsp;&nbsp;• <b>Start</b>: e.g. <code>00:30</code> or <code>1:20:15</code> (blank = 0s)<br>&nbsp;&nbsp;• <b>End</b>: e.g. <code>01:45</code> (blank = end of video)<br>3. Click <b>Start Download</b> to save only that clip.',
     },
     "ja": {
         "speed_limit_label": "ダウンロード速度制限", "filename_template_label": "ファイル名テンプレート",
@@ -470,6 +476,9 @@ I18N = {
         "toast_done_msg": "合計 {n} 件のダウンロードが完了しました。",
         "tray_open": "ClipDock を開く",
         "tray_quit": "終了",
+        "nav_help": 'ヘルプ',
+        "help_trim_title": '✂️ 区間トリミング',
+        "help_trim_desc": '動画全体ではなく指定した区間だけを切り取ってダウンロードできます。<br>1. 上部の<b>URL直接入力</b>ボタン（または <code>Ctrl + L</code>）を押します。<br>2. YouTubeリンクを貼り付け、下の<b>区間指定（任意）</b>に時間を入力します。<br>&nbsp;&nbsp;• <b>開始</b>: 例) <code>00:30</code> または <code>1:20:15</code>（空欄＝0秒）<br>&nbsp;&nbsp;• <b>終了</b>: 例) <code>01:45</code>（空欄＝最後まで）<br>3. <b>ダウンロード開始</b>を押すと指定区間のみ保存されます。',
     },
     "zh-CN": {
         "speed_limit_label": "下载速度限制", "filename_template_label": "文件名模板",
@@ -628,6 +637,9 @@ I18N = {
         "toast_done_msg": "已完成 {n} 个项目的下载。",
         "tray_open": "打开 ClipDock",
         "tray_quit": "退出",
+        "nav_help": '帮助',
+        "help_trim_title": '✂️ 片段截取',
+        "help_trim_desc": '仅下载视频的指定时间片段。<br>1. 点击顶部<b>直接输入 URL</b>按钮（或按 <code>Ctrl + L</code>）。<br>2. 粘贴链接后，在下方<b>片段截取（可选）</b>中输入时间。<br>&nbsp;&nbsp;• <b>开始时间</b>：如 <code>00:30</code> 或 <code>1:20:15</code>（留空=从0秒开始）<br>&nbsp;&nbsp;• <b>结束时间</b>：如 <code>01:45</code>（留空=到结尾）<br>3. 点击<b>开始下载</b>即可保存该片段。',
     },
     "zh-TW": {
         "speed_limit_label": "下載速度限制", "filename_template_label": "檔案名稱範本",
@@ -781,6 +793,9 @@ I18N = {
         "toast_done_msg": "已完成 {n} 個項目的下載。",
         "tray_open": "開啟 ClipDock",
         "tray_quit": "結束",
+        "nav_help": '說明',
+        "help_trim_title": '✂️ 片段截取',
+        "help_trim_desc": '僅下載影片的指定時間片段。<br>1. 點擊頂部<b>直接輸入 URL</b>按鈕（或按 <code>Ctrl + L</code>）。<br>2. 貼上連結後，在下方<b>片段截取（選填）</b>中輸入時間。<br>&nbsp;&nbsp;• <b>開始時間</b>：如 <code>00:30</code> 或 <code>1:20:15</code>（留空=從0秒開始）<br>&nbsp;&nbsp;• <b>結束時間</b>：如 <code>01:45</code>（留空=到結尾）<br>3. 點擊<b>開始下載</b>即可儲存該片段。',
     },
     "es": {
         "speed_limit_label": "Límite de velocidad", "filename_template_label": "Plantilla de nombre",
@@ -934,6 +949,9 @@ I18N = {
         "toast_done_msg": "Se completó la descarga de {n} elemento(s).",
         "tray_open": "Abrir ClipDock",
         "tray_quit": "Salir",
+        "nav_help": 'Ayuda',
+        "help_trim_title": '✂️ Recortar tramo',
+        "help_trim_desc": 'Descarga solo una parte específica del video.<br>1. Pulsa <b>URL directa</b> (o <code>Ctrl + L</code>).<br>2. Pega el enlace y escribe el rango en <b>Recortar (opcional)</b>.<br>&nbsp;&nbsp;• <b>Inicio</b>: ej. <code>00:30</code> (vacío = 0s)<br>&nbsp;&nbsp;• <b>Fin</b>: ej. <code>01:45</code> (vacío = final)<br>3. Pulsa <b>Iniciar descarga</b>.',
     },
     "fr": {
         "speed_limit_label": "Limite de vitesse", "filename_template_label": "Modèle de nom",
@@ -1087,6 +1105,9 @@ I18N = {
         "toast_done_msg": "Téléchargement de {n} élément(s) terminé.",
         "tray_open": "Ouvrir ClipDock",
         "tray_quit": "Quitter",
+        "nav_help": 'Aide',
+        "help_trim_title": '✂️ Découper un extrait',
+        "help_trim_desc": 'Téléchargez uniquement une section de la vidéo.<br>1. Cliquez sur <b>URL directe</b> (ou <code>Ctrl + L</code>).<br>2. Collez le lien et saisissez les temps dans <b>Découpe (optionnel)</b>.<br>&nbsp;&nbsp;• <b>Début</b> : ex. <code>00:30</code> (vide = 0s)<br>&nbsp;&nbsp;• <b>Fin</b> : ex. <code>01:45</code> (vide = fin)<br>3. Cliquez sur <b>Démarrer</b>.',
     },
     "de": {
         "speed_limit_label": "Geschwindigkeitslimit", "filename_template_label": "Dateinamensvorlage",
@@ -1240,6 +1261,9 @@ I18N = {
         "toast_done_msg": "{n} Element(e) heruntergeladen.",
         "tray_open": "ClipDock öffnen",
         "tray_quit": "Beenden",
+        "nav_help": 'Hilfe',
+        "help_trim_title": '✂️ Bereich zuschneiden',
+        "help_trim_desc": 'Laden Sie nur einen bestimmten Abschnitt eines Videos herunter.<br>1. Klicken Sie auf <b>Direkte URL</b> (oder <code>Ctrl + L</code>).<br>2. Link einfügen und Zeiten unter <b>Zuschnitt (optional)</b> eingeben.<br>&nbsp;&nbsp;• <b>Start</b>: z.B. <code>00:30</code> (leer = 0s)<br>&nbsp;&nbsp;• <b>Ende</b>: z.B. <code>01:45</code> (leer = Ende)<br>3. Auf <b>Download starten</b> klicken.',
     },
     "pt": {
         "speed_limit_label": "Limite de velocidade", "filename_template_label": "Modelo de nome",
@@ -1393,6 +1417,9 @@ I18N = {
         "toast_done_msg": "Download de {n} item(ns) concluído.",
         "tray_open": "Abrir ClipDock",
         "tray_quit": "Sair",
+        "nav_help": 'Ajuda',
+        "help_trim_title": '✂️ Cortar trecho',
+        "help_trim_desc": 'Baixe apenas um trecho específico do vídeo.<br>1. Clique em <b>URL direta</b> (ou <code>Ctrl + L</code>).<br>2. Cole o link e informe os tempos em <b>Cortar (opcional)</b>.<br>&nbsp;&nbsp;• <b>Início</b>: ex. <code>00:30</code> (vazio = 0s)<br>&nbsp;&nbsp;• <b>Fim</b>: ex. <code>01:45</code> (vazio = fim)<br>3. Clique em <b>Iniciar download</b>.',
     },
     "ru": {
         "speed_limit_label": "Ограничение скорости", "filename_template_label": "Шаблон имени файла",
@@ -1546,6 +1573,9 @@ I18N = {
         "toast_done_msg": "Завершена загрузка {n} элементов.",
         "tray_open": "Открыть ClipDock",
         "tray_quit": "Выход",
+        "nav_help": 'Справка',
+        "help_trim_title": '✂️ Обрезка фрагмента',
+        "help_trim_desc": 'Скачивайте только нужный отрезок видео.<br>1. Нажмите <b>Прямой URL</b> (или <code>Ctrl + L</code>).<br>2. Вставьте ссылку и укажите время в разделе <b>Обрезка</b>.<br>&nbsp;&nbsp;• <b>Начало</b>: напр. <code>00:30</code> (пусто = 0с)<br>&nbsp;&nbsp;• <b>Конец</b>: напр. <code>01:45</code> (пусто = до конца)<br>3. Нажмите <b>Начать загрузку</b>.',
     },
     "vi": {
         "speed_limit_label": "Giới hạn tốc độ", "filename_template_label": "Mẫu tên tệp",
@@ -1699,6 +1729,9 @@ I18N = {
         "toast_done_msg": "Đã tải xong {n} mục.",
         "tray_open": "Mở ClipDock",
         "tray_quit": "Thoát",
+        "nav_help": 'Trợ giúp',
+        "help_trim_title": '✂️ Cắt đoạn video',
+        "help_trim_desc": 'Chỉ tải xuống một đoạn cụ thể của video.<br>1. Nhấn <b>Nhập URL</b> (hoặc <code>Ctrl + L</code>).<br>2. Dán liên kết và nhập thời gian vào mục <b>Cắt đoạn (tùy chọn)</b>.<br>&nbsp;&nbsp;• <b>Bắt đầu</b>: vd <code>00:30</code> (trống = 0s)<br>&nbsp;&nbsp;• <b>Kết thúc</b>: vd <code>01:45</code> (trống = hết video)<br>3. Nhấn <b>Bắt đầu tải</b>.',
     },
     "id": {
         "speed_limit_label": "Batas kecepatan", "filename_template_label": "Templat nama file",
@@ -1852,6 +1885,9 @@ I18N = {
         "toast_done_msg": "Selesai mengunduh {n} item.",
         "tray_open": "Buka ClipDock",
         "tray_quit": "Keluar",
+        "nav_help": 'Bantuan',
+        "help_trim_title": '✂️ Potong Klip',
+        "help_trim_desc": 'Unduh hanya bagian tertentu dari video.<br>1. Klik <b>URL Langsung</b> (atau <code>Ctrl + L</code>).<br>2. Tempel tautan lalu isi waktu di <b>Potong (Opsional)</b>.<br>&nbsp;&nbsp;• <b>Mulai</b>: mis. <code>00:30</code> (kosong = 0d)<br>&nbsp;&nbsp;• <b>Selesai</b>: mis. <code>01:45</code> (kosong = akhir)<br>3. Klik <b>Mulai Unduh</b>.',
     },
 }
 

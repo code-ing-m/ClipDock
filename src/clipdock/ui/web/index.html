@@ -477,7 +477,7 @@
           <button class="nav-btn" onclick="switchTab('advanced', this)">고급 설정</button>
           <button class="nav-btn" onclick="switchTab('notify', this)">알림</button>
           <button class="nav-btn" onclick="switchTab('shortcuts', this)">단축키</button>
-          <button class="nav-btn" onclick="switchTab('help', this)">도움말</button>
+          <button class="nav-btn" onclick="switchTab('help', this)" id="navHelpBtn">도움말</button>
         </div>
         <div class="row-group" style="justify-content:center;">
           <button class="pill-btn sm" onclick="apiCall('backup_config')">백업</button>
@@ -615,8 +615,8 @@
         <!-- 도움말 -->
         <div id="tab-help" style="display:none; flex-direction:column; gap:12px; font-size:13px; line-height:1.6;">
           <div style="padding:12px; border-radius:10px; border:1px solid var(--border); background:var(--surface-2);">
-            <div style="font-weight:700; margin-bottom:6px;">✂️ 구간 자르기</div>
-            <div style="color:var(--text-muted);">
+            <div id="helpTrimTitle" style="font-weight:700; margin-bottom:6px;">✂️ 구간 자르기</div>
+            <div id="helpTrimDesc" style="color:var(--text-muted);">
               영상 전체가 아닌 원하는 구간만 잘라서 다운로드할 수 있습니다.<br>
               1. 상단 <b>직접 URL 입력</b> 버튼(또는 <code>Ctrl + L</code>)을 누릅니다.<br>
               2. 유튜브 링크를 붙여넣은 뒤, 아래 <b>구간 자르기(선택)</b> 칸에 시간을 입력합니다.<br>
@@ -696,6 +696,7 @@
       <button class="pill-btn sm primary" onclick="replyToast('yes')">예</button>
       <button class="pill-btn sm" onclick="replyToast('no')">아니오</button>
     </div>
+    <button class="pill-btn sm" onclick="closeToast()" style="margin-left:auto;padding:2px 7px;" title="닫기">✕</button>
   </div>
 
   <div id="colorPopover" class="color-popover" onclick="event.stopPropagation()">
@@ -762,6 +763,11 @@
       if (actions.length === 0) {
         toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
       }
+    }
+
+    function closeToast() {
+      document.getElementById('toast').classList.remove('show');
+      if (toastTimer) clearTimeout(toastTimer);
     }
 
     async function replyToast(ans) {
@@ -831,9 +837,9 @@
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       document.getElementById('tabTitle').textContent = btn.textContent;
-      ['general','advanced','notify','shortcuts'].forEach(t => {
+      ['general','advanced','notify','shortcuts','help'].forEach(t => {
         const el = document.getElementById('tab-' + t);
-        if (el) el.style.display = (t === name) ? (t === 'shortcuts' ? 'flex' : 'block') : 'none';
+        if (el) el.style.display = (t === name) ? ((t === 'shortcuts' || t === 'help') ? 'flex' : 'block') : 'none';
       });
     }
 

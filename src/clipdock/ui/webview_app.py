@@ -216,9 +216,15 @@ class ClipDockApi:
         try:
             from winotify import Notification
             icon_path = str((Path(__file__).resolve().parents[3] / "assets" / "icon.ico"))
-            toast = Notification(app_id="ClipDock", title=title, msg=msg, icon=icon_path if os.path.exists(icon_path) else "")
+            toast = Notification(
+                app_id="ClipDock",
+                title=title,
+                msg=msg,
+                icon=icon_path if os.path.exists(icon_path) else "",
+                launch="clipdock://focus",
+            )
             if actions and "업데이트" in msg:
-                toast.add_actions(label="업데이트 페이지 열기", launch="https://github.com/seojin0113/YT_DN/releases/latest")
+                toast.add_actions(label="업데이트 페이지 열기", launch="https://github.com/code-ing-m/ClipDock/releases/latest")
             toast.show()
         except Exception:
             pass
@@ -250,7 +256,7 @@ class ClipDockApi:
         if answer in ("yes", "예"):
             if "업데이트" in self._toast_msg:
                 import webbrowser
-                webbrowser.open("https://github.com/seojin0113/YT_DN/releases/latest")
+                webbrowser.open("https://github.com/code-ing-m/ClipDock/releases/latest")
             else:
                 self.open_folder()
 
@@ -887,7 +893,28 @@ class ClipDockApi:
             self._window.destroy()
 
 
+def _register_focus_protocol() -> None:
+    """Register clipdock://focus URL protocol in HKCU so Windows toast clicks focus the app."""
+    if sys.platform != "win32":
+        return
+    try:
+        import winreg
+        if getattr(sys, "frozen", False):
+            cmd = f'"{sys.executable}" "%1"'
+        else:
+            main_py = str(Path(__file__).resolve().parents[3] / "main.py")
+            cmd = f'"{sys.executable}" "{main_py}" "%1"'
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\Classes\clipdock") as key:
+            winreg.SetValueEx(key, "", 0, winreg.REG_SZ, "URL:ClipDock Protocol")
+            winreg.SetValueEx(key, "URL Protocol", 0, winreg.REG_SZ, "")
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\Classes\clipdock\shell\open\command") as key:
+            winreg.SetValueEx(key, "", 0, winreg.REG_SZ, cmd)
+    except Exception:
+        pass
+
+
 def run_webview_app() -> None:
+    _register_focus_protocol()
     html_path = Path(__file__).resolve().parent / "web" / "index.html"
     api = ClipDockApi()
     win = webview.create_window(
