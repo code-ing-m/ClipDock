@@ -23,6 +23,38 @@ from clipdock.core.downloader import (
 from clipdock.core.security import validate_url
 
 
+def _is_channel_url(url: str) -> bool:
+    u = url.lower()
+    if "youtube.com/" in u or "youtu.be/" in u:
+        if any(p in u for p in ("/@", "/channel/", "/c/", "/user/")):
+            return True
+    return False
+
+
+def _is_playlist_url(url: str) -> bool:
+    u = url.lower()
+    if "/playlist?" in u or ("list=" in u and "v=" not in u and "/watch" not in u):
+        return True
+    return False
+
+
+def _sanitize_folder_name(name: str) -> str:
+    cleaned = re.sub(r'[<>:"/\\|?*]+', "_", (name or "").strip())
+    return cleaned.strip(". ") or "ClipDock"
+
+
+def _categorize_channel_tab(title: str, url: str) -> str:
+    t = (title or "").lower()
+    u = (url or "").lower()
+    if "short" in t or "/shorts" in u:
+        return "shorts"
+    if "live" in t or "stream" in t or "/streams" in u or "/live" in u:
+        return "live"
+    if "video" in t or "/videos" in u:
+        return "videos"
+    return "other"
+
+
 def _default_download_dir() -> str:
     videos = Path.home() / "Videos" / "ClipDock"
     videos.mkdir(parents=True, exist_ok=True)
@@ -176,6 +208,7 @@ class ClipDockApi:
         self._window: Optional[webview.Window] = None
         self._config: Dict[str, Any] = _load_config()
         self._items: List[Dict[str, Any]] = _load_history()
+        self._groups: List[Dict[str, Any]] = []
         self._logs: List[str] = ["[ClipDock] 앱이 시작되었습니다."]
         self._cancel_flags: Dict[str, bool] = {}
         self._pause_events: Dict[str, threading.Event] = {}
@@ -189,6 +222,9 @@ class ClipDockApi:
         self._toast_seq = 0
         self._toast_msg = ""
         self._toast_actions: List[str] = []
+        self._toast_kind: str = ""
+        self._pending_update_info: Optional[Dict[str, Any]] = None
+        self._update_status: Dict[str, Any] = {"active": False, "progress": 0, "message": ""}
         self._icon_uri = self._resolve_icon_uri()
 
     def _resolve_icon_uri(self) -> str:
@@ -210,12 +246,13 @@ class ClipDockApi:
             pass
         return False
 
-    def _show_windows_toast(self, title: str, msg: str, actions: Optional[List[str]] = None) -> None:
+    def _show_windows_toast(self, title: str, msg: str, actions: Optional[List[str]] = None, kind: str = "") -> None:
         if sys.platform != "win32":
             return
         try:
             from winotify import Notification
-            icon_path = str((Path(__file__).resolve().parents[3] / "assets" / "icon.ico"))
+            base = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parents[3]
+            icon_path = str(base / "assets" / "icon.ico")
             toast = Notification(
                 app_id="ClipDock",
                 title=title,
@@ -223,8 +260,10 @@ class ClipDockApi:
                 icon=icon_path if os.path.exists(icon_path) else "",
                 launch="clipdock://focus",
             )
-            if actions and "업데이트" in msg:
-                toast.add_actions(label="업데이트 페이지 열기", launch="https://github.com/code-ing-m/ClipDock/releases/latest")
+            if actions and (kind == "update" or "업데이트" in msg or "update" in msg.lower()):
+                lang = self._config.get("language", "ko")
+                label = I18N.get(lang, I18N.get("ko", {})).get("update_open_page", "업데이트 페이지 열기")
+                toast.add_actions(label=label, launch="https://github.com/code-ing-m/ClipDock/releases/latest")
             toast.show()
         except Exception:
             pass
@@ -236,8 +275,12 @@ class ClipDockApi:
             window.events.restored += lambda: setattr(self, "_minimized", False)
         except Exception:
             pass
+        if self._config.get("auto_check_update", True):
+            t = threading.Timer(2.0, lambda: self.check_update(silent=True))
+            t.daemon = True
+            t.start()
 
-    def _notify_toast(self, msg: str, actions: Optional[List[str]] = None) -> None:
+    def _notify_toast(self, msg: str, actions: Optional[List[str]] = None, kind: str = "") -> None:
         if self._config.get("notify_sound", True) and sys.platform == "win32":
             try:
                 import winsound
@@ -245,18 +288,20 @@ class ClipDockApi:
             except Exception:
                 pass
         if self._is_window_minimized():
-            self._show_windows_toast("ClipDock", msg, actions=actions)
+            self._show_windows_toast("ClipDock", msg, actions=actions, kind=kind)
             return
         self._toast_seq += 1
         self._toast_msg = msg
         self._toast_actions = actions or []
+        self._toast_kind = kind
 
     def respond_toast(self, answer: str) -> None:
+        kind = self._toast_kind
         self._toast_actions = []
+        self._toast_kind = ""
         if answer in ("yes", "예"):
-            if "업데이트" in self._toast_msg:
-                import webbrowser
-                webbrowser.open("https://github.com/code-ing-m/ClipDock/releases/latest")
+            if kind == "update" or "업데이트" in self._toast_msg or "update" in self._toast_msg.lower():
+                self.start_self_update()
             else:
                 self.open_folder()
 
@@ -270,12 +315,14 @@ class ClipDockApi:
                 "config": dict(self._config),
                 "strings": I18N.get(lang, I18N.get("ko", {})),
                 "items": list(self._items),
+                "groups": self._compute_groups_snapshot(),
                 "logs": list(self._logs[-200:]),
                 "status_text": self._status_text,
                 "global_paused": self._global_paused,
                 "toast_seq": self._toast_seq,
                 "toast_msg": self._toast_msg,
                 "toast_actions": list(self._toast_actions),
+                "update_status": dict(self._update_status),
             }
 
     def _log(self, msg: str) -> None:
@@ -310,8 +357,10 @@ class ClipDockApi:
     def reset_accent(self) -> Dict[str, Any]:
         return self.update_setting("accent", "#6d5dfc")
 
-    def check_update(self) -> None:
+    def check_update(self, silent: bool = False) -> None:
         def _worker():
+            lang = self._config.get("language", "ko")
+            s = I18N.get(lang, I18N.get("ko", {}))
             try:
                 import requests
                 r = requests.get(
@@ -320,15 +369,108 @@ class ClipDockApi:
                     timeout=8,
                 )
                 if r.status_code == 200:
-                    tag = (r.json().get("tag_name") or "").lstrip("v")
+                    data = r.json()
+                    tag = (data.get("tag_name") or "").lstrip("v")
                     if tag and tag != CURRENT_VERSION:
-                        self._notify_toast(f"새 버전 v{tag} 이(가) 있습니다! 업데이트하시겠습니까?", actions=["예", "아니오"])
-                    else:
-                        self._notify_toast(f"현재 최신 버전(v{CURRENT_VERSION})입니다.")
-                else:
-                    self._notify_toast("업데이트 확인에 실패했습니다.")
+                        self._pending_update_info = {
+                            "version": tag,
+                            "assets": data.get("assets", []),
+                            "html_url": data.get("html_url", "https://github.com/code-ing-m/ClipDock/releases/latest"),
+                        }
+                        msg = s.get("update_available", "새 버전 v{ver} 이(가) 있습니다! 업데이트하시겠습니까?").format(ver=tag)
+                        self._notify_toast(msg, actions=["yes", "no"], kind="update")
+                    elif not silent:
+                        msg = s.get("update_latest", "현재 최신 버전(v{ver})입니다.").format(ver=CURRENT_VERSION)
+                        self._notify_toast(msg)
+                elif not silent:
+                    self._notify_toast(s.get("update_check_failed", "업데이트 확인에 실패했습니다."))
             except Exception as exc:
-                self._notify_toast(f"업데이트 확인 오류: {exc}")
+                if not silent:
+                    self._notify_toast(f"{s.get('update_check_failed', '업데이트 확인에 실패했습니다.')} ({exc})")
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def start_self_update(self) -> None:
+        if self._update_status.get("active"):
+            return
+        info = self._pending_update_info or {}
+        assets = info.get("assets") or []
+        html_url = info.get("html_url") or "https://github.com/code-ing-m/ClipDock/releases/latest"
+
+        def _worker():
+            lang = self._config.get("language", "ko")
+            s = I18N.get(lang, I18N.get("ko", {}))
+            try:
+                exe_asset = None
+                for a in assets:
+                    name = (a.get("name") or "").lower()
+                    if name.endswith(".exe"):
+                        exe_asset = a
+                        break
+                if not exe_asset:
+                    import webbrowser
+                    webbrowser.open(html_url)
+                    return
+
+                self._update_status = {
+                    "active": True,
+                    "progress": 5,
+                    "message": s.get("updating_downloading", "새 버전 다운로드 중..."),
+                }
+                import requests
+                import tempfile
+                url = exe_asset.get("browser_download_url")
+                r = requests.get(url, stream=True, timeout=30, headers={"User-Agent": "ClipDock"})
+                r.raise_for_status()
+                total = int(r.headers.get("content-length") or 0)
+                downloaded = 0
+                fd, tmp_path = tempfile.mkstemp(suffix=".exe")
+                os.close(fd)
+                with open(tmp_path, "wb") as f:
+                    for chunk in r.iter_content(chunk_size=65536):
+                        if not chunk:
+                            continue
+                        f.write(chunk)
+                        downloaded += len(chunk)
+                        if total > 0:
+                            pct = min(85, int(5 + (downloaded / total) * 80))
+                            self._update_status["progress"] = pct
+
+                self._update_status["progress"] = 90
+                self._update_status["message"] = s.get("updating_applying", "업데이트 적용 중...")
+
+                if getattr(sys, "frozen", False):
+                    cur_exe = sys.executable
+                    old_exe = cur_exe + ".old"
+                    if os.path.exists(old_exe):
+                        try:
+                            os.remove(old_exe)
+                        except OSError:
+                            pass
+                    os.replace(cur_exe, old_exe)
+                    shutil.copy2(tmp_path, cur_exe)
+                    try:
+                        os.remove(tmp_path)
+                    except OSError:
+                        pass
+                    self._update_status["progress"] = 100
+                    self._update_status["message"] = s.get("updating_restarting", "앱을 다시 시작하는 중...")
+                    time.sleep(0.6)
+                    subprocess.Popen([cur_exe])
+                    os._exit(0)
+                else:
+                    try:
+                        os.remove(tmp_path)
+                    except OSError:
+                        pass
+                    self._update_status["progress"] = 100
+                    self._update_status["message"] = s.get("updating_restarting", "앱을 다시 시작하는 중...")
+                    time.sleep(0.6)
+                    subprocess.Popen([sys.executable] + sys.argv)
+                    os._exit(0)
+            except Exception as exc:
+                self._update_status = {"active": False, "progress": 0, "message": ""}
+                self._notify_toast(f"{s.get('update_check_failed', '업데이트 실패')}: {exc}")
 
         threading.Thread(target=_worker, daemon=True).start()
 
@@ -484,6 +626,279 @@ class ClipDockApi:
             "entries": entries,
         }
 
+    def _compute_groups_snapshot(self) -> List[Dict[str, Any]]:
+        item_map = {it["id"]: it for it in self._items}
+        out: List[Dict[str, Any]] = []
+        for g in self._groups:
+            g_copy = dict(g)
+            cats_out = []
+            total_checked = 0
+            total_progress = 0.0
+            active_count = 0
+            for cat in g.get("categories", []):
+                c_copy = dict(cat)
+                entries_out = []
+                c_checked = 0
+                c_prog = 0.0
+                for e in cat.get("entries", []):
+                    e_copy = dict(e)
+                    linked = item_map.get(e_copy.get("item_id") or "")
+                    if linked:
+                        e_copy["status"] = linked.get("status", "pending")
+                        e_copy["progress"] = float(linked.get("progress", 0.0))
+                        e_copy["error"] = linked.get("error", "")
+                    if e_copy.get("checked"):
+                        c_checked += 1
+                        c_prog += float(e_copy.get("progress", 0.0))
+                        if e_copy.get("status") in ("downloading", "paused", "cancelling"):
+                            active_count += 1
+                    entries_out.append(e_copy)
+                c_copy["entries"] = entries_out
+                c_copy["checked_count"] = c_checked
+                c_copy["total_count"] = len(entries_out)
+                c_copy["progress"] = round(c_prog / c_checked, 1) if c_checked > 0 else 0.0
+                total_checked += c_checked
+                total_progress += c_prog
+                cats_out.append(c_copy)
+            g_copy["categories"] = cats_out
+            g_copy["checked_count"] = total_checked
+            g_copy["progress"] = round(total_progress / total_checked, 1) if total_checked > 0 else 0.0
+            if g_copy.get("status") == "downloading" and active_count == 0 and total_checked > 0:
+                if all(
+                    e.get("status") in ("completed", "failed", "cancelled")
+                    for c in cats_out
+                    for e in c.get("entries", [])
+                    if e.get("checked")
+                ):
+                    g_copy["status"] = "completed"
+            out.append(g_copy)
+        return out
+
+    def _fetch_group_metadata(self, group_id: str) -> None:
+        with self._lock:
+            grp = next((g for g in self._groups if g["id"] == group_id), None)
+            if not grp:
+                return
+            url = grp["url"]
+        opts = make_opts(
+            {"extract_flat": "in_playlist", "noplaylist": False, "playlistend": 100},
+            force_ipv4=bool(self._config.get("force_ipv4", False)),
+        )
+        browser = self._config.get("cookie_browser")
+        if browser and browser != "None":
+            opts["cookiesfrombrowser"] = (browser.lower(),)
+        try:
+            info = extract_info_with_fallback(yt_dlp.YoutubeDL, url, opts, download=False, log_fn=self._log)
+        except Exception as exc:
+            _, friendly = classify_download_error(exc)
+            with self._lock:
+                target = next((g for g in self._groups if g["id"] == group_id), None)
+                if target:
+                    target["status"] = "failed"
+                    target["error"] = friendly
+            return
+
+        if not info:
+            with self._lock:
+                target = next((g for g in self._groups if g["id"] == group_id), None)
+                if target:
+                    target["status"] = "failed"
+                    target["error"] = "정보를 가져올 수 없습니다."
+            return
+
+        with self._lock:
+            target = next((g for g in self._groups if g["id"] == group_id), None)
+            if not target:
+                return
+            kind = target["kind"]
+            raw_entries = [e for e in (info.get("entries") or []) if e]
+            thumb = info.get("thumbnail") or ""
+            if not thumb and info.get("thumbnails"):
+                thumb = info["thumbnails"][-1].get("url") or ""
+
+            if kind == "channel":
+                target["title"] = info.get("channel") or info.get("uploader") or info.get("title") or url
+                categories: List[Dict[str, Any]] = []
+                # Check if yt-dlp returned channel tabs (nested playlists)
+                if raw_entries and any(e.get("_type") == "playlist" or e.get("ie_key") == "YoutubeTab" for e in raw_entries):
+                    for tab in raw_entries:
+                        tab_url = tab.get("webpage_url") or tab.get("url") or ""
+                        tab_title = tab.get("title") or ""
+                        cat_key = _categorize_channel_tab(tab_title, tab_url)
+                        tab_entries = [te for te in (tab.get("entries") or []) if te]
+                        if not tab_entries and tab_url:
+                            # Fetch flat entries for this tab
+                            try:
+                                tab_info = extract_info_with_fallback(yt_dlp.YoutubeDL, tab_url, opts, download=False, log_fn=self._log)
+                                tab_entries = [te for te in ((tab_info or {}).get("entries") or []) if te]
+                            except Exception:
+                                tab_entries = []
+                        if not tab_entries:
+                            continue
+                        formatted = []
+                        for idx, te in enumerate(tab_entries, 1):
+                            e_url = te.get("webpage_url") or te.get("url") or ""
+                            if not e_url:
+                                continue
+                            e_thumb = te.get("thumbnail") or (te.get("thumbnails")[-1].get("url") if te.get("thumbnails") else "") or _guess_thumbnail(e_url)
+                            formatted.append({
+                                "id": f"{group_id}_{cat_key}_{idx}",
+                                "index": idx,
+                                "title": te.get("title") or e_url,
+                                "url": e_url,
+                                "duration": te.get("duration") or 0,
+                                "thumbnail": e_thumb,
+                                "checked": True,
+                                "status": "pending",
+                                "progress": 0.0,
+                                "item_id": None,
+                            })
+                        if formatted:
+                            existing = next((c for c in categories if c["key"] == cat_key), None)
+                            if existing:
+                                existing["entries"].extend(formatted)
+                            else:
+                                categories.append({"key": cat_key, "title": tab_title, "entries": formatted})
+                else:
+                    buckets: Dict[str, List[Dict[str, Any]]] = {"videos": [], "shorts": [], "live": []}
+                    for idx, e in enumerate(raw_entries, 1):
+                        e_url = e.get("webpage_url") or e.get("url") or ""
+                        if not e_url:
+                            continue
+                        cat_key = "shorts" if "/shorts/" in e_url.lower() else "videos"
+                        e_thumb = e.get("thumbnail") or (e.get("thumbnails")[-1].get("url") if e.get("thumbnails") else "") or _guess_thumbnail(e_url)
+                        buckets[cat_key].append({
+                            "id": f"{group_id}_{cat_key}_{idx}",
+                            "index": idx,
+                            "title": e.get("title") or e_url,
+                            "url": e_url,
+                            "duration": e.get("duration") or 0,
+                            "thumbnail": e_thumb,
+                            "checked": True,
+                            "status": "pending",
+                            "progress": 0.0,
+                            "item_id": None,
+                        })
+                    for k in ("videos", "shorts", "live"):
+                        if buckets[k]:
+                            categories.append({"key": k, "title": k, "entries": buckets[k]})
+                if not thumb and categories and categories[0]["entries"]:
+                    thumb = categories[0]["entries"][0]["thumbnail"]
+                target["thumbnail"] = thumb
+                target["categories"] = categories
+                target["total_count"] = sum(len(c["entries"]) for c in categories)
+                target["status"] = "ready"
+            else:
+                target["title"] = info.get("title") or url
+                formatted = []
+                for idx, e in enumerate(raw_entries, 1):
+                    e_url = e.get("webpage_url") or e.get("url") or ""
+                    if not e_url:
+                        continue
+                    e_thumb = e.get("thumbnail") or (e.get("thumbnails")[-1].get("url") if e.get("thumbnails") else "") or _guess_thumbnail(e_url)
+                    formatted.append({
+                        "id": f"{group_id}_pl_{idx}",
+                        "index": idx,
+                        "title": e.get("title") or e_url,
+                        "url": e_url,
+                        "duration": e.get("duration") or 0,
+                        "thumbnail": e_thumb,
+                        "checked": True,
+                        "status": "pending",
+                        "progress": 0.0,
+                        "item_id": None,
+                    })
+                if not thumb and formatted:
+                    thumb = formatted[0]["thumbnail"]
+                target["thumbnail"] = thumb
+                target["categories"] = [{"key": "playlist", "title": target["title"], "entries": formatted}]
+                target["total_count"] = len(formatted)
+                target["status"] = "ready"
+
+    def toggle_group_item(self, group_id: str, category_key: str, entry_id: str, checked: bool) -> None:
+        with self._lock:
+            grp = next((g for g in self._groups if g["id"] == group_id), None)
+            if not grp:
+                return
+            for cat in grp.get("categories", []):
+                if cat["key"] == category_key:
+                    for e in cat.get("entries", []):
+                        if e["id"] == entry_id:
+                            e["checked"] = bool(checked)
+                            return
+
+    def set_group_checks(self, group_id: str, category_key: Optional[str], checked: bool) -> None:
+        with self._lock:
+            grp = next((g for g in self._groups if g["id"] == group_id), None)
+            if not grp:
+                return
+            for cat in grp.get("categories", []):
+                if category_key is None or cat["key"] == category_key:
+                    for e in cat.get("entries", []):
+                        e["checked"] = bool(checked)
+
+    def toggle_group_numbering(self, group_id: str, enabled: bool) -> None:
+        with self._lock:
+            grp = next((g for g in self._groups if g["id"] == group_id), None)
+            if grp:
+                grp["numbering"] = bool(enabled)
+
+    def remove_group(self, group_id: str) -> None:
+        with self._lock:
+            self._groups = [g for g in self._groups if g["id"] != group_id]
+
+    def start_group_download(self, group_id: str) -> List[Dict[str, Any]]:
+        created: List[Dict[str, Any]] = []
+        with self._lock:
+            grp = next((g for g in self._groups if g["id"] == group_id), None)
+            if not grp or grp.get("status") not in ("ready", "completed", "failed"):
+                return []
+            grp["status"] = "downloading"
+            fmt = grp.get("format") or self._config.get("format", "mp4")
+            quality = grp.get("quality") or self._config.get("quality", "최고 화질")
+            subfolder = _sanitize_folder_name(grp.get("title") or "")
+            use_numbering = grp.get("kind") == "playlist" and bool(grp.get("numbering", False))
+            for cat in grp.get("categories", []):
+                for e in cat.get("entries", []):
+                    if not e.get("checked") or e.get("status") == "completed":
+                        continue
+                    item_id = str(uuid.uuid4())[:8]
+                    prefix = f"{e['index']}. " if use_numbering else ""
+                    item = {
+                        "id": item_id,
+                        "url": e["url"],
+                        "title": f"{prefix}{e['title']}" if prefix else e["title"],
+                        "format": fmt,
+                        "quality": quality,
+                        "kind": "audio" if fmt in ("mp3", "m4a", "flac", "wav") else "video",
+                        "status": "downloading",
+                        "progress": 0.0,
+                        "speed": "",
+                        "size_text": "",
+                        "error": "",
+                        "thumbnail": e.get("thumbnail") or _guess_thumbnail(e["url"]),
+                        "filepath": "",
+                        "paused": False,
+                        "start_time": "",
+                        "end_time": "",
+                        "subfolder": subfolder,
+                        "prefix": prefix,
+                        "group_id": group_id,
+                    }
+                    e["item_id"] = item_id
+                    e["status"] = "downloading"
+                    e["progress"] = 0.0
+                    pause_ev = threading.Event()
+                    pause_ev.set()
+                    self._items.insert(0, item)
+                    self._cancel_flags[item_id] = False
+                    self._pause_events[item_id] = pause_ev
+                    created.append(item)
+            self._refresh_status_locked()
+        for it in created:
+            threading.Thread(target=self._run_download, args=(it["id"],), daemon=True).start()
+        return created
+
     def add_download(
         self,
         raw_urls: str,
@@ -495,13 +910,37 @@ class ClipDockApi:
         urls = [u.strip() for u in raw_urls.splitlines() if u.strip()]
         created: List[Dict[str, Any]] = []
         for raw_url in urls:
-            item_id = str(uuid.uuid4())[:8]
             try:
                 url = validate_url(raw_url)
                 validation_error = ""
             except ValueError as exc:
                 url = raw_url
                 validation_error = str(exc)
+
+            if not validation_error and (_is_channel_url(url) or _is_playlist_url(url)):
+                group_id = str(uuid.uuid4())[:8]
+                kind = "channel" if _is_channel_url(url) else "playlist"
+                grp = {
+                    "id": group_id,
+                    "kind": kind,
+                    "url": url,
+                    "title": url,
+                    "thumbnail": "",
+                    "status": "fetching",
+                    "error": "",
+                    "format": fmt,
+                    "quality": quality,
+                    "numbering": False,
+                    "total_count": 0,
+                    "categories": [],
+                }
+                with self._lock:
+                    self._groups.insert(0, grp)
+                threading.Thread(target=self._fetch_group_metadata, args=(group_id,), daemon=True).start()
+                created.append(grp)
+                continue
+
+            item_id = str(uuid.uuid4())[:8]
             item = {
                 "id": item_id,
                 "url": url,
@@ -541,6 +980,9 @@ class ClipDockApi:
         out_dir = self._config.get("download_dir") or _default_download_dir()
         os.makedirs(out_dir, exist_ok=True)
         tpl = self._config.get("filename_tpl") or "%(title)s.%(ext)s"
+        prefix = item.get("prefix") or ""
+        if prefix:
+            tpl = f"{prefix}{tpl}"
         outtmpl = os.path.join(out_dir, tpl)
 
         def _wait_unpaused() -> None:
@@ -626,7 +1068,8 @@ class ClipDockApi:
                 force_ipv4=bool(self._config.get("force_ipv4", False)),
             )
             if self._config.get("playlist_subfolder", False):
-                opts["outtmpl"] = os.path.join(out_dir, "%(playlist_title,.)s", tpl)
+                sub = item.get("subfolder") or "%(playlist_title,.)s"
+                opts["outtmpl"] = os.path.join(out_dir, sub, tpl)
             start_sec = _parse_timestamp(item.get("start_time", ""))
             end_sec = _parse_timestamp(item.get("end_time", ""))
             if start_sec is not None or end_sec is not None:

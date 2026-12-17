@@ -385,6 +385,66 @@
       background: var(--input); border: 1px solid var(--border); color: var(--text);
       border-radius: 6px; padding: 6px 10px; font-size: 12px; outline: none; width: 180px;
     }
+    .group-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+    .group-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .group-chevron {
+      width: 24px;
+      height: 24px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 14px;
+      border-radius: 6px;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .group-chevron:hover { background: var(--hover); color: var(--text); }
+    .group-chevron.open { transform: rotate(90deg); }
+    .group-logo {
+      width: 44px;
+      height: 44px;
+      object-fit: cover;
+      border-radius: 50%;
+      background: var(--bg-elev);
+      flex-shrink: 0;
+    }
+    .group-logo.playlist {
+      width: 64px;
+      height: 40px;
+      border-radius: 6px;
+    }
+    .group-info { flex: 1; min-width: 0; }
+    .group-title { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .group-meta { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+    .group-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .group-children { margin-top: 10px; padding-left: 18px; border-left: 2px solid var(--border); }
+    .group-cat { margin-top: 8px; background: var(--bg-elev); border-radius: 8px; padding: 8px 10px; }
+    .group-cat-header { display: flex; align-items: center; gap: 8px; }
+    .group-entry {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 4px;
+      border-bottom: 1px solid var(--border);
+      font-size: 12.5px;
+    }
+    .group-entry:last-child { border-bottom: none; }
+    .group-entry-thumb { width: 48px; height: 28px; object-fit: cover; border-radius: 4px; flex-shrink: 0; }
+    .group-entry-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .group-entry-prog { width: 64px; font-size: 11px; color: var(--text-muted); text-align: right; }
   </style>
 </head>
 <body>
@@ -693,10 +753,23 @@
   <div id="toast" class="toast">
     <span id="toastMsg"></span>
     <div id="toastActions" class="row-group" style="display:none;">
-      <button class="pill-btn sm primary" onclick="replyToast('yes')">예</button>
-      <button class="pill-btn sm" onclick="replyToast('no')">아니오</button>
+      <button id="toastYesBtn" class="pill-btn sm primary" onclick="replyToast('yes')">예</button>
+      <button id="toastNoBtn" class="pill-btn sm" onclick="replyToast('no')">아니오</button>
     </div>
-    <button class="pill-btn sm" onclick="closeToast()" style="margin-left:auto;padding:2px 7px;" title="닫기">✕</button>
+    <button id="toastCloseBtn" class="pill-btn sm" onclick="closeToast()" style="margin-left:auto;padding:2px 7px;" title="닫기">✕</button>
+  </div>
+
+  <div id="updateModal" class="modal-overlay" style="z-index:9999;">
+    <div class="modal-box" style="width:400px;height:auto;padding:24px;flex-direction:column;gap:14px;">
+      <div id="updateModalTitle" style="font-size:16px;font-weight:700;">업데이트 중...</div>
+      <div style="width:100%;height:10px;background:var(--input);border-radius:999px;overflow:hidden;">
+        <div id="updateProgressBar" style="width:0%;height:100%;background:var(--accent);transition:width .25s ease;"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);">
+        <span id="updateStatusMsg"></span>
+        <span id="updateProgressPct">0%</span>
+      </div>
+    </div>
   </div>
 
   <div id="colorPopover" class="color-popover" onclick="event.stopPropagation()">
@@ -816,6 +889,17 @@
         lbody.scrollTop = lbody.scrollHeight;
       }
       applyTranslations(state.strings || {});
+      const um = document.getElementById('updateModal');
+      if (um) {
+        const us = state.update_status || {};
+        um.classList.toggle('open', !!us.active);
+        if (us.active) {
+          const pct = Math.max(0, Math.min(100, Number(us.progress || 0)));
+          document.getElementById('updateProgressBar').style.width = pct + '%';
+          document.getElementById('updateProgressPct').textContent = pct + '%';
+          document.getElementById('updateStatusMsg').textContent = us.message || '';
+        }
+      }
       const isLight = !!cfg.light_mode;
       const tcDark = document.getElementById('tc-dark');
       const tcLight = document.getElementById('tc-light');
@@ -850,9 +934,103 @@
       renderItems();
     }
 
+    const expandedGroups = new Set();
+    const expandedCats = new Set();
+
+    function toggleGroupExpand(gid) {
+      if (expandedGroups.has(gid)) expandedGroups.delete(gid);
+      else expandedGroups.add(gid);
+      renderItems();
+    }
+    function toggleCatExpand(cid) {
+      if (expandedCats.has(cid)) expandedCats.delete(cid);
+      else expandedCats.add(cid);
+      renderItems();
+    }
+    function catLabel(key) {
+      const s = state.strings || {};
+      if (key === 'videos') return s.cat_videos || 'Videos';
+      if (key === 'shorts') return s.cat_shorts || 'Shorts';
+      if (key === 'live') return s.cat_live || 'Live';
+      return s.cat_other || 'Other';
+    }
+    function renderGroupsHtml(groups) {
+      const s = state.strings || {};
+      return (groups || []).map(g => {
+        const isOpen = expandedGroups.has(g.id);
+        const isCh = g.kind === 'channel';
+        const logoCls = isCh ? 'group-logo' : 'group-logo playlist';
+        const countText = g.status === 'fetching'
+          ? (s.status_fetching_list || 'Fetching...')
+          : g.status === 'failed'
+            ? (g.error || 'Error')
+            : `${g.checked_count || 0} / ${g.total_count || 0} ${s.videos_count_unit || 'videos'}`;
+        const allChecked = (g.checked_count || 0) > 0 && g.checked_count === g.total_count;
+        const canStart = g.status === 'ready' || g.status === 'completed' || g.status === 'failed';
+        let childrenHtml = '';
+        if (isOpen && g.status !== 'fetching') {
+          if (isCh) {
+            childrenHtml = `<div class="group-children">${(g.categories || []).map(c => {
+              const cid = `${g.id}:${c.key}`;
+              const cOpen = expandedCats.has(cid);
+              const cAll = c.checked_count > 0 && c.checked_count === c.total_count;
+              const entriesHtml = cOpen ? `<div class="group-children">${(c.entries || []).map(e => `
+                <div class="group-entry">
+                  <input type="checkbox" ${e.checked ? 'checked' : ''} onchange="apiCall('toggle_group_item','${g.id}','${c.key}','${e.id}',this.checked).then(syncState)" />
+                  ${e.thumbnail ? `<img class="group-entry-thumb" src="${escapeHtml(e.thumbnail)}" alt="" />` : ''}
+                  <span class="group-entry-title" title="${escapeHtml(e.title)}">${escapeHtml(e.title)}</span>
+                  <span class="group-entry-prog">${e.status === 'completed' ? '100%' : (e.progress ? e.progress + '%' : '')}</span>
+                </div>`).join('')}</div>` : '';
+              return `
+                <div class="group-cat">
+                  <div class="group-cat-header">
+                    <button class="group-chevron ${cOpen ? 'open' : ''}" onclick="toggleCatExpand('${cid}')">&gt;</button>
+                    <div class="group-info">
+                      <div class="group-title">${escapeHtml(catLabel(c.key))} (${c.checked_count} / ${c.total_count})</div>
+                      <div class="progress-track" style="margin-top:4px;"><div class="progress-fill" style="width:${c.progress || 0}%"></div></div>
+                    </div>
+                    <button class="pill-btn" style="padding:3px 8px;font-size:11px;" onclick="apiCall('set_group_checks','${g.id}','${c.key}',${!cAll}).then(syncState)">${cAll ? (s.deselect_all || 'Deselect All') : (s.select_all || 'Select All')}</button>
+                  </div>
+                  ${entriesHtml}
+                </div>`;
+            }).join('')}</div>`;
+          } else {
+            const entries = (g.categories && g.categories[0] && g.categories[0].entries) || [];
+            childrenHtml = `<div class="group-children">${entries.map(e => `
+              <div class="group-entry">
+                <input type="checkbox" ${e.checked ? 'checked' : ''} onchange="apiCall('toggle_group_item','${g.id}','playlist','${e.id}',this.checked).then(syncState)" />
+                ${e.thumbnail ? `<img class="group-entry-thumb" src="${escapeHtml(e.thumbnail)}" alt="" />` : ''}
+                <span class="group-entry-title" title="${escapeHtml(e.title)}">${g.numbering ? `${e.index}. ` : ''}${escapeHtml(e.title)}</span>
+                <span class="group-entry-prog">${e.status === 'completed' ? '100%' : (e.progress ? e.progress + '%' : '')}</span>
+              </div>`).join('')}</div>`;
+          }
+        }
+        return `
+          <div class="group-card" data-gid="${g.id}">
+            <div class="group-header">
+              <button class="group-chevron ${isOpen ? 'open' : ''}" onclick="toggleGroupExpand('${g.id}')">&gt;</button>
+              ${g.thumbnail ? `<img class="${logoCls}" src="${escapeHtml(g.thumbnail)}" alt="" />` : `<div class="${logoCls}" style="display:flex;align-items:center;justify-content:center;">▶</div>`}
+              <div class="group-info">
+                <div class="group-title">${escapeHtml(g.title || g.url)}</div>
+                <div class="group-meta">${escapeHtml(countText)}</div>
+                <div class="progress-track" style="margin-top:5px;"><div class="progress-fill" style="width:${g.progress || 0}%"></div></div>
+              </div>
+              <div class="group-actions">
+                ${!isCh ? `<label style="display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;"><input type="checkbox" ${g.numbering ? 'checked' : ''} onchange="apiCall('toggle_group_numbering','${g.id}',this.checked).then(syncState)" />${s.playlist_numbering || 'Numbering'}</label>` : ''}
+                ${g.total_count > 0 ? `<button class="pill-btn" style="padding:4px 9px;font-size:11.5px;" onclick="apiCall('set_group_checks','${g.id}',null,${!allChecked}).then(syncState)">${allChecked ? (s.deselect_all || 'Deselect All') : (s.select_all || 'Select All')}</button>` : ''}
+                ${canStart && g.checked_count > 0 ? `<button class="pill-btn primary" style="padding:4px 10px;font-size:12px;" onclick="apiCall('start_group_download','${g.id}').then(syncState)">${s.start_download || 'Start Download'}</button>` : ''}
+                <button class="pill-btn" style="padding:4px 8px;font-size:12px;" onclick="apiCall('remove_group','${g.id}').then(syncState)">×</button>
+              </div>
+            </div>
+            ${childrenHtml}
+          </div>`;
+      }).join('');
+    }
+
     function renderItems() {
       const q = (document.getElementById('searchInput').value || '').toLowerCase();
       const list = document.getElementById('mainList');
+      const groups = (state.groups || []).filter(g => !q || (g.title || '').toLowerCase().includes(q) || (g.url || '').toLowerCase().includes(q));
       const filtered = (state.items || []).filter(it => {
         if (currentFilter === 'video' && it.kind !== 'video') return false;
         if (currentFilter === 'audio' && it.kind !== 'audio') return false;
@@ -862,7 +1040,7 @@
         return true;
       });
 
-      if (filtered.length === 0) {
+      if (filtered.length === 0 && groups.length === 0) {
         if (list.dataset.mode !== 'empty') {
           list.dataset.mode = 'empty';
           list.dataset.sig = '';
@@ -880,11 +1058,12 @@
         return;
       }
 
-      const sig = filtered.map(it => it.id).join('\n');
+      const groupsSig = groups.map(g => `${g.id}:${g.status}:${g.checked_count}:${g.progress}:${g.numbering ? 1 : 0}:${expandedGroups.has(g.id) ? 1 : 0}:${(g.categories || []).map(c => c.key + ':' + c.checked_count + ':' + c.progress + ':' + (expandedCats.has(g.id + ':' + c.key) ? 1 : 0)).join(',')}`).join('|');
+      const sig = groupsSig + '||' + filtered.map(it => it.id).join('\n');
       if (list.dataset.sig !== sig) {
         list.dataset.mode = 'list';
         list.dataset.sig = sig;
-        list.innerHTML = filtered.map(it => `
+        list.innerHTML = renderGroupsHtml(groups) + filtered.map(it => `
           <div class="dl-card" data-id="${it.id}">
             <div class="thumb-wrap"></div>
             <div class="dl-info">
@@ -1168,6 +1347,16 @@
       setBtn('button[onclick*="reset_accent"]', s.btn_reset);
       setBtn('#tab-general button[onclick*="pick_folder"]', s.btn_folder);
       setBtn('#checkUpdateBtn', s.check_update_now);
+      const ty = document.getElementById('toastYesBtn');
+      if (ty && s.yes) ty.textContent = s.yes;
+      const tn = document.getElementById('toastNoBtn');
+      if (tn && s.no) tn.textContent = s.no;
+      const tc = document.getElementById('toastCloseBtn');
+      if (tc && s.close) tc.title = s.close;
+      const umt = document.getElementById('updateModalTitle');
+      if (umt && s.updating_title) umt.textContent = s.updating_title;
+      const si = document.getElementById('searchInput');
+      if (si && s.search_placeholder) si.placeholder = s.search_placeholder;
     }
     function toggleCfg(k) { saveSetting(k, !state.config[k]); }
     function getContrastText(hex) {
