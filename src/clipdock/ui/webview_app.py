@@ -526,7 +526,17 @@ class ClipDockApi:
                         "    timeout /t 1 /nobreak > nul\r\n"
                         "    goto wait_loop\r\n"
                         ")\r\n"
+                        "timeout /t 1 /nobreak > nul\r\n"
+                        "set RETRY=0\r\n"
+                        ":copy_loop\r\n"
                         f'xcopy /s /y /i "{src_dir}\\*" "{app_dir}\\" > nul\r\n'
+                        "if errorlevel 1 (\r\n"
+                        "    set /a RETRY+=1\r\n"
+                        "    if %RETRY% LSS 5 (\r\n"
+                        "        timeout /t 1 /nobreak > nul\r\n"
+                        "        goto copy_loop\r\n"
+                        "    )\r\n"
+                        ")\r\n"
                         f'start "" "{cur_exe}"\r\n'
                         f'rmdir /s /q "{temp_dir}"\r\n'
                     )
