@@ -23,6 +23,16 @@ if __name__ == "__main__":
     if src_dir not in sys.path:
         sys.path.insert(0, src_dir)
 
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass and os.path.isdir(meipass):
+        os.environ["PATH"] = meipass + os.pathsep + os.environ.get("PATH", "")
+
+    try:
+        import truststore
+        truststore.inject_into_ssl()
+    except Exception:
+        pass
+
     try:
         import certifi
         ca_path = certifi.where()

@@ -20,6 +20,12 @@ if _ff_src and os.path.exists(_ff_src):
     shutil.copy2(_ff_src, _ff_dst)
     FFMPEG_BINARIES.append((_ff_dst, '.'))
 
+_deno_src = os.path.join(ROOT_DIR, 'packaging', 'deno.exe')
+if not os.path.exists(_deno_src):
+    _deno_src = shutil.which('deno')
+if _deno_src and os.path.exists(_deno_src):
+    FFMPEG_BINARIES.append((_deno_src, '.'))
+
 a = Analysis(
     [os.path.join(ROOT_DIR, 'main.py')],
     pathex=[SRC_DIR, ROOT_DIR],
