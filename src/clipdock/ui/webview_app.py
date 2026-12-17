@@ -14,7 +14,6 @@ import webview
 
 from clipdock import CURRENT_VERSION
 from clipdock.core.config import atomic_write_json, export_config, import_config
-import yt_dlp
 from clipdock.core.downloader import (
     FFMPEG_EXE,
     classify_download_error,
@@ -22,6 +21,16 @@ from clipdock.core.downloader import (
     make_opts,
 )
 from clipdock.core.security import validate_url
+
+yt_dlp: Any = None
+
+
+def _ensure_yt_dlp() -> Any:
+    global yt_dlp
+    if yt_dlp is None:
+        import yt_dlp as _yt_dlp
+        yt_dlp = _yt_dlp
+    return yt_dlp
 
 
 def _is_channel_url(url: str) -> bool:
@@ -371,8 +380,13 @@ class ClipDockApi:
                 )
                 if r.status_code == 200:
                     data = r.json()
-                    tag = (data.get("tag_name") or "").lstrip("v")
-                    if tag and tag != CURRENT_VERSION:
+                    tag = (data.get("tag_name") or "").strip().lstrip("vV")
+                    cur_ver = str(CURRENT_VERSION).strip().lstrip("vV")
+
+                    def _parse_ver(v: str) -> tuple[int, ...]:
+                        return tuple(int(p) for p in re.findall(r"\d+", v))
+
+                    if tag and _parse_ver(tag) > _parse_ver(cur_ver):
                         self._pending_update_info = {
                             "version": tag,
                             "assets": data.get("assets", []),
@@ -1366,13 +1380,102 @@ def _register_focus_protocol() -> None:
         pass
 
 
+def _build_splash_html() -> str:
+    import base64
+
+    logo_html = (
+        '<svg width="72" height="72" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">'
+        '<rect width="64" height="64" rx="16" fill="url(#g)"/>'
+        '<path d="M26 20L46 32L26 44V20Z" fill="#fff"/>'
+        '<defs><linearGradient id="g" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">'
+        '<stop stop-color="#6366f1"/><stop offset="1" stop-color="#ec4899"/></linearGradient></defs></svg>'
+    )
+    candidates = [
+        Path(getattr(sys, "_MEIPASS", "")) / "assets" / "icon.png",
+        Path(__file__).resolve().parents[3] / "assets" / "icon.png",
+    ]
+    for p in candidates:
+        if p.is_file():
+            try:
+                b64 = base64.b64encode(p.read_bytes()).decode("ascii")
+                logo_html = f'<img src="data:image/png;base64,{b64}" alt="ClipDock" class="logo-img" />'
+                break
+            except OSError:
+                pass
+
+    return f"""<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<style>
+  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+  html, body {{
+    width: 100%; height: 100%; overflow: hidden;
+    background: #0d0e11; color: #f4f4f5;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex; align-items: center; justify-content: center;
+    user-select: none;
+  }}
+  .splash {{
+    display: flex; flex-direction: column; align-items: center; gap: 18px;
+    animation: fadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }}
+  .logo-wrap {{
+    position: relative; width: 84px; height: 84px;
+    display: flex; align-items: center; justify-content: center;
+  }}
+  .logo-glow {{
+    position: absolute; inset: -10px; border-radius: 26px;
+    background: radial-gradient(circle, rgba(99,102,241,0.35) 0%, transparent 70%);
+    animation: pulse 2s ease-in-out infinite;
+  }}
+  .logo-img {{
+    width: 76px; height: 76px; border-radius: 18px; position: relative; z-index: 1;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  }}
+  .title {{ font-size: 22px; font-weight: 700; letter-spacing: 0.4px; }}
+  .bar {{
+    width: 160px; height: 3px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1); overflow: hidden;
+  }}
+  .bar-fill {{
+    width: 45%; height: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, #6366f1, #ec4899);
+    animation: slide 1.1s ease-in-out infinite;
+  }}
+  @keyframes fadeUp {{
+    from {{ opacity: 0; transform: translateY(10px) scale(0.96); }}
+    to {{ opacity: 1; transform: translateY(0) scale(1); }}
+  }}
+  @keyframes pulse {{
+    0%, 100% {{ opacity: 0.55; transform: scale(0.96); }}
+    50% {{ opacity: 1; transform: scale(1.06); }}
+  }}
+  @keyframes slide {{
+    0% {{ transform: translateX(-100%); }}
+    100% {{ transform: translateX(260%); }}
+  }}
+</style>
+</head>
+<body>
+  <div class="splash">
+    <div class="logo-wrap">
+      <div class="logo-glow"></div>
+      {logo_html}
+    </div>
+    <div class="title">ClipDock</div>
+    <div class="bar"><div class="bar-fill"></div></div>
+  </div>
+</body>
+</html>"""
+
+
 def run_webview_app() -> None:
-    _register_focus_protocol()
     html_path = Path(__file__).resolve().parent / "web" / "index.html"
     api = ClipDockApi()
     win = webview.create_window(
         "ClipDock",
-        url=html_path.as_uri(),
+        html=_build_splash_html(),
         js_api=api,
         width=1060,
         height=680,
@@ -1382,4 +1485,20 @@ def run_webview_app() -> None:
         background_color="#0d0e11",
     )
     api.attach_window(win)
-    webview.start(debug=False)
+
+    def _on_started() -> None:
+        started_at = time.monotonic()
+        try:
+            import pyi_splash  # type: ignore
+            if pyi_splash.is_alive():
+                pyi_splash.close()
+        except Exception:
+            pass
+        _register_focus_protocol()
+        _ensure_yt_dlp()
+        elapsed = time.monotonic() - started_at
+        if elapsed < 0.45:
+            time.sleep(0.45 - elapsed)
+        win.load_url(html_path.as_uri())
+
+    webview.start(func=_on_started, debug=False)
