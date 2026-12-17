@@ -675,7 +675,7 @@
         <!-- 도움말 -->
         <div id="tab-help" style="display:none; flex-direction:column; gap:12px; font-size:13px; line-height:1.6;">
           <div style="padding:12px; border-radius:10px; border:1px solid var(--border); background:var(--surface-2);">
-            <div id="helpTrimTitle" style="font-weight:700; margin-bottom:6px;">✂️ 구간 자르기</div>
+            <div id="helpTrimTitle" style="display:flex;align-items:center;gap:6px;font-weight:700; margin-bottom:6px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg><span>구간 자르기</span></div>
             <div id="helpTrimDesc" style="color:var(--text-muted);">
               영상 전체가 아닌 원하는 구간만 잘라서 다운로드할 수 있습니다.<br>
               1. 상단 <b>직접 URL 입력</b> 버튼(또는 <code>Ctrl + L</code>)을 누릅니다.<br>
@@ -1300,6 +1300,7 @@
       if (navs[1] && s.tab_adv) navs[1].textContent = s.tab_adv;
       if (navs[2] && s.tab_noti) navs[2].textContent = s.tab_noti;
       if (navs[3] && s.tab_shortcuts) navs[3].textContent = s.tab_shortcuts;
+      if (navs[4] && s.nav_help) navs[4].textContent = s.nav_help;
       const activeNav = document.querySelector('.modal-sidebar .nav-btn.active');
       if (activeNav) document.getElementById('tabTitle').textContent = activeNav.textContent;
       setBtn('.pill-btn[onclick*="retry_failed"]', s.retry_failed);
@@ -1346,6 +1347,10 @@
       ['notify_done_desc', 'sound_done_desc'].forEach((k, i) => { if (notDescs[i] && s[k]) notDescs[i].textContent = s[k]; });
       const scTitles = document.querySelectorAll('#tab-shortcuts .shortcut-row span:last-child');
       ['sc_paste', 'sc_search', 'sc_url_bar', 'sc_settings'].forEach((k, i) => { if (scTitles[i] && s[k]) scTitles[i].textContent = s[k]; });
+      const htt = document.querySelector('#helpTrimTitle span');
+      if (htt && s.help_trim_title) htt.textContent = s.help_trim_title;
+      const htd = document.getElementById('helpTrimDesc');
+      if (htd && s.help_trim_desc) htd.innerHTML = s.help_trim_desc;
       const pickBtn = document.querySelector('.color-swatch-btn span:last-child');
       if (pickBtn && s.btn_choose_color) pickBtn.textContent = s.btn_choose_color;
       setBtn('button[onclick*="reset_accent"]', s.btn_reset);
