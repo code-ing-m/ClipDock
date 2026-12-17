@@ -3,6 +3,7 @@
 import ipaddress
 import os
 import re
+import unicodedata
 from urllib.parse import urlparse
 
 
@@ -55,6 +56,7 @@ def sanitize_filename(name: str, default: str = "download") -> str:
     """Sanitize a string for safe use as a Windows/POSIX filename."""
     if not isinstance(name, str):
         return default
+    name = unicodedata.normalize("NFC", name)
     cleaned = _INVALID_FILENAME_CHARS.sub("_", name).strip(" .")
     if not cleaned:
         return default
