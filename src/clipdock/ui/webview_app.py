@@ -1210,6 +1210,8 @@ class ClipDockApi:
             if embed_thumb:
                 opts["writethumbnail"] = True
                 pps = list(opts.get("postprocessors") or [])
+                if not any(isinstance(p, dict) and p.get("key") == "FFmpegThumbnailsConvertor" for p in pps):
+                    pps.append({"key": "FFmpegThumbnailsConvertor", "format": "jpg"})
                 if not any(isinstance(p, dict) and p.get("key") == "EmbedThumbnail" for p in pps):
                     pps.append({"key": "EmbedThumbnail"})
                 opts["postprocessors"] = pps
