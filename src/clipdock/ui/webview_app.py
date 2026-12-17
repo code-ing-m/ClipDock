@@ -478,9 +478,10 @@ class ClipDockApi:
                     with open(bat_path, "w", encoding="utf-8") as bf:
                         bf.write(bat_content)
 
-                    clean_env = os.environ.copy()
-                    for k in ("_MEIPASS2", "_PYI_APPLICATION_HOME_DIR", "TCL_LIBRARY", "TK_LIBRARY"):
-                        clean_env.pop(k, None)
+                    clean_env = {
+                        k: v for k, v in os.environ.items()
+                        if not k.startswith(("_PYI_", "_MEI")) and k not in ("TCL_LIBRARY", "TK_LIBRARY")
+                    }
                     flags = (subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP) if os.name == "nt" else 0
                     self._update_status["progress"] = 100
                     self._update_status["message"] = s.get("updating_restarting", "앱을 다시 시작하는 중...")
