@@ -689,6 +689,9 @@ class ClipDockApi:
             g_copy["categories"] = cats_out
             g_copy["checked_count"] = total_checked
             g_copy["progress"] = round(total_progress / total_checked, 1) if total_checked > 0 else 0.0
+            group_items = [it for it in self._items if it.get("group_id") == g.get("id")]
+            active_items = [it for it in group_items if it.get("status") in ("downloading", "paused", "cancelling")]
+            g_copy["paused"] = bool(active_items) and all(it.get("status") == "paused" or it.get("paused") for it in active_items)
             if g_copy.get("status") == "downloading" and active_count == 0 and total_checked > 0:
                 if all(
                     e.get("status") in ("completed", "failed", "cancelled")
@@ -1249,6 +1252,64 @@ class ClipDockApi:
             self._pause_events.pop(item_id, None)
             self._refresh_status_locked()
         _save_history(self._items)
+
+    def toggle_pause_group(self, group_id: str) -> None:
+        with self._lock:
+            targets = [
+                x for x in self._items
+                if x.get("group_id") == group_id and x.get("status") in ("downloading", "paused")
+            ]
+            if not targets:
+                return
+            any_running = any(x.get("status") == "downloading" and not x.get("paused") for x in targets)
+            for item in targets:
+                ev = self._ensure_pause_event(item["id"])
+                if any_running:
+                    ev.clear()
+                    item["paused"] = True
+                    item["status"] = "paused"
+                    item["speed"] = ""
+                else:
+                    ev.set()
+                    item["paused"] = False
+                    item["status"] = "downloading"
+            self._refresh_status_locked()
+
+    def cancel_group(self, group_id: str) -> None:
+        with self._lock:
+            for item in self._items:
+                if item.get("group_id") == group_id and item.get("status") in ("downloading", "paused", "cancelling"):
+                    item_id = item["id"]
+                    self._cancel_flags[item_id] = True
+                    item["status"] = "cancelling"
+                    item["paused"] = False
+                    item["speed"] = ""
+                    self._ensure_pause_event(item_id).set()
+            grp = next((g for g in self._groups if g["id"] == group_id), None)
+            if grp and grp.get("status") == "downloading":
+                grp["status"] = "cancelled"
+            self._refresh_status_locked()
+
+    def open_group_folder(self, group_id: str) -> None:
+        folder = ""
+        with self._lock:
+            for it in self._items:
+                if it.get("group_id") == group_id and it.get("filepath"):
+                    p = Path(it["filepath"])
+                    if p.exists():
+                        folder = str(p.parent)
+                        break
+            if not folder:
+                folder = str(self._output_dir)
+        try:
+            if os.name == "nt":
+                os.startfile(folder)  # type: ignore[attr-defined]
+            elif sys.platform == "darwin":
+                subprocess.Popen(["open", folder])
+            else:
+                subprocess.Popen(["xdg-open", folder])
+        except Exception:
+            pass
 
     def cancel_all(self) -> None:
         with self._lock:

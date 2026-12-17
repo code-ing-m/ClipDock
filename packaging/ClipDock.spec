@@ -32,7 +32,7 @@ a = Analysis(
 pyz = PYZ(a.pure)
 
 splash = Splash(
-    os.path.join(ROOT_DIR, 'assets', 'icon.png'),
+    os.path.join(ROOT_DIR, 'assets', 'splash.png'),
     binaries=a.binaries,
     datas=a.datas,
     text_pos=None,

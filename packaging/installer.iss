@@ -1,4 +1,4 @@
-﻿#define MyAppVersion "1.9.9"
+﻿#define MyAppVersion "1.9.10"
 
 [Setup]
 AppName=ClipDock

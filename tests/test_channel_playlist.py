@@ -77,3 +77,31 @@ def test_group_checks_numbering_and_progress(monkeypatch):
     assert created[1]["prefix"] == "2. "
     assert created[1]["title"] == "Second"
     assert created[0]["subfolder"] == "My Playlist"
+
+
+def test_group_pause_and_cancel():
+    api = ClipDockApi()
+    api._groups.append({
+        "id": "g2",
+        "kind": "playlist",
+        "url": "https://youtube.com/playlist?list=PL2",
+        "title": "P2",
+        "status": "downloading",
+        "numbering": False,
+        "categories": [{"key": "playlist", "entries": []}],
+    })
+    api._items.append({"id": "i1", "group_id": "g2", "status": "downloading", "paused": False, "progress": 10.0})
+    api._items.append({"id": "i2", "group_id": "g2", "status": "downloading", "paused": False, "progress": 20.0})
+
+    api.toggle_pause_group("g2")
+    g_items = [it for it in api._items if it.get("group_id") == "g2"]
+    assert all(it["status"] == "paused" and it["paused"] for it in g_items)
+    assert next(g for g in api._compute_groups_snapshot() if g["id"] == "g2")["paused"] is True
+
+    api.toggle_pause_group("g2")
+    assert all(it["status"] == "downloading" and not it["paused"] for it in g_items)
+    assert next(g for g in api._compute_groups_snapshot() if g["id"] == "g2")["paused"] is False
+
+    api.cancel_group("g2")
+    assert all(it["status"] == "cancelling" for it in g_items)
+    assert next(g for g in api._groups if g["id"] == "g2")["status"] == "cancelled"
