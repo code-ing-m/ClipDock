@@ -480,11 +480,23 @@ class ClipDockApi:
                 if getattr(sys, "frozen", False):
                     cur_exe = sys.executable
                     app_dir = os.path.dirname(cur_exe)
+                    exe_name = os.path.basename(cur_exe)
+                    src_dir = extract_dir
+                    if not os.path.exists(os.path.join(src_dir, exe_name)):
+                        subdirs = [d for d in os.listdir(extract_dir) if os.path.isdir(os.path.join(extract_dir, d))]
+                        if len(subdirs) == 1 and os.path.exists(os.path.join(extract_dir, subdirs[0], exe_name)):
+                            src_dir = os.path.join(extract_dir, subdirs[0])
+                    pid = os.getpid()
                     bat_path = os.path.join(temp_dir, "update.bat")
                     bat_content = (
                         "@echo off\r\n"
-                        "timeout /t 2 /nobreak > nul\r\n"
-                        f'xcopy /s /y /i "{extract_dir}\\*" "{app_dir}\\" > nul\r\n'
+                        ":wait_loop\r\n"
+                        f'tasklist /FI "PID eq {pid}" 2>nul | find "{pid}" >nul\r\n'
+                        "if not errorlevel 1 (\r\n"
+                        "    timeout /t 1 /nobreak > nul\r\n"
+                        "    goto wait_loop\r\n"
+                        ")\r\n"
+                        f'xcopy /s /y /i "{src_dir}\\*" "{app_dir}\\" > nul\r\n'
                         f'start "" "{cur_exe}"\r\n'
                         f'rmdir /s /q "{temp_dir}"\r\n'
                     )
