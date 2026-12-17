@@ -95,6 +95,7 @@ CLIENT_FALLBACK_PROFILES = (
     None,
     {"youtube": {"player_client": ["android", "web"]}},
     {"youtube": {"player_client": ["ios", "tv"]}},
+    {"youtube": {"player_client": ["mweb", "android_vr"]}},
 )
 
 
@@ -124,7 +125,18 @@ def extract_info_with_fallback(ydl_cls, url: str, opts: dict, *, download: bool 
                 return ydl.extract_info(url, download=download) or {}
         except Exception as exc:
             last_exc = exc
-            if idx == len(CLIENT_FALLBACK_PROFILES) - 1 or not should_retry_with_fallback(exc):
+            if "requested format is not available" in str(exc).lower() and attempt_opts.get("format") != "bestvideo*+bestaudio/best":
+                relaxed_opts = dict(attempt_opts)
+                relaxed_opts["format"] = "bestvideo*+bestaudio/best"
+                relaxed_opts.pop("format_sort", None)
+                if log_fn:
+                    log_fn(f"포맷 완화 재시도 (bestvideo*+bestaudio/best): {url}")
+                try:
+                    with ydl_cls(relaxed_opts) as ydl:
+                        return ydl.extract_info(url, download=download) or {}
+                except Exception as relaxed_exc:
+                    last_exc = relaxed_exc
+            if idx == len(CLIENT_FALLBACK_PROFILES) - 1 or not should_retry_with_fallback(last_exc):
                 raise
     if last_exc is not None:
         raise last_exc
