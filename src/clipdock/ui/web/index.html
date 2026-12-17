@@ -693,7 +693,7 @@
 
   <!-- Custom Confirm Modal -->
   <div id="confirmModal" class="modal-overlay" onclick="if(event.target===this) resolveConfirm(false)">
-    <div class="modal-box" style="width:380px;padding:18px;display:flex;flex-direction:column;gap:14px;">
+    <div class="modal-box" style="width:360px;height:auto;min-height:0;max-height:none;padding:18px;display:flex;flex-direction:column;gap:14px;">
       <div class="modal-header" style="padding:0;border:none;">
         <h3 style="font-size:15px;">목록 전체 삭제</h3>
         <button class="pill-btn sm" onclick="resolveConfirm(null)">✕</button>
@@ -985,7 +985,7 @@
               return `
                 <div class="group-cat">
                   <div class="group-cat-header">
-                    <button class="group-chevron ${cOpen ? 'open' : ''}" onclick="toggleCatExpand('${cid}')">&gt;</button>
+                    <button class="group-chevron ${cOpen ? 'open' : ''}" onclick="toggleCatExpand('${cid}')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></button>
                     <div class="group-info">
                       <div class="group-title">${escapeHtml(catLabel(c.key))} (${c.checked_count} / ${c.total_count})</div>
                       <div class="progress-track" style="margin-top:4px;"><div class="progress-fill" style="width:${c.progress || 0}%"></div></div>
@@ -1009,7 +1009,7 @@
         return `
           <div class="group-card" data-gid="${g.id}">
             <div class="group-header">
-              <button class="group-chevron ${isOpen ? 'open' : ''}" onclick="toggleGroupExpand('${g.id}')">&gt;</button>
+              <button class="group-chevron ${isOpen ? 'open' : ''}" onclick="toggleGroupExpand('${g.id}')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></button>
               ${g.thumbnail ? `<img class="${logoCls}" src="${escapeHtml(g.thumbnail)}" alt="" />` : `<div class="${logoCls}" style="display:flex;align-items:center;justify-content:center;">▶</div>`}
               <div class="group-info">
                 <div class="group-title">${escapeHtml(g.title || g.url)}</div>
@@ -1033,6 +1033,7 @@
       const list = document.getElementById('mainList');
       const groups = (state.groups || []).filter(g => !q || (g.title || '').toLowerCase().includes(q) || (g.url || '').toLowerCase().includes(q));
       const filtered = (state.items || []).filter(it => {
+        if (it.group_id) return false;
         if (currentFilter === 'video' && it.kind !== 'video') return false;
         if (currentFilter === 'audio' && it.kind !== 'audio') return false;
         if (currentFilter === 'downloading' && !['downloading','paused','cancelling'].includes(it.status)) return false;
@@ -1197,14 +1198,16 @@
     }
 
     function statusMeta(it, paused) {
+      const ch = it.channel || it.uploader || '';
+      const prefix = ch ? `${ch} · ` : '';
       const fmt = String(it.format || '').toUpperCase();
-      if (it.status === 'cancelling') return `${fmt} · 취소 중...`;
-      if (it.status === 'cancelled') return `${fmt} · 취소됨`;
-      if (paused || it.status === 'paused') return `${fmt} · 일시 중지됨`;
-      if (it.status === 'downloading') return `${fmt} · ${it.quality || ''} · ${it.progress || 0}%${it.size_text ? ' · ' + it.size_text : ''} ${it.speed || ''}`.replace(/\s+/g, ' ').trim();
-      if (it.status === 'completed') return `${fmt} · 완료${it.size_text ? ' · ' + it.size_text : ''}`;
-      if (it.status === 'failed') return `${fmt} · 실패`;
-      return `${fmt} · ${it.quality || ''}`;
+      if (it.status === 'cancelling') return `${prefix}${fmt} · 취소 중...`;
+      if (it.status === 'cancelled') return `${prefix}${fmt} · 취소됨`;
+      if (paused || it.status === 'paused') return `${prefix}${fmt} · 일시 중지됨`;
+      if (it.status === 'downloading') return `${prefix}${fmt} · ${it.quality || ''} · ${it.progress || 0}%${it.size_text ? ' · ' + it.size_text : ''} ${it.speed || ''}`.replace(/\s+/g, ' ').trim();
+      if (it.status === 'completed') return `${prefix}${fmt} · 완료${it.size_text ? ' · ' + it.size_text : ''}`;
+      if (it.status === 'failed') return `${prefix}${fmt} · 실패`;
+      return `${prefix}${fmt} · ${it.quality || ''}`;
     }
 
     function updateQueueControls() {

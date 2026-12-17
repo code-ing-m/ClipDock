@@ -262,7 +262,8 @@ class ClipDockApi:
         try:
             from winotify import Notification
             base = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parents[3]
-            icon_path = str(base / "assets" / "icon.ico")
+            png_path = base / "assets" / "icon.png"
+            icon_path = str(png_path if png_path.exists() else base / "assets" / "icon.ico")
             toast = Notification(
                 app_id="ClipDock",
                 title=title,
@@ -708,6 +709,10 @@ class ClipDockApi:
             {"extract_flat": "in_playlist", "noplaylist": False, "playlistend": 100},
             force_ipv4=bool(self._config.get("force_ipv4", False)),
         )
+        lang = self._config.get("language", "ko")
+        if lang == "ko":
+            opts.setdefault("extractor_args", {}).setdefault("youtube", {})["lang"] = ["ko"]
+            opts.setdefault("http_headers", {})["Accept-Language"] = "ko-KR,ko;q=0.9"
         browser = self._config.get("cookie_browser")
         if browser and browser != "None":
             opts["cookiesfrombrowser"] = (browser.lower(),)
@@ -891,7 +896,7 @@ class ClipDockApi:
                     item = {
                         "id": item_id,
                         "url": e["url"],
-                        "title": f"{prefix}{e['title']}" if prefix else e["title"],
+                        "title": e["title"],
                         "format": fmt,
                         "quality": quality,
                         "kind": "audio" if fmt in ("mp3", "m4a", "flac", "wav") else "video",
@@ -1036,6 +1041,9 @@ class ClipDockApi:
                 thumb = info.get("thumbnail") or ""
                 if thumb:
                     target["thumbnail"] = thumb
+                channel = info.get("channel") or info.get("uploader") or ""
+                if channel:
+                    target["channel"] = channel
                 if status == "downloading":
                     total = d.get("total_bytes") or d.get("total_bytes_estimate") or 0
                     downloaded = d.get("downloaded_bytes") or 0
@@ -1127,6 +1135,7 @@ class ClipDockApi:
                 except Exception:
                     filepath = ""
             thumb = info.get("thumbnail") or ""
+            channel = info.get("channel") or info.get("uploader") or ""
             with self._lock:
                 target = next((x for x in self._items if x["id"] == item_id), None)
                 if target:
@@ -1141,6 +1150,8 @@ class ClipDockApi:
                             target["size_text"] = _format_bytes(os.path.getsize(filepath))
                     if thumb and not target.get("thumbnail"):
                         target["thumbnail"] = thumb
+                    if channel:
+                        target["channel"] = channel
                 self._refresh_status_locked()
             _save_history(self._items)
             if self._config.get("notify_popup", True):
