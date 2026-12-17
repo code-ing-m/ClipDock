@@ -1038,6 +1038,8 @@ class ClipDockApi:
                 }
                 with self._lock:
                     self._groups.insert(0, grp)
+                    groups_snapshot = list(self._groups)
+                _save_groups(groups_snapshot)
                 threading.Thread(target=self._fetch_group_metadata, args=(group_id,), daemon=True).start()
                 created.append(grp)
                 continue
