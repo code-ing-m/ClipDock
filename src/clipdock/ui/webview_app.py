@@ -238,9 +238,22 @@ class ClipDockApi:
         self._icon_uri = self._resolve_icon_uri()
 
     def _resolve_icon_uri(self) -> str:
-        base = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parents[3]
-        png = base / "assets" / "icon.png"
-        return png.as_uri() if png.exists() else ""
+        candidates = []
+        meipass = getattr(sys, "_MEIPASS", None)
+        if meipass:
+            candidates.append(Path(meipass) / "assets" / "icon.png")
+        if getattr(sys, "frozen", False):
+            candidates.append(Path(sys.executable).parent / "assets" / "icon.png")
+        candidates.append(Path(__file__).resolve().parents[3] / "assets" / "icon.png")
+        for png in candidates:
+            if png.exists():
+                try:
+                    import base64
+                    b64 = base64.b64encode(png.read_bytes()).decode("ascii")
+                    return f"data:image/png;base64,{b64}"
+                except Exception:
+                    return png.as_uri()
+        return ""
 
     def _is_window_minimized(self) -> bool:
         if self._minimized:
