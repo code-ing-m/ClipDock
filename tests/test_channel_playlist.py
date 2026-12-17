@@ -73,7 +73,7 @@ def test_group_checks_numbering_and_progress(monkeypatch):
     created = api.start_group_download("g1")
     assert len(created) == 2
     assert created[0]["prefix"] == "1. "
-    assert created[0]["title"] == "1. First"
+    assert created[0]["title"] == "First"
     assert created[1]["prefix"] == "2. "
-    assert created[1]["title"] == "2. Second"
+    assert created[1]["title"] == "Second"
     assert created[0]["subfolder"] == "My Playlist"

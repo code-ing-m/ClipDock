@@ -417,13 +417,13 @@ class ClipDockApi:
             lang = self._config.get("language", "ko")
             s = I18N.get(lang, I18N.get("ko", {}))
             try:
-                exe_asset = None
+                zip_asset = None
                 for a in assets:
                     name = (a.get("name") or "").lower()
-                    if name.endswith(".exe"):
-                        exe_asset = a
+                    if name.endswith(".zip"):
+                        zip_asset = a
                         break
-                if not exe_asset:
+                if not zip_asset:
                     import webbrowser
                     webbrowser.open(html_url)
                     return
@@ -435,14 +435,19 @@ class ClipDockApi:
                 }
                 import requests
                 import tempfile
-                url = exe_asset.get("browser_download_url")
+                import zipfile
+
+                url = zip_asset.get("browser_download_url")
+                if not isinstance(url, str) or not url.lower().startswith("https://"):
+                    raise ValueError("Insecure or invalid update URL: HTTPS is required.")
+
                 r = requests.get(url, stream=True, timeout=30, headers={"User-Agent": "ClipDock"})
                 r.raise_for_status()
                 total = int(r.headers.get("content-length") or 0)
                 downloaded = 0
-                fd, tmp_path = tempfile.mkstemp(suffix=".exe")
-                os.close(fd)
-                with open(tmp_path, "wb") as f:
+                temp_dir = tempfile.mkdtemp(prefix="clipdock_upd_")
+                zip_path = os.path.join(temp_dir, "ClipDock_update.zip")
+                with open(zip_path, "wb") as f:
                     for chunk in r.iter_content(chunk_size=65536):
                         if not chunk:
                             continue
@@ -455,39 +460,35 @@ class ClipDockApi:
                 self._update_status["progress"] = 90
                 self._update_status["message"] = s.get("updating_applying", "업데이트 적용 중...")
 
+                extract_dir = os.path.join(temp_dir, "extracted")
+                with zipfile.ZipFile(zip_path, "r") as zf:
+                    zf.extractall(extract_dir)
+
                 if getattr(sys, "frozen", False):
                     cur_exe = sys.executable
-                    old_exe = cur_exe + ".old"
-                    if os.path.exists(old_exe) and os.path.exists(cur_exe):
-                        try:
-                            os.remove(old_exe)
-                        except OSError:
-                            pass
-                    if os.path.exists(cur_exe):
-                        os.replace(cur_exe, old_exe)
-                    try:
-                        shutil.copy2(tmp_path, cur_exe)
-                    except Exception:
-                        if os.path.exists(old_exe) and not os.path.exists(cur_exe):
-                            try:
-                                os.replace(old_exe, cur_exe)
-                            except OSError:
-                                pass
-                        raise
-                    try:
-                        os.remove(tmp_path)
-                    except OSError:
-                        pass
+                    app_dir = os.path.dirname(cur_exe)
+                    bat_path = os.path.join(temp_dir, "update.bat")
+                    bat_content = (
+                        "@echo off\r\n"
+                        "timeout /t 2 /nobreak > nul\r\n"
+                        f'xcopy /s /y /i "{extract_dir}\\*" "{app_dir}\\" > nul\r\n'
+                        f'start "" "{cur_exe}"\r\n'
+                        f'rmdir /s /q "{temp_dir}"\r\n'
+                    )
+                    with open(bat_path, "w", encoding="utf-8") as bf:
+                        bf.write(bat_content)
+
+                    clean_env = os.environ.copy()
+                    for k in ("_MEIPASS2", "_PYI_APPLICATION_HOME_DIR", "TCL_LIBRARY", "TK_LIBRARY"):
+                        clean_env.pop(k, None)
+                    flags = (subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP) if os.name == "nt" else 0
                     self._update_status["progress"] = 100
                     self._update_status["message"] = s.get("updating_restarting", "앱을 다시 시작하는 중...")
-                    time.sleep(0.6)
-                    subprocess.Popen([cur_exe])
+                    time.sleep(0.4)
+                    subprocess.Popen(["cmd", "/c", bat_path], env=clean_env, creationflags=flags)
                     os._exit(0)
                 else:
-                    try:
-                        os.remove(tmp_path)
-                    except OSError:
-                        pass
+                    shutil.rmtree(temp_dir, ignore_errors=True)
                     self._update_status["progress"] = 100
                     self._update_status["message"] = s.get("updating_restarting", "앱을 다시 시작하는 중...")
                     time.sleep(0.6)
