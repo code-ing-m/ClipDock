@@ -47,14 +47,20 @@ def make_opts(
     if embed_chapters:
         o["embedchapters"] = True
     if "ffmpeg_location" not in o or not o["ffmpeg_location"]:
+        search_dirs = []
+        meipass = getattr(sys, "_MEIPASS", None)
+        if meipass:
+            search_dirs.append(meipass)
         exe_dir = (
             os.path.dirname(os.path.abspath(sys.executable))
             if getattr(sys, "frozen", False)
             else os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
         )
-        local_ff = os.path.join(exe_dir, "ffmpeg.exe")
-        if os.path.exists(local_ff):
-            o["ffmpeg_location"] = exe_dir
+        search_dirs.append(exe_dir)
+        for d in search_dirs:
+            if os.path.exists(os.path.join(d, "ffmpeg.exe")):
+                o["ffmpeg_location"] = d
+                break
     src = YT_COOKIE_CFG.get("source", "")
     cfile = YT_COOKIE_CFG.get("file", "")
     if src in ("chrome", "edge", "firefox", "whale", "brave"):

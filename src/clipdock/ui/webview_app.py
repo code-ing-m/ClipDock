@@ -511,7 +511,19 @@ class ClipDockApi:
                     self._update_status["progress"] = 100
                     self._update_status["message"] = s.get("updating_restarting", "앱을 다시 시작하는 중...")
                     time.sleep(0.4)
-                    subprocess.Popen(["cmd", "/c", bat_path], env=clean_env, creationflags=flags)
+                    needs_admin = False
+                    try:
+                        probe = os.path.join(app_dir, ".clipdock_write_test")
+                        with open(probe, "w", encoding="utf-8") as pf:
+                            pf.write("ok")
+                        os.remove(probe)
+                    except OSError:
+                        needs_admin = True
+                    if needs_admin and os.name == "nt":
+                        import ctypes
+                        ctypes.windll.shell32.ShellExecuteW(None, "runas", "cmd.exe", f'/c "{bat_path}"', None, 0)
+                    else:
+                        subprocess.Popen(["cmd", "/c", bat_path], env=clean_env, creationflags=flags)
                     os._exit(0)
                 else:
                     shutil.rmtree(temp_dir, ignore_errors=True)
@@ -1432,7 +1444,7 @@ class ClipDockApi:
         self._status_text = "yt-dlp 업그레이드 중..."
         def _run():
             try:
-                subprocess.run([sys.executable, "-m", "pip", "install", "-U", "yt-dlp", "--quiet"], check=True)
+                subprocess.run([sys.executable, "-m", "pip", "install", "--no-cache-dir", "--upgrade", "--pre", "yt-dlp", "--quiet"], check=True)
                 self._status_text = "준비 완료"
                 self._notify_toast("yt-dlp가 최신 버전으로 업그레이드되었습니다.")
             except Exception:

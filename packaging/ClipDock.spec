@@ -1,14 +1,30 @@
 # -*- mode: python ; coding: utf-8 -*-
 import os
+import shutil
+from PyInstaller.utils.hooks import collect_data_files
 
 ROOT_DIR = os.path.abspath(os.path.join(SPECPATH, '..'))
 SRC_DIR = os.path.join(ROOT_DIR, 'src')
+CERTIFI_DATAS = collect_data_files('certifi')
+
+FFMPEG_BINARIES = []
+try:
+    import imageio_ffmpeg
+    _ff_src = imageio_ffmpeg.get_ffmpeg_exe()
+except Exception:
+    _ff_src = shutil.which('ffmpeg')
+if _ff_src and os.path.exists(_ff_src):
+    _ff_stage = os.path.join(ROOT_DIR, 'build', 'ffmpeg_stage')
+    os.makedirs(_ff_stage, exist_ok=True)
+    _ff_dst = os.path.join(_ff_stage, 'ffmpeg.exe')
+    shutil.copy2(_ff_src, _ff_dst)
+    FFMPEG_BINARIES.append((_ff_dst, '.'))
 
 a = Analysis(
     [os.path.join(ROOT_DIR, 'main.py')],
     pathex=[SRC_DIR, ROOT_DIR],
-    binaries=[],
-    datas=[('../assets/icon.ico', 'assets'), ('../assets/icon.png', 'assets'), ('../src/clipdock/ui/web/index.html', 'clipdock/ui/web')],
+    binaries=FFMPEG_BINARIES,
+    datas=[('../assets/icon.ico', 'assets'), ('../assets/icon.png', 'assets'), ('../src/clipdock/ui/web/index.html', 'clipdock/ui/web')] + CERTIFI_DATAS,
     hiddenimports=[
         'clipdock',
         'clipdock.ui',
