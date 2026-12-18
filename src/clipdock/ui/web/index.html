@@ -1247,12 +1247,21 @@
       const fp = (it.filepath || '').replace(/\\/g, '/');
       const src = fp ? 'file:///' + encodeURI(fp.replace(/^\/+/, '')) : '';
       const isAudio = (it.format || '').toLowerCase() === 'mp3';
+      const s = state.strings || {};
       wrap.innerHTML = src
         ? (isAudio ? `<audio controls autoplay style="width:100%;" src="${src}"></audio>` : `<video class="detail-video" controls autoplay src="${src}"></video>`)
-        : `<div style="padding:20px;text-align:center;color:var(--text2);">파일 경로를 찾을 수 없습니다.</div>`;
-      document.getElementById('detailMeta').innerHTML = `포맷: ${it.format || ''} · 화질: ${it.quality || ''}<br>경로: ${escapeHtml(it.filepath || '')}<br>URL: ${escapeHtml(it.url || '')}`;
-      document.getElementById('detailFolderBtn').onclick = () => apiCall('reveal_file', it.id);
-      document.getElementById('detailPlayBtn').onclick = () => apiCall('play_file', it.id);
+        : `<div style="padding:20px;text-align:center;color:var(--text2);">${escapeHtml(s.detail_file_not_found || '파일 경로를 찾을 수 없습니다.')}</div>`;
+      document.getElementById('detailMeta').innerHTML = `${escapeHtml(s.format || '포맷')}: ${escapeHtml(it.format || '')} · ${escapeHtml(s.quality || '화질')}: ${escapeHtml(displayQuality(it.quality))}<br>${escapeHtml(s.detail_path || '경로')}: ${escapeHtml(it.filepath || '')}<br>URL: ${escapeHtml(it.url || '')}`;
+      const folderBtn = document.getElementById('detailFolderBtn');
+      const playBtn = document.getElementById('detailPlayBtn');
+      if (folderBtn) {
+        folderBtn.textContent = s.detail_open_folder || '폴더 열기';
+        folderBtn.onclick = () => apiCall('reveal_file', it.id);
+      }
+      if (playBtn) {
+        playBtn.textContent = s.detail_play_default || '기본 플레이어로 재생';
+        playBtn.onclick = () => apiCall('play_file', it.id);
+      }
       document.getElementById('detailModal').classList.add('open');
     }
 
@@ -1297,16 +1306,24 @@
     }
 
     function statusMeta(it, paused) {
+    function displayQuality(q) {
+      const s = state.strings || {};
+      if (q === '최고 화질') return s.best_quality || '최고 화질';
+      return q || '';
+    }
+
+    function formatMeta(it, paused) {
+      const s = state.strings || {};
       const ch = it.channel || it.uploader || '';
       const prefix = ch ? `${ch} · ` : '';
       const fmt = String(it.format || '').toUpperCase();
-      if (it.status === 'cancelling') return `${prefix}${fmt} · 취소 중...`;
-      if (it.status === 'cancelled') return `${prefix}${fmt} · 취소됨`;
-      if (paused || it.status === 'paused') return `${prefix}${fmt} · 일시 중지됨`;
-      if (it.status === 'downloading') return `${prefix}${fmt} · ${it.quality || ''} · ${it.progress || 0}%${it.size_text ? ' · ' + it.size_text : ''} ${it.speed || ''}`.replace(/\s+/g, ' ').trim();
-      if (it.status === 'completed') return `${prefix}${fmt} · 완료${it.size_text ? ' · ' + it.size_text : ''}`;
-      if (it.status === 'failed') return `${prefix}${fmt} · 실패`;
-      return `${prefix}${fmt} · ${it.quality || ''}`;
+      if (it.status === 'cancelling') return `${prefix}${fmt} · ${s.meta_cancelling || '취소 중...'}`;
+      if (it.status === 'cancelled') return `${prefix}${fmt} · ${s.meta_cancelled || '취소됨'}`;
+      if (paused || it.status === 'paused') return `${prefix}${fmt} · ${s.meta_paused || '일시 중지됨'}`;
+      if (it.status === 'downloading') return `${prefix}${fmt} · ${displayQuality(it.quality)} · ${it.progress || 0}%${it.size_text ? ' · ' + it.size_text : ''} ${it.speed || ''}`.replace(/\s+/g, ' ').trim();
+      if (it.status === 'completed') return `${prefix}${fmt} · ${s.meta_done || '완료'}${it.size_text ? ' · ' + it.size_text : ''}`;
+      if (it.status === 'failed') return `${prefix}${fmt} · ${s.meta_failed || '실패'}`;
+      return `${prefix}${fmt} · ${displayQuality(it.quality)}`;
     }
 
     function updateQueueControls() {

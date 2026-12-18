@@ -258,7 +258,7 @@ class ClipDockApi:
         self._lock = threading.Lock()
         self._maximized = False
         self._minimized = False
-        self._status_text = "준비 완료"
+        self._status_text = self._t().get("status_ready", "준비 완료")
         self._toast_seq = 0
         self._toast_msg = ""
         self._toast_actions: List[str] = []
@@ -333,6 +333,10 @@ class ClipDockApi:
             t = threading.Timer(2.0, lambda: self.check_update(silent=True))
             t.daemon = True
             t.start()
+
+    def _t(self) -> Dict[str, str]:
+        lang = str(self._config.get("language", "ko") or "ko")
+        return I18N.get(lang, I18N.get("ko", {}))
 
     def _notify_toast(self, msg: str, actions: Optional[List[str]] = None, kind: str = "") -> None:
         if self._config.get("notify_sound", True) and sys.platform == "win32":
@@ -454,6 +458,9 @@ class ClipDockApi:
 
     def update_setting(self, key: str, value: Any) -> Dict[str, Any]:
         self._config[key] = value
+        if key == "language":
+            with self._lock:
+                self._refresh_status_locked()
         self._log(f"설정 변경: {key} = {value}")
         atomic_write_json(str(_config_path()), self._config)
         return dict(self._config)
@@ -707,7 +714,7 @@ class ClipDockApi:
             path = dst[0] if isinstance(dst, (list, tuple)) else dst
             atomic_write_json(str(_config_path()), self._config)
             export_config(str(_config_path()), path)
-            self._notify_toast("설정이 백업되었습니다.")
+            self._notify_toast(self._t().get("toast_config_backed_up", "설정이 백업되었습니다."))
             return True
         return False
 
@@ -722,7 +729,7 @@ class ClipDockApi:
             path = src[0] if isinstance(src, (list, tuple)) else src
             import_config(path, str(_config_path()))
             self._config = _load_config()
-            self._notify_toast("설정이 복원되었습니다.")
+            self._notify_toast(self._t().get("toast_config_restored", "설정이 복원되었습니다."))
             return dict(self._config)
         return None
 
@@ -752,7 +759,7 @@ class ClipDockApi:
         except Exception:
             text = ""
         if not text.strip():
-            self._status_text = "클립보드가 비어 있습니다"
+            self._status_text = self._t().get("status_clipboard_empty", "클립보드가 비어 있습니다")
             return []
         return self.add_download(text, fmt, quality)
 
@@ -1094,7 +1101,7 @@ class ClipDockApi:
                 url = validate_url(raw_url)
                 validation_error = ""
             except ValueError as exc:
-                self._notify_toast(f"유효하지 않은 URL입니다: {raw_url}")
+                self._notify_toast(self._t().get("toast_invalid_url", "유효하지 않은 URL입니다: {url}").format(url=raw_url))
                 continue
 
             if _is_channel_url(url) or _is_playlist_url(url):
@@ -1350,7 +1357,7 @@ class ClipDockApi:
                         target["channel"] = channel
                 self._refresh_status_locked()
             _save_history(self._items)
-            self._notify_toast(f"다운로드 완료: {title}")
+            self._notify_toast(self._t().get("toast_download_done_item", "다운로드 완료: {title}").format(title=title))
         except Exception as exc:
             msg = str(exc)
             cancelled = (
@@ -1384,15 +1391,15 @@ class ClipDockApi:
         statuses = [x.get("status") for x in self._items]
         active = any(s in ("downloading", "paused", "cancelling") for s in statuses)
         if self._global_paused and active:
-            self._status_text = "일시 중지됨"
+            self._status_text = self._t().get("status_paused", "일시 중지됨")
         elif any(s == "cancelling" for s in statuses):
-            self._status_text = "취소 중..."
+            self._status_text = self._t().get("status_cancelling", "취소 중...")
         elif active:
-            self._status_text = "다운로드 중..."
+            self._status_text = self._t().get("status_downloading_simple", "다운로드 중...")
         elif any(s == "failed" for s in statuses):
-            self._status_text = "일부 항목 실패"
+            self._status_text = self._t().get("status_partial_failed", "일부 항목 실패")
         else:
-            self._status_text = "준비 완료"
+            self._status_text = self._t().get("status_ready", "준비 완료")
 
     def _ensure_pause_event(self, item_id: str) -> threading.Event:
         ev = self._pause_events.get(item_id)
@@ -1592,20 +1599,20 @@ class ClipDockApi:
             self._global_pause.set()
             self._global_paused = False
             self._items.clear()
-            self._status_text = "준비 완료"
+            self._status_text = self._t().get("status_ready", "준비 완료")
         _save_history(self._items)
         for snap in snapshots:
             self._cleanup_item_temp_files(snap, delete_final_file=delete_files)
 
     def upgrade_ytdlp(self) -> None:
-        self._status_text = "yt-dlp 업그레이드 중..."
+        self._status_text = self._t().get("status_upgrading", "yt-dlp 업그레이드 중...")
         def _run():
             try:
                 subprocess.run([sys.executable, "-m", "pip", "install", "--no-cache-dir", "--upgrade", "--pre", "yt-dlp", "--quiet"], check=True)
-                self._status_text = "준비 완료"
-                self._notify_toast("yt-dlp가 최신 버전으로 업그레이드되었습니다.")
+                self._status_text = self._t().get("status_ready", "준비 완료")
+                self._notify_toast(self._t().get("toast_ytdlp_upgraded", "yt-dlp가 최신 버전으로 업그레이드되었습니다."))
             except Exception:
-                self._status_text = "업그레이드 실패"
+                self._status_text = self._t().get("status_upgrade_fail", "업그레이드 실패")
         threading.Thread(target=_run, daemon=True).start()
 
     def minimize_window(self) -> None:
