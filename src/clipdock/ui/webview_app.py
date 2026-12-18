@@ -1025,10 +1025,10 @@ class ClipDockApi:
                 url = validate_url(raw_url)
                 validation_error = ""
             except ValueError as exc:
-                url = raw_url
-                validation_error = str(exc)
+                self._notify_toast(f"유효하지 않은 URL입니다: {raw_url}")
+                continue
 
-            if not validation_error and (_is_channel_url(url) or _is_playlist_url(url)):
+            if _is_channel_url(url) or _is_playlist_url(url):
                 group_id = str(uuid.uuid4())[:8]
                 kind = "channel" if _is_channel_url(url) else "playlist"
                 grp = {
@@ -1275,8 +1275,7 @@ class ClipDockApi:
                         target["channel"] = channel
                 self._refresh_status_locked()
             _save_history(self._items)
-            if self._config.get("notify_popup", True):
-                self._notify_toast(f"다운로드 완료: {title}")
+            self._notify_toast(f"다운로드 완료: {title}")
         except Exception as exc:
             msg = str(exc)
             cancelled = (

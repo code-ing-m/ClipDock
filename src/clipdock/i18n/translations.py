@@ -1,5 +1,6 @@
 I18N = {
     "ko": {
+        "best_quality": "최고 화질",
         "cat_videos": "동영상",
         "cat_shorts": "쇼츠",
         "cat_live": "라이브",
@@ -169,6 +170,7 @@ I18N = {
         "help_trim_desc": '영상 전체가 아닌 원하는 구간만 잘라서 다운로드할 수 있습니다.<br>1. 상단 <b>직접 URL 입력</b> 버튼(또는 <code>Ctrl + L</code>)을 누릅니다.<br>2. 유튜브 링크를 붙여넣은 뒤, 아래 <b>구간 자르기(선택)</b> 칸에 시간을 입력합니다.<br>&nbsp;&nbsp;• <b>시작 시간</b>: 예) <code>00:30</code> 또는 <code>1:20:15</code> (비워두면 0초부터)<br>&nbsp;&nbsp;• <b>종료 시간</b>: 예) <code>01:45</code> (비워두면 영상 끝까지)<br>3. <b>다운로드 시작</b>을 누르면 해당 구간만 저장됩니다.',
     },
     "en": {
+        "best_quality": "Best",
         "cat_videos": "Videos",
         "cat_shorts": "Shorts",
         "cat_live": "Live",
@@ -2048,6 +2050,7 @@ LANG_OPTIONS = [
 
 _EXTRA_I18N = {
     "ko": {
+        "best_quality": "최고 화질",
         "yes": "예",
         "no": "아니오",
         "updating_title": "업데이트 중...",
@@ -2063,6 +2066,7 @@ _EXTRA_I18N = {
         "url_modal_placeholder": "YouTube URL을 입력하세요 (줄바꿈으로 여러 개 입력 가능)",
     },
     "en": {
+        "best_quality": "Best",
         "yes": "Yes",
         "no": "No",
         "updating_title": "Updating...",
