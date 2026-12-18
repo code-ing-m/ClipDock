@@ -1,4 +1,4 @@
-﻿#define MyAppVersion "1.9.29"
+﻿#define MyAppVersion "1.9.30"
 
 [Setup]
 AppName=ClipDock
@@ -26,8 +26,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "..\dist\ClipDock.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\ffmpeg.exe"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "..\dist\ClipDock\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Dirs]
 Name: "{reg:HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders,My Video|{userdocs}\..\Videos}\ClipDock"

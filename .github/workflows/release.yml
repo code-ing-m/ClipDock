@@ -37,18 +37,20 @@ jobs:
         run: |
           pytest -v
 
-      - name: Build EXE (ClipDock.spec)
+      - name: Build EXE (onefile - ClipDock.spec)
         run: |
           pyinstaller --noconfirm packaging/ClipDock.spec
 
-      - name: Package Auto-Update ZIP
+      - name: Package Auto-Update ZIP (Portable)
         shell: pwsh
         run: |
           Compress-Archive -Path "dist/ClipDock.exe" -DestinationPath "dist/ClipDock.zip" -Force
 
-      - name: Extract bundled ffmpeg.exe
+      - name: Build onedir (ClipDock.spec)
+        shell: pwsh
         run: |
-          python -c "import imageio_ffmpeg, shutil; shutil.copy2(imageio_ffmpeg.get_ffmpeg_exe(), 'ffmpeg.exe')"
+          $env:CLIPDOCK_ONEDIR = "1"
+          pyinstaller --noconfirm packaging/ClipDock.spec
 
       - name: Build Windows Installer (Inno Setup)
         shell: pwsh

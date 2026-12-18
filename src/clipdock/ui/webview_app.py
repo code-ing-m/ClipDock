@@ -459,13 +459,20 @@ class ClipDockApi:
             lang = self._config.get("language", "ko")
             s = I18N.get(lang, I18N.get("ko", {}))
             try:
+                is_onedir = getattr(sys, "frozen", False) and os.path.isdir(
+                    os.path.join(os.path.dirname(sys.executable), "_internal")
+                )
+                setup_asset = None
                 zip_asset = None
                 for a in assets:
                     name = (a.get("name") or "").lower()
-                    if name.endswith(".zip"):
+                    if name.endswith(".exe") and "setup" in name and setup_asset is None:
+                        setup_asset = a
+                    elif name.endswith(".zip") and zip_asset is None:
                         zip_asset = a
-                        break
-                if not zip_asset:
+
+                target_asset = setup_asset if (is_onedir and setup_asset) else zip_asset
+                if not target_asset:
                     import webbrowser
                     webbrowser.open(html_url)
                     return
@@ -479,7 +486,7 @@ class ClipDockApi:
                 import tempfile
                 import zipfile
 
-                url = zip_asset.get("browser_download_url")
+                url = target_asset.get("browser_download_url")
                 if not isinstance(url, str) or not url.lower().startswith("https://"):
                     raise ValueError("Insecure or invalid update URL: HTTPS is required.")
 
@@ -488,8 +495,12 @@ class ClipDockApi:
                 total = int(r.headers.get("content-length") or 0)
                 downloaded = 0
                 temp_dir = tempfile.mkdtemp(prefix="clipdock_upd_")
-                zip_path = os.path.join(temp_dir, "ClipDock_update.zip")
-                with open(zip_path, "wb") as f:
+                is_setup_exe = target_asset is setup_asset
+                dl_path = os.path.join(
+                    temp_dir,
+                    "ClipDock_Setup.exe" if is_setup_exe else "ClipDock_update.zip",
+                )
+                with open(dl_path, "wb") as f:
                     for chunk in r.iter_content(chunk_size=65536):
                         if not chunk:
                             continue
@@ -502,8 +513,15 @@ class ClipDockApi:
                 self._update_status["progress"] = 90
                 self._update_status["message"] = s.get("updating_applying", "업데이트 적용 중...")
 
+                if is_setup_exe:
+                    subprocess.Popen(
+                        [dl_path, "/SILENT", "/CLOSEAPPLICATIONS", "/RESTARTAPPLICATIONS"],
+                        creationflags=0x08000000 if sys.platform == "win32" else 0,
+                    )
+                    os._exit(0)
+
                 extract_dir = os.path.join(temp_dir, "extracted")
-                with zipfile.ZipFile(zip_path, "r") as zf:
+                with zipfile.ZipFile(dl_path, "r") as zf:
                     zf.extractall(extract_dir)
 
                 if getattr(sys, "frozen", False):
