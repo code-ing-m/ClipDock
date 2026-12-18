@@ -8,3 +8,11 @@ release.bat
 
 # Bundled build-only binaries
 packaging/deno.exe
+
+# local files
+config.json
+groups_history.json
+history.json
+standalone/config.json
+standalone/history.json
+standalone/groups_history.json
