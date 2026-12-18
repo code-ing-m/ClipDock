@@ -83,3 +83,57 @@ Made with ❤️ for simple & fast offline viewing · [Berkontribusi (Contributi
 ## FAQ & Pemecahan Masalah
 
 - Jika FFmpeg tidak ditemukan, gunakan ClipDock_Setup.exe atau letakkan fmpeg.exe di folder yang sama dengan ClipDock.exe. Pembaruan yang gagal akan otomatis dikembalikan dari .bak.
+
+
+---
+
+## 🛠️ Panduan Pengembang / Lanjutan (Build & Run from Source)
+
+### 1. Prasyarat (Prerequisites)
+- **Python 3.11+** (disarankan Windows)
+- **Instal dependensi**:
+  ```powershell
+  pip install -r requirements.txt
+  ```
+- **Opsional (untuk tantangan JS YouTube)**: `packaging/deno.exe` (atau `deno` tersedia di `PATH` sistem)
+- **Opsional (untuk membangun installer Windows)**: [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`ISCC.exe`)
+
+### 2. Menjalankan & Menguji dari Kode Sumber
+```powershell
+# Jalankan aplikasi
+python main.py
+
+# Jalankan unit test
+pytest -v
+```
+
+### 3. Build Sendiri (EXE / Installer)
+```powershell
+# File eksekusi tunggal (dist/ClipDock.exe)
+pyinstaller --noconfirm packaging/ClipDock.spec
+
+# Build direktori (untuk Inno Setup)
+$env:CLIPDOCK_ONEDIR = "1"
+pyinstaller --noconfirm packaging/ClipDock.spec
+
+# Bangun Installer Windows (dist/ClipDock_Setup.exe)
+& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging/installer.iss
+```
+
+### 4. Struktur Proyek & File Utama
+```text
+YT_DN/
+├── main.py                  # Titik masuk aplikasi (kunci instance tunggal, peluncuran)
+├── requirements.txt         # Daftar dependensi runtime, build, dan pengujian
+├── assets/                  # Ikon aplikasi (icon.png, icon.ico) dan sumber daya
+├── src/clipdock/
+│   ├── core/                # Mesin unduhan (yt-dlp), antrean/riwayat, konfigurasi, pembaru
+│   ├── i18n/                # Sumber daya lokalisasi / terjemahan
+│   └── ui/                  # GUI CustomTkinter, baki sistem, dan integrasi WebView
+├── packaging/
+│   ├── ClipDock.spec        # Spesifikasi build PyInstaller (onefile / onedir)
+│   ├── installer.iss        # Skrip installer Inno Setup
+│   └── build.bat / release.ps1  # Skrip pembantu build dan rilis lokal
+├── tests/                   # Unit test pytest (downloader, queue, keamanan, pembaru, dll.)
+└── .github/workflows/       # GitHub Actions CI (ci.yml) dan rilis otomatis (release.yml)
+```

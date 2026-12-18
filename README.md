@@ -57,6 +57,82 @@
 
 ---
 
+## 🖼️ 스크린샷 (Screenshots)
+
+| 메인 화면 | 다운로드 진행 / 완료 |
+| :---: | :---: |
+| ![메인 화면](docs/public/images/main_screenshot.png) | ![다운로드 완료](docs/public/images/downloaded_screenshot.png) |
+
+| 재생목록 다운로드 | 설정 & 테마 커스텀 | 단축키 안내 |
+| :---: | :---: | :---: |
+| ![재생목록](docs/public/images/playlist-downloaded_screenshot.png) | ![설정](docs/public/images/setting-color_screenshot.png) | ![단축키](docs/public/images/key_screenshot.png) |
+
+---
+
+## ❓ FAQ & 문제 해결 (Troubleshooting)
+
+- **Q. FFmpeg를 찾을 수 없다는 오류가 발생합니다.**
+  - `ClipDock_Setup.exe` 설치 버전을 사용하거나, 실행 파일(`ClipDock.exe`)과 같은 폴더에 `ffmpeg.exe`를 두면 자동으로 인식합니다.
+- **Q. Windows Defender / 백신에서 경고가 뜹니다.**
+  - PyInstaller로 패키징된 개인/오픈소스 실행 파일은 코드 서명이 없어 오탐이 발생할 수 있습니다. 릴리스 페이지의 `.sha256` 체크섬 파일로 무결성을 검증한 뒤 실행해 주세요.
+- **Q. 자동 업데이트 중 다운로드가 멈추거나 실패합니다.**
+  - 다운로드가 진행 중일 때는 안전을 위해 업데이트가 차단되며, 업데이트 실패 시 기존 파일(`.bak`)로 자동 롤백됩니다.
+
+---
+
+## 🛠️ 개발자 / 전문가 가이드 (Build & Run from Source)
+
+### 1. 사전 준비 (Prerequisites)
+- **Python 3.11+** (Windows 권장)
+- **필수 패키지 설치**:
+  ```powershell
+  pip install -r requirements.txt
+  ```
+- **선택 사항 (YouTube JS 챌린지 대응)**: `packaging/deno.exe` (또는 시스템 `PATH`에 `deno` 설치)
+- **선택 사항 (Windows 설치 마법사 빌드 시)**: [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`ISCC.exe`)
+
+### 2. 소스에서 직접 실행 & 테스트
+```powershell
+# 앱 실행
+python main.py
+
+# 단위 테스트 실행
+pytest -v
+```
+
+### 3. 직접 빌드하기 (EXE / Installer)
+```powershell
+# 단일 실행 파일 (dist/ClipDock.exe)
+pyinstaller --noconfirm packaging/ClipDock.spec
+
+# 폴더형 빌드 (Inno Setup용)
+$env:CLIPDOCK_ONEDIR = "1"
+pyinstaller --noconfirm packaging/ClipDock.spec
+
+# Windows 설치 마법사 빌드 (dist/ClipDock_Setup.exe)
+& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging/installer.iss
+```
+
+### 4. 폴더 구조 및 주요 파일
+```text
+YT_DN/
+├── main.py                  # 애플리케이션 진입점 (단일 인스턴스 락, 앱 실행)
+├── requirements.txt         # 런타임 및 빌드/테스트 의존성 목록
+├── assets/                  # 앱 아이콘(icon.png, icon.ico) 및 리소스
+├── src/clipdock/
+│   ├── core/                # 다운로드 엔진(yt-dlp), 큐/히스토리, 설정, 업데이터
+│   ├── i18n/                # 다국어 번역 리소스
+│   └── ui/                  # CustomTkinter 기반 GUI 및 트레이/웹뷰 연동
+├── packaging/
+│   ├── ClipDock.spec        # PyInstaller 빌드 설정 (onefile / onedir)
+│   ├── installer.iss        # Inno Setup 설치 마법사 스크립트
+│   └── build.bat / release.ps1  # 로컬 빌드 및 릴리스 보조 스크립트
+├── tests/                   # pytest 단위 테스트 (다운로더, 큐, 보안, 업데이터 등)
+└── .github/workflows/       # GitHub Actions CI(ci.yml) 및 자동 릴리스(release.yml)
+```
+
+---
+
 ## ⚠️ 참고사항
 
 - **저작권**: 개인 소장 및 오프라인 감상 목적으로만 사용하세요.
@@ -69,27 +145,3 @@
 Made with ❤️ for simple & fast offline viewing · [기여하기 (Contributing)](CONTRIBUTING.md)
 
 </div>
-
-
----
-
-## FAQ & 문제 해결 (Troubleshooting)
-
-- **Q. FFmpeg를 찾을 수 없다는 오류가 발생합니다.**
-  - `ClipDock_Setup.exe` 설치 버전을 사용하거나, 실행 파일(`ClipDock.exe`)과 같은 폴더에 `ffmpeg.exe`를 두면 자동으로 인식합니다.
-- **Q. Windows Defender / 백신에서 경고가 뜹니다.**
-  - PyInstaller로 패키징된 개인/오픈소스 실행 파일은 코드 서명이 없어 오탐이 발생할 수 있습니다. 릴리스 페이지의 `.sha256` 체크섬 파일로 무결성을 검증한 뒤 실행해 주세요.
-- **Q. 자동 업데이트 중 다운로드가 멈추거나 실패합니다.**
-  - 다운로드가 진행 중일 때는 안전을 위해 업데이트가 차단되며, 업데이트 실패 시 기존 파일(`.bak`)로 자동 롤백됩니다.
-
----
-
-## 스크린샷 (Screenshots)
-
-| 메인 화면 | 다운로드 진행 / 완료 |
-| :---: | :---: |
-| ![메인 화면](docs/public/images/main_screenshot.png) | ![다운로드 완료](docs/public/images/downloaded_screenshot.png) |
-
-| 재생목록 다운로드 | 설정 & 테마 커스텀 | 단축키 안내 |
-| :---: | :---: | :---: |
-| ![재생목록](docs/public/images/playlist-downloaded_screenshot.png) | ![설정](docs/public/images/setting-color_screenshot.png) | ![단축키](docs/public/images/key_screenshot.png) |

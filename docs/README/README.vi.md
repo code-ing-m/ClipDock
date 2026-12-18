@@ -83,3 +83,57 @@ Made with ❤️ for simple & fast offline viewing · [Đóng góp (Contributing
 ## FAQ & Khắc phục sự cố
 
 - Nếu thiếu FFmpeg, hãy dùng ClipDock_Setup.exe hoặc đặt fmpeg.exe cạnh ClipDock.exe. Cập nhật lỗi sẽ tự động khôi phục từ bản sao lưu .bak.
+
+
+---
+
+## 🛠️ Hướng dẫn cho Nhà phát triển / Chuyên gia (Build & Run from Source)
+
+### 1. Yêu cầu chuẩn bị (Prerequisites)
+- **Python 3.11+** (khuyến nghị Windows)
+- **Cài đặt thư viện phụ thuộc**:
+  ```powershell
+  pip install -r requirements.txt
+  ```
+- **Tùy chọn (xử lý thử thách JS của YouTube)**: `packaging/deno.exe` (hoặc cài `deno` trong `PATH` hệ thống)
+- **Tùy chọn (khi build trình cài đặt Windows)**: [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`ISCC.exe`)
+
+### 2. Chạy & kiểm thử từ mã nguồn
+```powershell
+# Chạy ứng dụng
+python main.py
+
+# Chạy unit test
+pytest -v
+```
+
+### 3. Tự build (EXE / Installer)
+```powershell
+# File thực thi đơn (dist/ClipDock.exe)
+pyinstaller --noconfirm packaging/ClipDock.spec
+
+# Build dạng thư mục (cho Inno Setup)
+$env:CLIPDOCK_ONEDIR = "1"
+pyinstaller --noconfirm packaging/ClipDock.spec
+
+# Build trình cài đặt Windows (dist/ClipDock_Setup.exe)
+& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging/installer.iss
+```
+
+### 4. Cấu trúc thư mục & tệp chính
+```text
+YT_DN/
+├── main.py                  # Điểm vào ứng dụng (khóa đơn phiên bản, khởi chạy)
+├── requirements.txt         # Danh sách phụ thuộc chạy, build và test
+├── assets/                  # Biểu tượng ứng dụng (icon.png, icon.ico) và tài nguyên
+├── src/clipdock/
+│   ├── core/                # Nhân tải xuống (yt-dlp), hàng đợi/lịch sử, cấu hình, cập nhật
+│   ├── i18n/                # Tài nguyên đa ngôn ngữ / bản dịch
+│   └── ui/                  # Giao diện CustomTkinter, khay hệ thống và WebView
+├── packaging/
+│   ├── ClipDock.spec        # Cấu hình build PyInstaller (onefile / onedir)
+│   ├── installer.iss        # Kịch bản trình cài đặt Inno Setup
+│   └── build.bat / release.ps1  # Script hỗ trợ build và phát hành cục bộ
+├── tests/                   # Unit test pytest (downloader, queue, security, updater, v.v.)
+└── .github/workflows/       # GitHub Actions CI (ci.yml) và phát hành tự động (release.yml)
+```

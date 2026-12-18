@@ -83,3 +83,57 @@ Made with ❤️ for simple & fast offline viewing · [Mitwirken (Contributing)]
 ## FAQ & Fehlerbehebung
 
 - Falls FFmpeg fehlt, verwenden Sie ClipDock_Setup.exe oder legen Sie fmpeg.exe neben ClipDock.exe. Fehlgeschlagene Updates werden automatisch über .bak zurückgesetzt.
+
+
+---
+
+## 🛠️ Entwickler- & Experten-Leitfaden (Build & Run from Source)
+
+### 1. Voraussetzungen (Prerequisites)
+- **Python 3.11+** (Windows empfohlen)
+- **Abhängigkeiten installieren**:
+  ```powershell
+  pip install -r requirements.txt
+  ```
+- **Optional (für YouTube-JS-Challenges)**: `packaging/deno.exe` (oder `deno` im System-`PATH`)
+- **Optional (für den Windows-Installer)**: [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`ISCC.exe`)
+
+### 2. Aus dem Quellcode ausführen & testen
+```powershell
+# Anwendung starten
+python main.py
+
+# Unit-Tests ausführen
+pytest -v
+```
+
+### 3. Selbst kompilieren (EXE / Installer)
+```powershell
+# Einzelne ausführbare Datei (dist/ClipDock.exe)
+pyinstaller --noconfirm packaging/ClipDock.spec
+
+# Verzeichnis-Build (für Inno Setup)
+$env:CLIPDOCK_ONEDIR = "1"
+pyinstaller --noconfirm packaging/ClipDock.spec
+
+# Windows-Installer erstellen (dist/ClipDock_Setup.exe)
+& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging/installer.iss
+```
+
+### 4. Projektstruktur & wichtige Dateien
+```text
+YT_DN/
+├── main.py                  # Einstiegspunkt (Single-Instance-Lock, App-Start)
+├── requirements.txt         # Laufzeit-, Build- und Test-Abhängigkeiten
+├── assets/                  # App-Icons (icon.png, icon.ico) und Ressourcen
+├── src/clipdock/
+│   ├── core/                # Download-Engine (yt-dlp), Warteschlange/Verlauf, Config, Updater
+│   ├── i18n/                # Lokalisierungs- / Übersetzungsressourcen
+│   └── ui/                  # CustomTkinter-GUI, System-Tray und WebView-Integration
+├── packaging/
+│   ├── ClipDock.spec        # PyInstaller-Build-Konfiguration (onefile / onedir)
+│   ├── installer.iss        # Inno Setup Installer-Skript
+│   └── build.bat / release.ps1  # Lokale Build- und Release-Hilfsskripte
+├── tests/                   # pytest-Unit-Tests (Downloader, Queue, Sicherheit, Updater usw.)
+└── .github/workflows/       # GitHub Actions CI (ci.yml) und Auto-Release (release.yml)
+```

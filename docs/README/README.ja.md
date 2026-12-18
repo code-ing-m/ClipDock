@@ -83,3 +83,57 @@ Made with ❤️ for simple & fast offline viewing · [貢献する (Contributin
 ## FAQ・トラブルシューティング
 
 - FFmpegが見つからない場合は ClipDock_Setup.exe を使用するか、ClipDock.exe と同じフォルダに fmpeg.exe を配置してください。アップデート失敗時は .bak から自動ロールバックされます。
+
+
+---
+
+## 🛠️ 開発者・上級者向けガイド (Build & Run from Source)
+
+### 1. 事前準備 (Prerequisites)
+- **Python 3.11+** (Windows 推奨)
+- **依存パッケージのインストール**:
+  ```powershell
+  pip install -r requirements.txt
+  ```
+- **オプション (YouTube JS チャレンジ対応)**: `packaging/deno.exe` (またはシステム `PATH` に `deno` をインストール)
+- **オプション (Windows インストーラーのビルド時)**: [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`ISCC.exe`)
+
+### 2. ソースからの実行・テスト
+```powershell
+# アプリの起動
+python main.py
+
+# ユニットテストの実行
+pytest -v
+```
+
+### 3. ビルド方法 (EXE / Installer)
+```powershell
+# 単一実行ファイル (dist/ClipDock.exe)
+pyinstaller --noconfirm packaging/ClipDock.spec
+
+# ディレクトリ形式ビルド (Inno Setup 用)
+$env:CLIPDOCK_ONEDIR = "1"
+pyinstaller --noconfirm packaging/ClipDock.spec
+
+# Windows インストーラーのビルド (dist/ClipDock_Setup.exe)
+& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging/installer.iss
+```
+
+### 4. フォルダ構成と主なファイル
+```text
+YT_DN/
+├── main.py                  # アプリケーションのエントリポイント (単一インスタンスロック、起動)
+├── requirements.txt         # ランタイム・ビルド・テスト用依存パッケージ一覧
+├── assets/                  # アプリアイコン (icon.png, icon.ico) およびリソース
+├── src/clipdock/
+│   ├── core/                # ダウンロードエンジン (yt-dlp)、キュー/履歴、設定、アップデータ
+│   ├── i18n/                # 多言語翻訳リソース
+│   └── ui/                  # CustomTkinter ベースの GUI、トレイ、WebView 連携
+├── packaging/
+│   ├── ClipDock.spec        # PyInstaller ビルド設定 (onefile / onedir)
+│   ├── installer.iss        # Inno Setup インストーラースクリプト
+│   └── build.bat / release.ps1  # ローカルビルド・リリース補助スクリプト
+├── tests/                   # pytest ユニットテスト (ダウンローダー、キュー、セキュリティ等)
+└── .github/workflows/       # GitHub Actions CI (ci.yml) および自動リリース (release.yml)
+```

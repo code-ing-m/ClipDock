@@ -83,3 +83,57 @@ Made with ❤️ for simple & fast offline viewing · [Contribuer (Contributing)
 ## FAQ et dépannage
 
 - Si FFmpeg est manquant, utilisez ClipDock_Setup.exe ou placez fmpeg.exe à côté de ClipDock.exe. Les mises à jour échouées sont restaurées automatiquement via .bak.
+
+
+---
+
+## 🛠️ Guide Développeur / Avancé (Build & Run from Source)
+
+### 1. Prérequis (Prerequisites)
+- **Python 3.11+** (Windows recommandé)
+- **Installer les dépendances** :
+  ```powershell
+  pip install -r requirements.txt
+  ```
+- **Optionnel (pour les défis JS YouTube)** : `packaging/deno.exe` (ou `deno` dans le `PATH` système)
+- **Optionnel (pour compiler l'installateur Windows)** : [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`ISCC.exe`)
+
+### 2. Exécuter et tester depuis les sources
+```powershell
+# Lancer l'application
+python main.py
+
+# Lancer les tests unitaires
+pytest -v
+```
+
+### 3. Compiler soi-même (EXE / Installer)
+```powershell
+# Exécutable unique (dist/ClipDock.exe)
+pyinstaller --noconfirm packaging/ClipDock.spec
+
+# Compilation en dossier (pour Inno Setup)
+$env:CLIPDOCK_ONEDIR = "1"
+pyinstaller --noconfirm packaging/ClipDock.spec
+
+# Compiler l'installateur Windows (dist/ClipDock_Setup.exe)
+& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging/installer.iss
+```
+
+### 4. Structure du projet et fichiers clés
+```text
+YT_DN/
+├── main.py                  # Point d'entrée (verrou d'instance unique, lancement)
+├── requirements.txt         # Dépendances d'exécution, de compilation et de test
+├── assets/                  # Icônes de l'application (icon.png, icon.ico) et ressources
+├── src/clipdock/
+│   ├── core/                # Moteur de téléchargement (yt-dlp), file/historique, config, mise à jour
+│   ├── i18n/                # Ressources de traduction / localisation
+│   └── ui/                  # Interface CustomTkinter, barre des tâches et WebView
+├── packaging/
+│   ├── ClipDock.spec        # Configuration PyInstaller (onefile / onedir)
+│   ├── installer.iss        # Script d'installation Inno Setup
+│   └── build.bat / release.ps1  # Scripts locaux de compilation et de publication
+├── tests/                   # Tests unitaires pytest (téléchargeur, file, sécurité, etc.)
+└── .github/workflows/       # GitHub Actions CI (ci.yml) et publication auto (release.yml)
+```

@@ -83,3 +83,57 @@ Made with ❤️ for simple & fast offline viewing · [參與貢獻 (Contributin
 ## 常見問題與疑難排解
 
 - 如果找不到 FFmpeg，請使用 ClipDock_Setup.exe 或將 fmpeg.exe 放在 ClipDock.exe 同層資料夾。更新失敗時會自動從 .bak 備份回滾。
+
+
+---
+
+## 🛠️ 開發者 / 進階指南 (Build & Run from Source)
+
+### 1. 環境準備 (Prerequisites)
+- **Python 3.11+** (建議使用 Windows)
+- **安裝相依套件**:
+  ```powershell
+  pip install -r requirements.txt
+  ```
+- **選用 (應對 YouTube JS 驗證)**: `packaging/deno.exe` (或在系統 `PATH` 中安裝 `deno`)
+- **選用 (建置 Windows 安裝程式)**: [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`ISCC.exe`)
+
+### 2. 從原始碼執行與測試
+```powershell
+# 執行應用程式
+python main.py
+
+# 執行單元測試
+pytest -v
+```
+
+### 3. 本地建置 (EXE / Installer)
+```powershell
+# 單一執行檔 (dist/ClipDock.exe)
+pyinstaller --noconfirm packaging/ClipDock.spec
+
+# 目錄模式建置 (供 Inno Setup 使用)
+$env:CLIPDOCK_ONEDIR = "1"
+pyinstaller --noconfirm packaging/ClipDock.spec
+
+# 建置 Windows 安裝程式 (dist/ClipDock_Setup.exe)
+& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging/installer.iss
+```
+
+### 4. 資料夾結構與主要檔案
+```text
+YT_DN/
+├── main.py                  # 應用程式進入點 (單一執行個體鎖定、啟動應用)
+├── requirements.txt         # 執行時期、建置與測試相依套件清單
+├── assets/                  # 應用程式圖示 (icon.png, icon.ico) 與資源
+├── src/clipdock/
+│   ├── core/                # 下載引擎 (yt-dlp)、佇列/歷史紀錄、設定、更新器
+│   ├── i18n/                # 多國語言翻譯資源
+│   └── ui/                  # 基於 CustomTkinter 的 GUI、系統匣與 WebView 整合
+├── packaging/
+│   ├── ClipDock.spec        # PyInstaller 建置設定 (onefile / onedir)
+│   ├── installer.iss        # Inno Setup 安裝程式腳本
+│   └── build.bat / release.ps1  # 本地建置與發佈輔助腳本
+├── tests/                   # pytest 單元測試 (下載器、佇列、安全性、更新器等)
+└── .github/workflows/       # GitHub Actions CI (ci.yml) 與自動發佈 (release.yml)
+```

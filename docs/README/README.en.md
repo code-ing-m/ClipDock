@@ -83,3 +83,57 @@ Made with ❤️ for simple & fast offline viewing · [Contributing](CONTRIBUTIN
 ## FAQ & Troubleshooting
 
 - If FFmpeg is missing, use ClipDock_Setup.exe or place fmpeg.exe next to ClipDock.exe. Failed updates automatically roll back using .bak backups.
+
+
+---
+
+## 🛠️ Developer / Advanced Guide (Build & Run from Source)
+
+### 1. Prerequisites
+- **Python 3.11+** (Windows recommended)
+- **Install dependencies**:
+  ```powershell
+  pip install -r requirements.txt
+  ```
+- **Optional (for YouTube JS challenges)**: `packaging/deno.exe` (or `deno` available in system `PATH`)
+- **Optional (for building the Windows Installer)**: [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`ISCC.exe`)
+
+### 2. Run & Test from Source
+```powershell
+# Run the application
+python main.py
+
+# Run unit tests
+pytest -v
+```
+
+### 3. Build Yourself (EXE / Installer)
+```powershell
+# Single executable (dist/ClipDock.exe)
+pyinstaller --noconfirm packaging/ClipDock.spec
+
+# Directory build (for Inno Setup)
+$env:CLIPDOCK_ONEDIR = "1"
+pyinstaller --noconfirm packaging/ClipDock.spec
+
+# Build Windows Installer (dist/ClipDock_Setup.exe)
+& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging/installer.iss
+```
+
+### 4. Project Structure & Key Files
+```text
+YT_DN/
+├── main.py                  # Application entry point (single-instance lock, app launch)
+├── requirements.txt         # Runtime, build, and test dependencies
+├── assets/                  # App icons (icon.png, icon.ico) and resources
+├── src/clipdock/
+│   ├── core/                # Download engine (yt-dlp), queue/history, config, updater
+│   ├── i18n/                # Localization / translation resources
+│   └── ui/                  # CustomTkinter GUI, system tray, and webview integration
+├── packaging/
+│   ├── ClipDock.spec        # PyInstaller build spec (onefile / onedir)
+│   ├── installer.iss        # Inno Setup installer script
+│   └── build.bat / release.ps1  # Local build and release helper scripts
+├── tests/                   # pytest unit tests (downloader, queue, security, updater, etc.)
+└── .github/workflows/       # GitHub Actions CI (ci.yml) and auto-release (release.yml)
+```
