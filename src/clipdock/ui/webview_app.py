@@ -341,9 +341,8 @@ class ClipDockApi:
                 winsound.MessageBeep(winsound.MB_OK)
             except Exception:
                 pass
-        if self._is_window_minimized():
+        if self._config.get("notify_popup", True):
             self._show_windows_toast("ClipDock", msg, actions=actions, kind=kind)
-            return
         self._toast_seq += 1
         self._toast_msg = msg
         self._toast_actions = actions or []
