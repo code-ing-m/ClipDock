@@ -309,7 +309,7 @@
 
     .modal-content { flex: 1; padding: 22px 26px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
     .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-    .setting-row { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; gap: 12px; }
+    .setting-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; gap: 12px; }
     .setting-title { font-size: 13px; }
     .setting-desc { font-size: 11px; color: var(--text2); margin-top: 2px; }
 
@@ -558,6 +558,7 @@
       <div class="modal-sidebar">
         <div class="nav-list">
           <button class="nav-btn active" onclick="switchTab('general', this)">일반</button>
+          <button class="nav-btn" onclick="switchTab('ui', this)">UI</button>
           <button class="nav-btn" onclick="switchTab('advanced', this)">고급 설정</button>
           <button class="nav-btn" onclick="switchTab('notify', this)">알림</button>
           <button class="nav-btn" onclick="switchTab('shortcuts', this)">단축키</button>
@@ -590,6 +591,18 @@
             <div id="sw-minimize_to_tray" class="switch" onclick="toggleCfg('minimize_to_tray')"></div>
           </div>
           <div class="setting-row">
+            <div class="setting-title">저장 폴더</div>
+            <button class="pill-btn sm" onclick="apiCall('pick_folder').then(syncState)">변경</button>
+          </div>
+          <div class="setting-row">
+            <div class="setting-title" id="settingsVerLabel">현재 버전: v...</div>
+            <button id="checkUpdateBtn" class="pill-btn primary sm" onclick="apiCall('check_update').then(syncState)">지금 새 버전 확인</button>
+          </div>
+        </div>
+
+        <!-- UI -->
+        <div id="tab-ui" style="display:none;">
+          <div class="setting-row">
             <div class="setting-title">언어 (Language)</div>
             <select id="langSelect" class="pill-select" onchange="saveSetting('language', this.value)">
               <option value="ko">한국어</option>
@@ -606,7 +619,7 @@
               <option value="id">Bahasa Indonesia</option>
             </select>
           </div>
-          <div class="setting-row">
+          <div class="setting-row" style="align-items: flex-start;">
             <div class="setting-title">화면 테마</div>
             <div class="theme-cards">
               <div id="tc-dark" class="theme-card" onclick="saveSetting('light_mode', false)">
@@ -628,14 +641,6 @@
               </button>
               <button class="pill-btn sm" onclick="apiCall('reset_accent').then(syncState)">초기화</button>
             </div>
-          </div>
-          <div class="setting-row">
-            <div class="setting-title">저장 폴더</div>
-            <button class="pill-btn sm" onclick="apiCall('pick_folder').then(syncState)">변경</button>
-          </div>
-          <div class="setting-row">
-            <div class="setting-title" id="settingsVerLabel">현재 버전: v...</div>
-            <button id="checkUpdateBtn" class="pill-btn primary sm" onclick="apiCall('check_update').then(syncState)">지금 새 버전 확인</button>
           </div>
         </div>
 
@@ -685,6 +690,10 @@
           <div class="setting-row">
             <div><div class="setting-title">완료 시 알림음 재생</div><div class="setting-desc">Windows 기본 알림음을 함께 재생합니다.</div></div>
             <div id="sw-notify_sound" class="switch" onclick="toggleCfg('notify_sound')"></div>
+          </div>
+          <div class="setting-row">
+            <div><div class="setting-title">클립보드 URL 자동 감지</div><div class="setting-desc">복사한 유튜브 링크가 감지되면 상단에 다운로드 카드를 표시합니다.</div></div>
+            <div id="sw-clipboard_watch" class="switch" onclick="toggleCfg('clipboard_watch')"></div>
           </div>
         </div>
 
@@ -851,6 +860,9 @@
       return null;
     }
 
+    let _knownItemIds = null;
+    let _knownGroupIds = null;
+
     async function syncState() {
       const res = await apiCall('get_state');
       const lo = document.getElementById('loadingOverlay');
@@ -858,6 +870,17 @@
         if (lo && !lo.classList.contains('hidden')) lo.classList.add('hidden');
         return;
       }
+      const nextItemIds = new Set((res.items || []).map(it => it.id));
+      const nextGroupIds = new Set((res.groups || []).map(g => g.id));
+      if (_knownItemIds !== null && _pendingClipUrl) {
+        const hasNewItem = [...nextItemIds].some(id => !_knownItemIds.has(id));
+        const hasNewGroup = [...nextGroupIds].some(id => !_knownGroupIds.has(id));
+        if (hasNewItem || hasNewGroup) {
+          dismissClipBanner();
+        }
+      }
+      _knownItemIds = nextItemIds;
+      _knownGroupIds = nextGroupIds;
       state = res;
       applyConfigToUI();
       renderItems();
@@ -953,7 +976,7 @@
       tcDark.querySelector('span').textContent = (!isLight ? '✓ ' : '') + (state.strings?.theme_dark_short || '다크');
       tcLight.querySelector('span').textContent = (isLight ? '✓ ' : '') + (state.strings?.theme_light_short || '화이트');
 
-      ['auto_check_update','enable_log','minimize_to_tray','h264_prefer','subtitles','embed_thumbnail','playlist_subfolder','notify_popup','notify_sound'].forEach(k => {
+      ['auto_check_update','enable_log','minimize_to_tray','clipboard_watch','h264_prefer','subtitles','embed_thumbnail','playlist_subfolder','notify_popup','notify_sound'].forEach(k => {
         const el = document.getElementById('sw-' + k);
         if (el) el.classList.toggle('on', !!cfg[k]);
       });
@@ -966,7 +989,7 @@
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       document.getElementById('tabTitle').textContent = btn.textContent;
-      ['general','advanced','notify','shortcuts','help'].forEach(t => {
+      ['general','ui','advanced','notify','shortcuts','help'].forEach(t => {
         const el = document.getElementById('tab-' + t);
         if (el) el.style.display = (t === name) ? ((t === 'shortcuts' || t === 'help') ? 'flex' : 'block') : 'none';
       });
@@ -1166,8 +1189,10 @@
       });
 
       if (filtered.length === 0 && groups.length === 0) {
-        if (list.dataset.mode !== 'empty') {
+        const curLang = state.config?.language || 'ko';
+        if (list.dataset.mode !== 'empty' || list.dataset.lang !== curLang) {
           list.dataset.mode = 'empty';
+          list.dataset.lang = curLang;
           list.dataset.sig = '';
           const s = state.strings || {};
           list.innerHTML = `
@@ -1444,15 +1469,21 @@
       setBtn('.empty-box .pill-btn[onclick*="openUrlModal"]', s.empty_direct);
       const qOpt = document.querySelector('#qualSelect option[value="최고 화질"]');
       if (qOpt && s.best_quality) qOpt.textContent = s.best_quality;
+      ['mp3', 'm4a', 'flac', 'wav'].forEach(fmt => {
+        const opt = document.querySelector(`#fmtSelect option[value="${fmt}"]`);
+        const key = `fmt_${fmt}`;
+        if (opt && s[key]) opt.textContent = s[key];
+      });
       const lbls = document.querySelectorAll('.toolbar .lbl-muted');
       if (lbls[0] && s.format) lbls[0].textContent = s.format;
       if (lbls[1] && s.quality) lbls[1].textContent = s.quality;
       const navs = document.querySelectorAll('.modal-sidebar .nav-btn');
       if (navs[0] && s.tab_general) navs[0].textContent = s.tab_general;
-      if (navs[1] && s.tab_adv) navs[1].textContent = s.tab_adv;
-      if (navs[2] && s.tab_noti) navs[2].textContent = s.tab_noti;
-      if (navs[3] && s.tab_shortcuts) navs[3].textContent = s.tab_shortcuts;
-      if (navs[4] && s.nav_help) navs[4].textContent = s.nav_help;
+      if (navs[1]) navs[1].textContent = s.tab_ui || 'UI';
+      if (navs[2] && s.tab_adv) navs[2].textContent = s.tab_adv;
+      if (navs[3] && s.tab_noti) navs[3].textContent = s.tab_noti;
+      if (navs[4] && s.tab_shortcuts) navs[4].textContent = s.tab_shortcuts;
+      if (navs[5] && s.nav_help) navs[5].textContent = s.nav_help;
       const activeNav = document.querySelector('.modal-sidebar .nav-btn.active');
       if (activeNav) document.getElementById('tabTitle').textContent = activeNav.textContent;
       setBtn('.pill-btn[onclick*="retry_failed"]', s.retry_failed);
@@ -1472,7 +1503,7 @@
         st.textContent = s.status_ready;
       }
       const genTitles = document.querySelectorAll('#tab-general .setting-title');
-      const genKeys = ['auto_update', 'log_feature', 'tray_minimize', 'lang_label', 'theme_label', 'accent_color', 'save_folder_label', 'cur_ver_prefix'];
+      const genKeys = ['auto_update', 'log_feature', 'tray_minimize', 'save_folder_label', 'cur_ver_prefix'];
       genKeys.forEach((k, i) => {
         if (!genTitles[i]) return;
         if (k === 'cur_ver_prefix' && s[k]) {
@@ -1486,6 +1517,8 @@
       ['auto_update_desc', 'log_feature_desc', 'tray_minimize_desc'].forEach((k, i) => {
         if (genDescs[i] && s[k]) genDescs[i].textContent = s[k];
       });
+      const uiTitles = document.querySelectorAll('#tab-ui .setting-title');
+      ['lang_label', 'theme_label', 'accent_color'].forEach((k, i) => { if (uiTitles[i] && s[k]) uiTitles[i].textContent = s[k]; });
       const advTitles = document.querySelectorAll('#tab-advanced .setting-title');
       const advKeys = ['max_workers_desc', 'speed_limit_label', 'filename_template_label', 'prefer_h264', 'subtitles', 'embed_thumb', 'playlist_sub'];
       advKeys.forEach((k, i) => { if (advTitles[i] && s[k]) advTitles[i].textContent = s[k]; });
@@ -1494,9 +1527,9 @@
         if (advDescs[i] && s[k]) advDescs[i].textContent = s[k];
       });
       const notTitles = document.querySelectorAll('#tab-notify .setting-title');
-      ['notify_done', 'sound_done'].forEach((k, i) => { if (notTitles[i] && s[k]) notTitles[i].textContent = s[k]; });
+      ['notify_done', 'sound_done', 'clipboard_watch'].forEach((k, i) => { if (notTitles[i] && s[k]) notTitles[i].textContent = s[k]; });
       const notDescs = document.querySelectorAll('#tab-notify .setting-desc');
-      ['notify_done_desc', 'sound_done_desc'].forEach((k, i) => { if (notDescs[i] && s[k]) notDescs[i].textContent = s[k]; });
+      ['notify_done_desc', 'sound_done_desc', 'clipboard_watch_desc'].forEach((k, i) => { if (notDescs[i] && s[k]) notDescs[i].textContent = s[k]; });
       const scTitles = document.querySelectorAll('#tab-shortcuts .shortcut-row span:last-child');
       ['sc_paste', 'sc_search', 'sc_url_bar', 'sc_settings'].forEach((k, i) => { if (scTitles[i] && s[k]) scTitles[i].textContent = s[k]; });
       const helpPairs = [
@@ -1683,16 +1716,27 @@
     if (e.target.closest('button, a, input, select')) return;
     window.pywebview?.api?.start_drag?.();
   });
-  window.addEventListener('focus', async () => {
-      if (!state?.config?.clipboard_watch) return;
-      try {
-        const clip = await apiCall('read_clipboard_url');
-        if (clip && clip !== _lastClipUrl) {
-          _lastClipUrl = clip;
-          showClipBanner(clip);
-        }
-      } catch (_) {}
-    });
+  let _checkingClipboard = false;
+  async function checkClipboardUrl() {
+    if (!state?.config?.clipboard_watch) {
+      if (_pendingClipUrl) dismissClipBanner();
+      return;
+    }
+    if (_checkingClipboard) return;
+    _checkingClipboard = true;
+    try {
+      const clip = await apiCall('read_clipboard_url');
+      if (clip && clip !== _lastClipUrl) {
+        _lastClipUrl = clip;
+        showClipBanner(clip);
+      }
+    } catch (_) {
+    } finally {
+      _checkingClipboard = false;
+    }
+  }
+  window.addEventListener('focus', checkClipboardUrl);
+  setInterval(checkClipboardUrl, 1200);
 
     document.addEventListener('keydown', (e) => {
       if (e.ctrlKey && e.key.toLowerCase() === 'v' && !['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) {
