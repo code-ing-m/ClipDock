@@ -1030,9 +1030,43 @@ class ClipDockApi:
             if grp:
                 grp["numbering"] = bool(enabled)
 
-    def remove_group(self, group_id: str) -> None:
+    def remove_group(self, group_id: str, delete_files: bool = False) -> None:
+        grp_title = ""
+        snapshots: List[Dict[str, Any]] = []
         with self._lock:
+            for g in self._groups:
+                if g["id"] == group_id:
+                    grp_title = g.get("title") or ""
+                    break
             self._groups = [g for g in self._groups if g["id"] != group_id]
+            kept: List[Dict[str, Any]] = []
+            for x in self._items:
+                if x.get("group_id") == group_id:
+                    self._cancel_flags[x["id"]] = True
+                    ev = self._pause_events.get(x["id"])
+                    if ev:
+                        ev.set()
+                    snap = dict(x)
+                    if "_temp_files" in x:
+                        snap["_temp_files"] = list(x["_temp_files"])
+                    snapshots.append(snap)
+                else:
+                    kept.append(x)
+            self._items = kept
+            self._refresh_status_locked()
+        _save_history(self._items)
+        for snap in snapshots:
+            self._cleanup_item_temp_files(snap, delete_final_file=delete_files)
+        if delete_files and grp_title:
+            base_dir = self._config.get("output_dir") or ""
+            subfolder = _sanitize_folder_name(grp_title)
+            if base_dir and subfolder:
+                grp_dir = os.path.join(base_dir, subfolder)
+                if os.path.isdir(grp_dir):
+                    try:
+                        os.rmdir(grp_dir)
+                    except OSError:
+                        pass
 
     def start_group_download(self, group_id: str) -> List[Dict[str, Any]]:
         created: List[Dict[str, Any]] = []
