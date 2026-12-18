@@ -385,21 +385,72 @@ class ClipDockApi:
             if len(self._logs) > 300:
                 self._logs = self._logs[-200:]
 
+    def _cleanup_item_temp_files(self, item_snapshot: Dict[str, Any], delete_final_file: bool = False) -> None:
+        """Remove partial/temp/thumbnail files left behind by a cancelled or removed download."""
+        filepath = item_snapshot.get("filepath") or ""
+        out_dir = item_snapshot.get("out_dir") or (os.path.dirname(filepath) if filepath else "") or self._config.get("output_dir") or ""
+        title = (item_snapshot.get("title") or "").strip()
+        tracked = list(item_snapshot.get("_temp_files") or [])
+
+        candidates: set[str] = set()
+        stems: set[str] = set()
+
+        for p in tracked:
+            if not p:
+                continue
+            candidates.add(p)
+            candidates.add(p + ".part")
+            candidates.add(p + ".ytdl")
+            candidates.add(p + ".temp")
+            base = os.path.splitext(os.path.basename(p))[0]
+            if base:
+                # Strip format id suffix like ".f137" or ".f251"
+                stems.add(re.sub(r"\.f\d+$", "", base).lower())
+
+        if title:
+            sanitized = sanitize_filename(title, "")
+            if sanitized:
+                stems.add(sanitized.lower())
+
+        if delete_final_file and filepath:
+            candidates.add(filepath)
+
+        if out_dir and os.path.isdir(out_dir) and stems:
+            temp_exts = (".part", ".ytdl", ".temp", ".webp", ".jpg", ".jpeg", ".png")
+            try:
+                for fn in os.listdir(out_dir):
+                    low = fn.lower()
+                    if low.endswith(temp_exts) and any(s in low for s in stems):
+                        candidates.add(os.path.join(out_dir, fn))
+            except OSError:
+                pass
+
+        for p in candidates:
+            if not p or (not delete_final_file and filepath and os.path.normcase(p) == os.path.normcase(filepath)):
+                continue
+            for attempt in range(3):
+                if not os.path.isfile(p):
+                    break
+                try:
+                    os.remove(p)
+                    break
+                except OSError:
+                    if attempt < 2:
+                        time.sleep(0.15)
+
     def remove_item(self, item_id: str, delete_file: bool = False) -> None:
-        filepath = ""
+        item_snapshot: Optional[Dict[str, Any]] = None
         with self._lock:
             for x in self._items:
                 if x["id"] == item_id:
-                    filepath = x.get("filepath") or ""
+                    item_snapshot = dict(x)
+                    if "_temp_files" in x:
+                        item_snapshot["_temp_files"] = list(x["_temp_files"])
                     break
             self._items = [x for x in self._items if x["id"] != item_id]
         _save_history(self._items)
-        if delete_file and filepath and os.path.exists(filepath):
-            try:
-                os.remove(filepath)
-                self._log(f"파일 삭제됨: {filepath}")
-            except Exception as exc:
-                self._log(f"파일 삭제 실패: {exc}")
+        if item_snapshot:
+            self._cleanup_item_temp_files(item_snapshot, delete_final_file=delete_file)
 
     def update_setting(self, key: str, value: Any) -> Dict[str, Any]:
         self._config[key] = value
@@ -1149,6 +1200,12 @@ class ClipDockApi:
                 target = next((x for x in self._items if x["id"] == item_id), None)
                 if not target:
                     return
+                target["out_dir"] = out_dir
+                tf = target.setdefault("_temp_files", [])
+                for k in ("filename", "tmpfilename"):
+                    p = d.get(k)
+                    if p and p not in tf:
+                        tf.append(p)
                 title = info.get("title")
                 if title:
                     target["title"] = title
@@ -1301,6 +1358,7 @@ class ClipDockApi:
                 or "취소" in msg
                 or "cancelled" in msg.lower()
             )
+            cancelled_snapshot: Optional[Dict[str, Any]] = None
             with self._lock:
                 target = next((x for x in self._items if x["id"] == item_id), None)
                 if target:
@@ -1309,21 +1367,17 @@ class ClipDockApi:
                     if cancelled:
                         target["status"] = "cancelled"
                         target["error"] = ""
+                        cancelled_snapshot = dict(target)
+                        if "_temp_files" in target:
+                            cancelled_snapshot["_temp_files"] = list(target["_temp_files"])
                     else:
                         target["status"] = "failed"
                         _, friendly_err = classify_download_error(exc)
                         target["error"] = friendly_err
                 self._refresh_status_locked()
-            if cancelled:
-                stem_hint = sanitize_filename((item.get("title") or "").strip(), "")
-                if stem_hint and os.path.isdir(out_dir):
-                    for fn in os.listdir(out_dir):
-                        low = fn.lower()
-                        if stem_hint.lower() in low and low.endswith((".part", ".ytdl", ".temp", ".webp", ".jpg", ".jpeg", ".png")):
-                            try:
-                                os.remove(os.path.join(out_dir, fn))
-                            except OSError:
-                                pass
+            if cancelled and cancelled_snapshot:
+                cancelled_snapshot.setdefault("out_dir", out_dir)
+                self._cleanup_item_temp_files(cancelled_snapshot, delete_final_file=False)
             _save_history(self._items)
 
     def _refresh_status_locked(self) -> None:
@@ -1524,28 +1578,24 @@ class ClipDockApi:
         _save_history(self._items)
 
     def clear_all(self, delete_files: bool = False) -> None:
-        filepaths: List[str] = []
+        snapshots: List[Dict[str, Any]] = []
         with self._lock:
             for x in self._items:
                 self._cancel_flags[x["id"]] = True
                 ev = self._pause_events.get(x["id"])
                 if ev:
                     ev.set()
-                fp = x.get("filepath") or ""
-                if delete_files and fp:
-                    filepaths.append(fp)
+                snap = dict(x)
+                if "_temp_files" in x:
+                    snap["_temp_files"] = list(x["_temp_files"])
+                snapshots.append(snap)
             self._global_pause.set()
             self._global_paused = False
             self._items.clear()
             self._status_text = "준비 완료"
         _save_history(self._items)
-        if delete_files:
-            for fp in filepaths:
-                try:
-                    if os.path.isfile(fp):
-                        os.remove(fp)
-                except OSError:
-                    pass
+        for snap in snapshots:
+            self._cleanup_item_temp_files(snap, delete_final_file=delete_files)
 
     def upgrade_ytdlp(self) -> None:
         self._status_text = "yt-dlp 업그레이드 중..."

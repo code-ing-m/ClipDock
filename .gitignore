@@ -16,3 +16,6 @@ history.json
 standalone/config.json
 standalone/history.json
 standalone/groups_history.json
+
+# debug log
+.log
