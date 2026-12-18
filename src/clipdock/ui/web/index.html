@@ -1714,6 +1714,11 @@
     if (e.button !== 0) return;
     if (_getResizeHit(e)[0]) return;
     if (e.target.closest('button, a, input, select')) return;
+    if (e.detail === 2) {
+      e.preventDefault();
+      toggleMaxBtn();
+      return;
+    }
     window.pywebview?.api?.start_drag?.();
   });
   let _checkingClipboard = false;
