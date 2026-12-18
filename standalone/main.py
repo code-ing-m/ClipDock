@@ -1887,7 +1887,7 @@ if __name__ == "__main__":
 def is_frozen():
     return getattr(sys, "frozen", False)
 
-def get_icon_path(ico_name="icon.ico"):
+def get_icon_path(ico_name="../assets/icon.ico"):
     base = getattr(sys, '_MEIPASS', os.path.dirname(sys.executable)) if is_frozen() else os.path.dirname(os.path.abspath(__file__))
     return os.path.join(base, ico_name)
 
@@ -2085,7 +2085,7 @@ class YouTubeDownloaderApp:
         self.root.option_add("*TCombobox*Listbox.font", F_SMALL)
 
         try:
-            p = get_icon_path("icon.ico")
+            p = get_icon_path("../assets/icon.ico")
             if os.path.exists(p):
                 self.root.iconbitmap(p)
         except Exception:
@@ -2290,7 +2290,7 @@ class YouTubeDownloaderApp:
             win.transient(self.root)
             win.grab_set()
             try:
-                p = get_icon_path("icon.ico")
+                p = get_icon_path("../assets/icon.ico")
                 if os.path.exists(p):
                     win.iconbitmap(p)
             except Exception:
@@ -2890,7 +2890,7 @@ class YouTubeDownloaderApp:
         win.transient(self.root)
         win.grab_set()
         try:
-            p = get_icon_path("icon.ico")
+            p = get_icon_path("../assets/icon.ico")
             if os.path.exists(p):
                 win.iconbitmap(p)
         except Exception:
@@ -4034,9 +4034,9 @@ class YouTubeDownloaderApp:
             return
         try:
             from winotify import Notification
-            ico = get_icon_path("icon.png")
+            ico = get_icon_path("../assets/icon.png")
             if not os.path.exists(ico):
-                ico = get_icon_path("icon.ico")
+                ico = get_icon_path("../assets/icon.ico")
             if os.path.exists(ico):
                 try:
                     from PIL import Image

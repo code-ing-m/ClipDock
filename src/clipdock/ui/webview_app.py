@@ -1562,6 +1562,50 @@ class ClipDockApi:
         if self._window:
             self._window.minimize()
 
+    def start_drag(self) -> None:
+        if sys.platform != "win32" or not self._window:
+            return
+        try:
+            import ctypes
+            user32 = ctypes.windll.user32
+            hwnd = None
+            if self._window.native is not None and hasattr(self._window.native, "Handle"):
+                hwnd = int(self._window.native.Handle.ToInt64())
+            if hwnd:
+                def _drag() -> None:
+                    user32.ReleaseCapture()
+                    user32.SendMessageW(hwnd, 0x00A1, 2, 0)  # WM_NCLBUTTONDOWN, HTCAPTION
+                if getattr(self._window.native, "InvokeRequired", False):
+                    import System  # type: ignore
+                    self._window.native.Invoke(System.Action(_drag))
+                else:
+                    _drag()
+        except Exception:
+            pass
+
+    def start_resize(self, hit: int) -> None:
+        if sys.platform != "win32" or not self._window:
+            return
+        if hit not in (10, 11, 12, 13, 14, 15, 16, 17):
+            return
+        try:
+            import ctypes
+            user32 = ctypes.windll.user32
+            hwnd = None
+            if self._window.native is not None and hasattr(self._window.native, "Handle"):
+                hwnd = int(self._window.native.Handle.ToInt64())
+            if hwnd:
+                def _resize() -> None:
+                    user32.ReleaseCapture()
+                    user32.SendMessageW(hwnd, 0x0112, 0xF000 + (int(hit) - 9), 0)  # WM_SYSCOMMAND, SC_SIZE
+                if getattr(self._window.native, "InvokeRequired", False):
+                    import System  # type: ignore
+                    self._window.native.Invoke(System.Action(_resize))
+                else:
+                    _resize()
+        except Exception:
+            pass
+
     def toggle_maximize(self) -> None:
         if not self._window:
             return
@@ -1688,6 +1732,208 @@ def _build_splash_html() -> str:
 </html>"""
 
 
+def _enable_win32_frameless_behaviors(win) -> None:
+    """Enable native resize, Aero Snap, and Alt+Space menu on frameless Windows."""
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        user32 = ctypes.WinDLL("user32")
+        dwmapi = ctypes.WinDLL("dwmapi")
+        gdi32 = ctypes.WinDLL("gdi32")
+        gdi32.CreateSolidBrush.restype = wintypes.HBRUSH
+        dark_brush = gdi32.CreateSolidBrush(0x00110E0D)
+
+        hwnd = None
+        for attr in ("hwnd", "native"):
+            val = getattr(win, attr, None)
+            if isinstance(val, int) and val:
+                hwnd = val
+                break
+            if val is not None and hasattr(val, "Handle"):
+                try:
+                    hwnd = int(val.Handle.ToInt64())
+                    break
+                except Exception:
+                    pass
+        if not hwnd:
+            hwnd = user32.FindWindowW(None, "ClipDock")
+        if not hwnd:
+            return
+
+        GWL_STYLE = -16
+        GWLP_WNDPROC = -4
+        WS_THICKFRAME = 0x00040000
+        WS_SYSMENU = 0x00080000
+        WS_MINIMIZEBOX = 0x00020000
+        WS_MAXIMIZEBOX = 0x00010000
+        SWP_NOMOVE = 0x0002
+        SWP_NOSIZE = 0x0001
+        SWP_NOZORDER = 0x0004
+        SWP_FRAMECHANGED = 0x0020
+
+        WM_NCCALCSIZE = 0x0083
+        WM_NCHITTEST = 0x0084
+        HTLEFT = 10
+        HTRIGHT = 11
+        HTTOP = 12
+        HTTOPLEFT = 13
+        HTTOPRIGHT = 14
+        HTBOTTOM = 15
+        HTBOTTOMLEFT = 16
+        HTBOTTOMRIGHT = 17
+
+        class MARGINS(ctypes.Structure):
+            _fields_ = [
+                ("cxLeftWidth", ctypes.c_int),
+                ("cxRightWidth", ctypes.c_int),
+                ("cyTopHeight", ctypes.c_int),
+                ("cyBottomHeight", ctypes.c_int),
+            ]
+
+        class MONITORINFO(ctypes.Structure):
+            _fields_ = [
+                ("cbSize", wintypes.DWORD),
+                ("rcMonitor", wintypes.RECT),
+                ("rcWork", wintypes.RECT),
+                ("dwFlags", wintypes.DWORD),
+            ]
+
+        class MINMAXINFO(ctypes.Structure):
+            _fields_ = [
+                ("ptReserved", wintypes.POINT),
+                ("ptMaxSize", wintypes.POINT),
+                ("ptMaxPosition", wintypes.POINT),
+                ("ptMinTrackSize", wintypes.POINT),
+                ("ptMaxTrackSize", wintypes.POINT),
+            ]
+
+        is_64 = ctypes.sizeof(ctypes.c_void_p) == 8
+        get_long = user32.GetWindowLongPtrW if is_64 else user32.GetWindowLongW
+        set_long = user32.SetWindowLongPtrW if is_64 else user32.SetWindowLongW
+        LRESULT = ctypes.c_ssize_t
+        WNDPROC = ctypes.WINFUNCTYPE(LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
+
+        get_long.restype = ctypes.c_ssize_t
+        get_long.argtypes = [wintypes.HWND, ctypes.c_int]
+        set_long.restype = ctypes.c_ssize_t
+        set_long.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t]
+        user32.CallWindowProcW.restype = LRESULT
+        user32.CallWindowProcW.argtypes = [ctypes.c_ssize_t, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+        user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT]
+        user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+        user32.GetClientRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+        user32.FillRect.argtypes = [wintypes.HDC, ctypes.POINTER(wintypes.RECT), wintypes.HBRUSH]
+        user32.IsZoomed.argtypes = [wintypes.HWND]
+        user32.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
+        user32.MonitorFromWindow.restype = wintypes.HMONITOR
+        user32.GetMonitorInfoW.argtypes = [wintypes.HMONITOR, ctypes.POINTER(MONITORINFO)]
+        dwmapi.DwmExtendFrameIntoClientArea.argtypes = [wintypes.HWND, ctypes.POINTER(MARGINS)]
+
+        def _apply() -> None:
+            nonlocal hwnd
+            if win.native is not None and hasattr(win.native, "Handle"):
+                hwnd = int(win.native.Handle.ToInt64())
+                try:
+                    import clr  # type: ignore
+                    clr.AddReference("System.Drawing")
+                    import System.Drawing as Drawing  # type: ignore
+                    win.native.BackColor = Drawing.Color.FromArgb(13, 14, 17)
+                except Exception:
+                    pass
+            if not hwnd:
+                hwnd = user32.FindWindowW(None, "ClipDock")
+            if not hwnd:
+                return
+
+            style = get_long(hwnd, GWL_STYLE)
+            style |= WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX
+            set_long(hwnd, GWL_STYLE, style)
+
+            try:
+                DWMWA_BORDER_COLOR = 34
+                DWMWA_COLOR_NONE = ctypes.c_uint32(0xFFFFFFFE)
+                dwmapi.DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ctypes.byref(DWMWA_COLOR_NONE), 4)
+            except Exception:
+                pass
+
+            orig_proc = get_long(hwnd, GWLP_WNDPROC)
+
+            def _wnd_proc(h, msg, wparam, lparam):
+                if msg == 0x0024 and lparam:  # WM_GETMINMAXINFO
+                    mmi = ctypes.cast(lparam, ctypes.POINTER(MINMAXINFO)).contents
+                    mmi.ptMinTrackSize.x = max(mmi.ptMinTrackSize.x, 980)
+                    mmi.ptMinTrackSize.y = max(mmi.ptMinTrackSize.y, 560)
+                    return 0
+                if msg == 0x0014:  # WM_ERASEBKGND
+                    rc = wintypes.RECT()
+                    if user32.GetClientRect(h, ctypes.byref(rc)):
+                        user32.FillRect(wparam, ctypes.byref(rc), dark_brush)
+                        return 1
+                if msg in (0x0086, 0x0006):  # WM_NCACTIVATE, WM_ACTIVATE
+                    res = user32.CallWindowProcW(orig_proc, h, msg, wparam, lparam)
+                    try:
+                        c = ctypes.c_uint32(0xFFFFFFFE)
+                        dwmapi.DwmSetWindowAttribute(h, 34, ctypes.byref(c), 4)
+                    except Exception:
+                        pass
+                    return res
+                if msg == WM_NCCALCSIZE and wparam:
+                    if user32.IsZoomed(h):
+                        rect = ctypes.cast(lparam, ctypes.POINTER(wintypes.RECT)).contents
+                        hmon = user32.MonitorFromWindow(h, 2)
+                        mi = MONITORINFO()
+                        mi.cbSize = ctypes.sizeof(MONITORINFO)
+                        if user32.GetMonitorInfoW(hmon, ctypes.byref(mi)):
+                            rect.left = mi.rcWork.left
+                            rect.top = mi.rcWork.top
+                            rect.right = mi.rcWork.right
+                            rect.bottom = mi.rcWork.bottom
+                    return 0
+                if msg == WM_NCHITTEST:
+                    x = ctypes.c_short(lparam & 0xFFFF).value
+                    y = ctypes.c_short((lparam >> 16) & 0xFFFF).value
+                    wr = wintypes.RECT()
+                    if user32.GetWindowRect(h, ctypes.byref(wr)) and not user32.IsZoomed(h):
+                        b = 8
+                        left = x < wr.left + b
+                        right = x >= wr.right - b
+                        top = y < wr.top + b
+                        bottom = y >= wr.bottom - b
+                        if top and left:
+                            return HTTOPLEFT
+                        if top and right:
+                            return HTTOPRIGHT
+                        if bottom and left:
+                            return HTBOTTOMLEFT
+                        if bottom and right:
+                            return HTBOTTOMRIGHT
+                        if left:
+                            return HTLEFT
+                        if right:
+                            return HTRIGHT
+                        if top:
+                            return HTTOP
+                        if bottom:
+                            return HTBOTTOM
+                return user32.CallWindowProcW(orig_proc, h, msg, wparam, lparam)
+
+            new_proc = WNDPROC(_wnd_proc)
+            win._clipdock_wndproc = new_proc
+            set_long(hwnd, GWLP_WNDPROC, ctypes.cast(new_proc, ctypes.c_void_p).value)
+            user32.SetWindowPos(hwnd, 0, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED)
+
+        if win.native is not None and getattr(win.native, "InvokeRequired", False):
+            import System  # type: ignore
+            win.native.Invoke(System.Action(_apply))
+        else:
+            _apply()
+    except Exception as exc:
+        print(f"[ClipDock win32] {exc}", file=sys.stderr)
+
+
 def run_webview_app() -> None:
     html_path = Path(__file__).resolve().parent / "web" / "index.html"
     api = ClipDockApi()
@@ -1697,12 +1943,13 @@ def run_webview_app() -> None:
         js_api=api,
         width=1060,
         height=680,
-        min_size=(860, 560),
+        min_size=(980, 560),
         frameless=True,
         easy_drag=False,
         background_color="#0d0e11",
     )
     api.attach_window(win)
+    win.events.shown += lambda: _enable_win32_frameless_behaviors(win)
 
     def _on_started() -> None:
         started_at = time.monotonic()

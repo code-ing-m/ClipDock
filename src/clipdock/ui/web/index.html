@@ -450,7 +450,7 @@
 <body>
   <div id="loadingOverlay" class="loading-overlay"><div class="spinner"></div></div>
 
-  <div class="titlebar pywebview-drag-region">
+  <div class="titlebar">
     <div class="title-left"><img id="appLogo" class="title-logo" alt="ClipDock" /><span id="titleDot" class="title-dot"></span><span>ClipDock</span></div>
     <div class="win-controls">
       <button class="win-btn" onclick="apiCall('minimize_window')" title="최소화"><svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3"><line x1="2" y1="6" x2="10" y2="6"/></svg></button>
@@ -1588,7 +1588,42 @@
       await apiCall('add_download', url, fmt, qual);
       syncState();
     }
-    window.addEventListener('focus', async () => {
+    const _getResizeHit = (e) => {
+    const b = 6;
+    const w = window.innerWidth, h = window.innerHeight;
+    const l = e.clientX < b, r = e.clientX >= w - b;
+    const t = e.clientY < b, bt = e.clientY >= h - b;
+    if (t && l) return [13, 'nwse-resize'];
+    if (t && r) return [14, 'nesw-resize'];
+    if (bt && l) return [16, 'nesw-resize'];
+    if (bt && r) return [17, 'nwse-resize'];
+    if (l) return [10, 'ew-resize'];
+    if (r) return [11, 'ew-resize'];
+    if (t) return [12, 'ns-resize'];
+    if (bt) return [15, 'ns-resize'];
+    return [0, ''];
+  };
+  const _resizeCurStyle = document.createElement('style');
+  document.head.appendChild(_resizeCurStyle);
+  document.addEventListener('mousemove', (e) => {
+    const [, cur] = _getResizeHit(e);
+    _resizeCurStyle.textContent = cur ? `* { cursor: ${cur} !important; }` : '';
+  });
+  document.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    const [hit] = _getResizeHit(e);
+    if (hit) {
+      e.preventDefault();
+      window.pywebview?.api?.start_resize?.(hit);
+    }
+  });
+  document.querySelector('.titlebar')?.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    if (_getResizeHit(e)[0]) return;
+    if (e.target.closest('button, a, input, select')) return;
+    window.pywebview?.api?.start_drag?.();
+  });
+  window.addEventListener('focus', async () => {
       if (!state?.config?.clipboard_watch) return;
       try {
         const clip = await apiCall('read_clipboard_url');
