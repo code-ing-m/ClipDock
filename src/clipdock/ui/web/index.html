@@ -245,6 +245,17 @@
     .dl-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
     .progress-track { height: 4px; background: var(--card2); border-radius: 99px; margin-top: 6px; overflow: hidden; }
     .progress-fill { height: 100%; background: var(--accent); transition: width 0.2s; }
+    .progress-fill.extracting {
+      width: 40% !important;
+      background: linear-gradient(90deg, #4b5563 0%, #9ca3af 50%, #4b5563 100%);
+      background-size: 200% 100%;
+      animation: extracting-slide 1.3s ease-in-out infinite;
+    }
+    @keyframes extracting-slide {
+      0% { transform: translateX(-100%); background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { transform: translateX(260%); background-position: 0% 50%; }
+    }
 
     /* Statusbar */
     .statusbar {
@@ -497,7 +508,7 @@
       <button id="folderBtn" class="pill-btn" onclick="apiCall('pick_folder').then(syncState)" title="저장 폴더 선택"><svg class="icon-svg" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> <span id="folderBtnText">ClipDock</span></button>
     </div>
     <div class="row-group">
-      <button class="pill-btn" onclick="openUrlModal()"><svg class="icon-svg" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> 직접 입력</button>
+      <button class="pill-btn" onclick="openUrlModal()"><svg class="icon-svg" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> 고급 입력</button>
       <button id="logBtn" class="pill-btn" onclick="toggleLogDrawer()" style="display:none;"><svg class="icon-svg" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg> 로그</button>
       <button id="upgradeBtn" class="pill-btn" onclick="apiCall('upgrade_ytdlp')"><svg class="icon-svg" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg> 업그레이드</button>
       <button class="pill-btn" onclick="openSettings()" title="설정"><svg class="icon-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
@@ -701,7 +712,7 @@
         <div id="tab-shortcuts" style="display:none; flex-direction:column; gap:8px;">
           <div class="shortcut-row"><span class="shortcut-key">Ctrl + V</span><span>클립보드 링크 바로 다운로드</span></div>
           <div class="shortcut-row"><span class="shortcut-key">Ctrl + F</span><span>다운로드 목록 검색</span></div>
-          <div class="shortcut-row"><span class="shortcut-key">Ctrl + L</span><span>URL 직접 입력 창 열기/닫기</span></div>
+          <div class="shortcut-row"><span class="shortcut-key">Ctrl + L</span><span>고급 입력 창 열기/닫기</span></div>
           <div class="shortcut-row"><span class="shortcut-key">Ctrl + S / Ctrl + ,</span><span>설정 창 열기</span></div>
         </div>
 
@@ -719,7 +730,7 @@
             <div id="helpTrimTitle" style="display:flex;align-items:center;gap:6px;font-weight:700; margin-bottom:6px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg><span>구간 자르기</span></div>
             <div id="helpTrimDesc" style="color:var(--text-muted);">
               영상 전체가 아닌 원하는 구간만 잘라서 다운로드할 수 있습니다.<br>
-              1. 상단 <b>직접 URL 입력</b> 버튼(또는 <code>Ctrl + L</code>)을 누릅니다.<br>
+              1. 상단 <b>고급 입력</b> 버튼(또는 <code>Ctrl + L</code>)을 누릅니다.<br>
               2. 유튜브 링크를 붙여넣은 뒤, 아래 <b>구간 자르기(선택)</b> 칸에 시간을 입력합니다.<br>
               &nbsp;&nbsp;• <b>시작 시간</b>: 예) <code>00:30</code> 또는 <code>1:20:15</code> (비워두면 0초부터)<br>
               &nbsp;&nbsp;• <b>종료 시간</b>: 예) <code>01:45</code> (비워두면 영상 끝까지)<br>
@@ -761,19 +772,52 @@
     </div>
   </div>
 
-  <!-- Direct URL Modal -->
+  <!-- Direct / Advanced URL Modal -->
   <div id="urlModal" class="modal-overlay" onclick="if(event.target===this) closeUrlModal()">
-    <div class="modal-box url-modal-box">
-      <div class="modal-header"><h3>직접 URL 입력</h3><button class="pill-btn sm" onclick="closeUrlModal()">✕</button></div>
-      <textarea id="urlArea" class="url-area" placeholder="유튜브 URL을 한 줄에 하나씩 입력하세요..."></textarea>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--text-muted);">
-        <span>구간 자르기(선택):</span>
-        <input id="startTimeInput" type="text" placeholder="시작 (예: 00:30)" style="width:115px;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-size:12px;">
-        <span>~</span>
-        <input id="endTimeInput" type="text" placeholder="종료 (예: 01:45)" style="width:115px;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-size:12px;">
-        <button class="pill-btn sm" onclick="previewUrlInput()" style="margin-left:auto;">미리보기</button>
+    <div class="modal-box url-modal-box" style="width:min(640px, 94vw);max-height:90vh;overflow-y:auto;">
+      <div class="modal-header"><h3 id="urlModalTitle">고급 입력</h3><button class="pill-btn sm" onclick="closeUrlModal()">✕</button></div>
+      <div style="display:flex;gap:8px;align-items:stretch;">
+        <textarea id="urlArea" class="url-area" style="flex:1;min-height:64px;" placeholder="유튜브 URL을 입력하세요 (여러 개는 줄바꿈으로 구분)..." oninput="onUrlAreaInput()"></textarea>
+        <button class="pill-btn sm" onclick="previewUrlInput()" style="align-self:flex-start;white-space:nowrap;">미리보기</button>
       </div>
-      <div id="urlPreviewBox" style="display:none;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);font-size:12px;max-height:180px;overflow:auto;"></div>
+      <div id="advMultiBadge" style="display:none;padding:8px 12px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;color:var(--text-muted);"></div>
+      <div id="urlPreviewBox" style="display:none;padding:12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);font-size:12px;flex-direction:column;gap:10px;"></div>
+      <div id="advRangeEditor" style="display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <button id="advPlayBtn" class="pill-btn sm" onclick="toggleAdvVideoPlay()" title="재생 / 일시정지" style="display:none;padding:3px 8px;align-items:center;gap:4px;">
+              <svg id="advPlayIcon" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            </button>
+            <span style="font-weight:600;color:var(--text);">구간 지정 <span style="font-weight:400;color:var(--text-muted);font-size:11px;">(선택)</span></span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span id="advRangeText" style="font-size:11px;color:var(--accent, #ff3b5c);font-weight:600;">전체</span>
+            <button class="pill-btn sm" onclick="resetRangeSlider()" style="padding:2px 8px;font-size:11px;">전체 초기화</button>
+          </div>
+        </div>
+        <div id="advRangeTrackWrap" style="display:none;flex-direction:column;gap:4px;">
+          <div id="advRangeTrack" style="position:relative;height:44px;display:flex;align-items:center;cursor:pointer;user-select:none;touch-action:none;border-radius:8px;overflow:hidden;border:1px solid var(--border);background:#0d0f17;">
+            <div id="advFilmstrip" style="position:absolute;inset:0;display:flex;opacity:0.55;pointer-events:none;"></div>
+            <div id="advMaskLeft" style="position:absolute;left:0;top:0;bottom:0;width:0%;background:rgba(0,0,0,0.62);pointer-events:none;"></div>
+            <div id="advMaskRight" style="position:absolute;right:0;top:0;bottom:0;width:0%;background:rgba(0,0,0,0.62);pointer-events:none;"></div>
+            <div id="advRangeFill" style="position:absolute;top:0;bottom:0;left:0%;width:100%;border-top:2px solid var(--accent, #ff3b5c);border-bottom:2px solid var(--accent, #ff3b5c);pointer-events:none;"></div>
+            <div id="advPlayhead" data-thumb="playhead" style="position:absolute;left:0%;top:0;bottom:0;width:3px;background:#fff;box-shadow:0 0 6px rgba(0,0,0,0.9);transform:translateX(-50%);cursor:ew-resize;z-index:3;">
+              <div style="position:absolute;top:-1px;left:50%;transform:translateX(-50%);width:9px;height:9px;border-radius:2px;background:#fff;"></div>
+            </div>
+            <div id="advThumbStart" data-thumb="start" style="position:absolute;left:0%;top:50%;width:14px;height:28px;border-radius:4px;background:var(--accent, #ff3b5c);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5);transform:translate(-50%,-50%);cursor:ew-resize;z-index:4;"></div>
+            <div id="advThumbEnd" data-thumb="end" style="position:absolute;left:100%;top:50%;width:14px;height:28px;border-radius:4px;background:var(--accent, #ff3b5c);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5);transform:translate(-50%,-50%);cursor:ew-resize;z-index:4;"></div>
+          </div>
+          <div id="advRangeTicks" style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-muted);padding:0 2px;"></div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--text-muted);">
+          <span>시작</span>
+          <input id="startTimeInput" type="text" placeholder="00:00" oninput="syncSliderFromInputs()" style="width:96px;padding:5px 8px;border-radius:8px;border:1px solid var(--border);background:var(--surface-1, #14161f);color:var(--text);font-size:12px;text-align:center;">
+          <span>~</span>
+          <span>종료</span>
+          <input id="endTimeInput" type="text" placeholder="끝까지" oninput="syncSliderFromInputs()" style="width:96px;padding:5px 8px;border-radius:8px;border:1px solid var(--border);background:var(--surface-1, #14161f);color:var(--text);font-size:12px;text-align:center;">
+        </div>
+        <div id="advRangePlaylistNote" style="display:none;font-size:11px;color:var(--text-muted);">※ 재생목록/채널의 선택된 모든 영상에 위 구간이 적용됩니다.</div>
+      </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;">
         <button class="pill-btn" onclick="closeUrlModal()">취소</button>
         <button class="pill-btn primary" onclick="submitUrls()">다운로드 시작</button>
@@ -1232,9 +1276,12 @@
         const active = it.status === 'downloading' || it.status === 'paused' || it.status === 'cancelling';
         card.querySelector('.dl-title').textContent = it.title || '';
         const meta = card.querySelector('.dl-meta');
-        meta.textContent = statusMeta(it, paused);
+        meta.textContent = formatMeta(it, paused);
         meta.classList.toggle('warn', paused || it.status === 'cancelled' || it.status === 'cancelling');
-        card.querySelector('.progress-fill').style.width = `${it.progress || 0}%`;
+        const pFill = card.querySelector('.progress-fill');
+        const isExtracting = it.status === 'downloading' && !paused && (it.phase === 'extracting' || (!it.phase && !(it.progress > 0)));
+        pFill.classList.toggle('extracting', isExtracting);
+        pFill.style.width = isExtracting ? '40%' : `${it.progress || 0}%`;
 
         const thumb = card.querySelector('.thumb-wrap');
         const thumbKey = `${it.thumbnail || ''}|${it.filepath ? '1' : '0'}`;
@@ -1378,7 +1425,11 @@
       if (it.status === 'cancelling') return `${prefix}${fmt} · ${s.meta_cancelling || '취소 중...'}`;
       if (it.status === 'cancelled') return `${prefix}${fmt} · ${s.meta_cancelled || '취소됨'}`;
       if (paused || it.status === 'paused') return `${prefix}${fmt} · ${s.meta_paused || '일시 중지됨'}`;
-      if (it.status === 'downloading') return `${prefix}${fmt} · ${displayQuality(it.quality)} · ${it.progress || 0}%${it.size_text ? ' · ' + it.size_text : ''} ${it.speed || ''}`.replace(/\s+/g, ' ').trim();
+      if (it.status === 'downloading') {
+        if (it.phase === 'converting') return `${prefix}${fmt} · ${s.meta_converting || '변환 및 병합 중...'}`;
+        if (it.phase === 'extracting' || (!it.phase && !(it.progress > 0))) return `${prefix}${fmt} · ${s.meta_extracting || '영상 정보 가져오는 중...'}`;
+        return `${prefix}${fmt} · ${displayQuality(it.quality)} · ${it.progress || 0}%${it.size_text ? ' · ' + it.size_text : ''} ${it.speed || ''}`.replace(/\s+/g, ' ').trim();
+      }
       if (it.status === 'completed') return `${prefix}${fmt} · ${s.meta_done || '완료'}${it.size_text ? ' · ' + it.size_text : ''}`;
       if (it.status === 'failed') return `${prefix}${fmt} · ${s.meta_failed || '실패'}`;
       return `${prefix}${fmt} · ${displayQuality(it.quality)}`;
@@ -1450,6 +1501,8 @@
       };
       setBtn('.pill-btn.primary[onclick*="pasteDownload"]', s.paste);
       setBtn('.pill-btn[onclick*="openUrlModal"]', s.direct_input);
+      const _umt = document.getElementById('urlModalTitle');
+      if (_umt) _umt.textContent = s.direct_input;
       setBtn('#upgradeBtn', s.upgrade);
       setBtn('#logBtn', s.log);
       setBtn('.tab[onclick*="\'all\'"]', s.tab_all);
@@ -1590,35 +1643,378 @@
     function openUrlModal() { document.getElementById('urlModal').classList.add('open'); }
     function closeUrlModal() { document.getElementById('urlModal').classList.remove('open'); }
 
+    let _advDuration = 0;
+    let _advStartSec = 0;
+    let _advEndSec = 0;
+    let _advDragging = null;
+    let _advInputTimer = null;
+
+    function _fmtSec(sec) {
+      sec = Math.max(0, Math.floor(sec || 0));
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function _parseSec(str) {
+      if (!str) return null;
+      const parts = str.trim().split(':').map(Number);
+      if (parts.some(isNaN)) return null;
+      if (parts.length === 1) return parts[0];
+      if (parts.length === 2) return parts[0] * 60 + parts[1];
+      if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+      return null;
+    }
+
+    function _fmtBytes(bytes) {
+      if (!bytes || bytes <= 0) return '';
+      const units = ['B', 'KB', 'MB', 'GB'];
+      let i = 0, v = bytes;
+      while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+      return `~${v.toFixed(i >= 2 ? 1 : 0)} ${units[i]}`;
+    }
+
+    function _esc(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function _extractYtId(url, fallbackId) {
+      if (fallbackId && /^[a-zA-Z0-9_-]{11}$/.test(fallbackId)) return fallbackId;
+      const m = String(url || '').match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([a-zA-Z0-9_-]{11})/);
+      return m ? m[1] : '';
+    }
+
+    function renderRangeSlider() {
+      const editor = document.getElementById('advRangeEditor');
+      const trackWrap = document.getElementById('advRangeTrackWrap');
+      if (!_advDuration || _advDuration <= 0) {
+        trackWrap.style.display = 'none';
+        document.getElementById('advRangeText').textContent = '전체';
+        return;
+      }
+      editor.style.display = 'flex';
+      trackWrap.style.display = 'flex';
+      const pStart = Math.max(0, Math.min(100, (_advStartSec / _advDuration) * 100));
+      const pEnd = Math.max(pStart, Math.min(100, (_advEndSec / _advDuration) * 100));
+      document.getElementById('advRangeFill').style.left = pStart + '%';
+      document.getElementById('advRangeFill').style.width = (pEnd - pStart) + '%';
+      const ml = document.getElementById('advMaskLeft');
+      const mr = document.getElementById('advMaskRight');
+      if (ml) ml.style.width = pStart + '%';
+      if (mr) mr.style.width = (100 - pEnd) + '%';
+      document.getElementById('advThumbStart').style.left = pStart + '%';
+      document.getElementById('advThumbEnd').style.left = pEnd + '%';
+      const ticksEl = document.getElementById('advRangeTicks');
+      if (ticksEl) {
+        ticksEl.innerHTML = [0, 0.25, 0.5, 0.75, 1]
+          .map(r => `<span>${_fmtSec(Math.round(_advDuration * r))}</span>`)
+          .join('');
+      }
+      const isFull = _advStartSec <= 0 && _advEndSec >= _advDuration;
+      document.getElementById('advRangeText').textContent = isFull
+        ? `전체 (${_fmtSec(_advDuration)})`
+        : `${_fmtSec(_advStartSec)} ~ ${_fmtSec(_advEndSec)} (${_fmtSec(_advEndSec - _advStartSec)})`;
+    }
+
+    function initRangeSlider(durationSec) {
+      _advDuration = Math.max(0, Math.floor(durationSec || 0));
+      _advStartSec = 0;
+      _advEndSec = _advDuration;
+      renderRangeSlider();
+    }
+
+    function resetRangeSlider() {
+      _advStartSec = 0;
+      _advEndSec = _advDuration;
+      document.getElementById('startTimeInput').value = '';
+      document.getElementById('endTimeInput').value = '';
+      renderRangeSlider();
+    }
+
+    function syncSliderFromInputs() {
+      if (!_advDuration) return;
+      const s = _parseSec(document.getElementById('startTimeInput').value);
+      const e = _parseSec(document.getElementById('endTimeInput').value);
+      _advStartSec = s !== null ? Math.max(0, Math.min(s, _advDuration)) : 0;
+      _advEndSec = e !== null ? Math.max(_advStartSec, Math.min(e, _advDuration)) : _advDuration;
+      renderRangeSlider();
+    }
+
+    function _seekPreviewVideo(sec) {
+      const vid = document.getElementById('advHtmlVideo');
+      if (vid && isFinite(sec)) {
+        try { vid.currentTime = sec; } catch (_) {}
+      }
+      const ph = document.getElementById('advPlayhead');
+      if (ph && _advDuration > 0) {
+        ph.style.left = Math.max(0, Math.min(100, (sec / _advDuration) * 100)) + '%';
+      }
+    }
+
+    (function setupRangeDrag() {
+      const track = document.getElementById('advRangeTrack');
+      if (!track) return;
+      const updateFromClientX = (clientX) => {
+        if (!_advDuration) return;
+        const rect = track.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        const sec = Math.round(ratio * _advDuration);
+        if (_advDragging === 'start') {
+          _advStartSec = Math.min(sec, _advEndSec);
+          document.getElementById('startTimeInput').value = _advStartSec > 0 ? _fmtSec(_advStartSec) : '';
+          _seekPreviewVideo(_advStartSec);
+        } else if (_advDragging === 'end') {
+          _advEndSec = Math.max(sec, _advStartSec);
+          document.getElementById('endTimeInput').value = _advEndSec < _advDuration ? _fmtSec(_advEndSec) : '';
+          _seekPreviewVideo(_advEndSec);
+        } else if (_advDragging === 'playhead') {
+          _seekPreviewVideo(sec);
+        }
+        renderRangeSlider();
+      };
+      track.addEventListener('pointerdown', (e) => {
+        const thumb = e.target.closest('[data-thumb]');
+        if (thumb) {
+          _advDragging = thumb.dataset.thumb;
+        } else if (_advDuration) {
+          _advDragging = 'playhead';
+          updateFromClientX(e.clientX);
+        }
+        if (_advDragging) {
+          track.setPointerCapture?.(e.pointerId);
+        }
+      });
+      window.addEventListener('pointermove', (e) => {
+        if (_advDragging) updateFromClientX(e.clientX);
+      });
+      window.addEventListener('pointerup', () => { _advDragging = null; });
+    })();
+
+    function _renderVideoPlayerHtml(res) {
+      const ytId = _extractYtId(res.url, res.video_id);
+      const dur = res.duration ? _fmtSec(res.duration) : '';
+      const sizeStr = _fmtBytes(res.filesize_approx);
+      const metaParts = [
+        res.uploader ? _esc(res.uploader) : '',
+        dur,
+        sizeStr ? `예상 용량 ${sizeStr}` : '',
+        res.resolution || '',
+        res.view_count ? `조회수 ${Number(res.view_count).toLocaleString()}회` : ''
+      ].filter(Boolean);
+
+      const fallbackThumb = ytId ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg` : '';
+      const thumbUrl = res.thumbnail || fallbackThumb;
+      const filmstrip = document.getElementById('advFilmstrip');
+      if (filmstrip) {
+        const frameUrls = ytId
+          ? [
+              `https://i.ytimg.com/vi/${ytId}/1.jpg`,
+              `https://i.ytimg.com/vi/${ytId}/hq1.jpg`,
+              `https://i.ytimg.com/vi/${ytId}/2.jpg`,
+              `https://i.ytimg.com/vi/${ytId}/hq2.jpg`,
+              `https://i.ytimg.com/vi/${ytId}/3.jpg`,
+              `https://i.ytimg.com/vi/${ytId}/hq3.jpg`,
+              `https://i.ytimg.com/vi/${ytId}/0.jpg`,
+              fallbackThumb
+            ]
+          : (thumbUrl ? Array.from({ length: 8 }, () => thumbUrl) : []);
+        filmstrip.innerHTML = frameUrls
+          .map(u => `<img src="${_esc(u)}" onerror="this.style.display='none'" style="flex:1;height:100%;object-fit:cover;min-width:0;">`)
+          .join('');
+      }
+      const playBtn = document.getElementById('advPlayBtn');
+      if (playBtn) playBtn.style.display = res.stream_url ? 'inline-flex' : 'none';
+      updateAdvPlayBtn(false);
+      const onErrAttr = fallbackThumb && thumbUrl !== fallbackThumb
+        ? `onerror="this.onerror=function(){this.parentElement.style.display='none'};this.src='${fallbackThumb}'"`
+        : `onerror="this.parentElement.style.display='none'"`;
+      const player = res.stream_url
+        ? `<div id="advVideoBox" style="position:relative;border-radius:8px;overflow:hidden;background:#000;aspect-ratio:16/9;max-height:240px;width:100%;">
+             <video id="advHtmlVideo" src="${_esc(res.stream_url)}" poster="${_esc(fallbackThumb || thumbUrl)}" controls playsinline preload="metadata"
+               ontimeupdate="onAdvVideoTimeUpdate(this)"
+               onplay="updateAdvPlayBtn(true); syncAdvAudio('play')"
+               onpause="updateAdvPlayBtn(false); syncAdvAudio('pause')"
+               onseeked="syncAdvAudio('seek')"
+               onvolumechange="syncAdvAudio('volume')"
+               onerror="onAdvVideoError('${_esc(fallbackThumb || thumbUrl)}', '${dur}')"
+               style="width:100%;height:100%;object-fit:contain;display:block;background:#000;"></video>
+             ${res.audio_url ? `<audio id="advHtmlAudio" src="${_esc(res.audio_url)}" preload="metadata"></audio>` : ''}
+           </div>`
+        : (thumbUrl
+          ? `<div style="position:relative;border-radius:8px;overflow:hidden;background:#000;aspect-ratio:16/9;max-height:220px;width:100%;">
+               <img src="${_esc(thumbUrl)}" ${onErrAttr} style="width:100%;height:100%;object-fit:cover;display:block;">
+               ${dur ? `<span style="position:absolute;right:8px;bottom:8px;padding:2px 7px;border-radius:6px;background:rgba(0,0,0,0.78);color:#fff;font-size:11px;font-weight:600;">${dur}</span>` : ''}
+             </div>`
+          : '');
+
+      return `
+        <div id="advVideoPlayer" style="display:flex;flex-direction:column;gap:8px;">
+          ${player}
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+            <div style="min-width:0;flex:1;">
+              <div style="font-weight:700;font-size:13px;line-height:1.35;">${_esc(res.title)}</div>
+              <div style="color:var(--text-muted);font-size:11px;margin-top:3px;">${metaParts.join(' · ')}</div>
+            </div>
+            ${res.url ? `<a href="${_esc(res.url)}" target="_blank" rel="noopener" class="pill-btn sm" style="text-decoration:none;white-space:nowrap;flex-shrink:0;">YouTube에서 열기</a>` : ''}
+          </div>
+        </div>`;
+    }
+
+    function syncAdvAudio(action) {
+      const vid = document.getElementById('advHtmlVideo');
+      const aud = document.getElementById('advHtmlAudio');
+      if (!vid || !aud) return;
+      if (action === 'play') {
+        if (Math.abs((aud.currentTime || 0) - (vid.currentTime || 0)) > 0.35) {
+          aud.currentTime = vid.currentTime || 0;
+        }
+        aud.volume = vid.volume;
+        aud.muted = vid.muted;
+        aud.play().catch(() => {});
+      } else if (action === 'pause') {
+        aud.pause();
+      } else if (action === 'seek') {
+        aud.currentTime = vid.currentTime || 0;
+      } else if (action === 'volume') {
+        aud.volume = vid.volume;
+        aud.muted = vid.muted;
+      }
+    }
+
+    function onAdvVideoError(thumbUrl, dur) {
+      const box = document.getElementById('advVideoBox');
+      if (!box) return;
+      if (thumbUrl) {
+        box.innerHTML = `<img src="${_esc(thumbUrl)}" style="width:100%;height:100%;object-fit:cover;display:block;">` +
+          (dur ? `<span style="position:absolute;right:8px;bottom:8px;padding:2px 7px;border-radius:6px;background:rgba(0,0,0,0.78);color:#fff;font-size:11px;font-weight:600;">${dur}</span>` : '');
+      }
+      const playBtn = document.getElementById('advPlayBtn');
+      if (playBtn) playBtn.style.display = 'none';
+    }
+
+    function updateAdvPlayBtn(isPlaying) {
+      const icon = document.getElementById('advPlayIcon');
+      if (!icon) return;
+      icon.innerHTML = isPlaying
+        ? '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>'
+        : '<polygon points="5 3 19 12 5 21 5 3"/>';
+    }
+
+    function toggleAdvVideoPlay() {
+      const vid = document.getElementById('advHtmlVideo');
+      if (!vid) return;
+      if (vid.paused) {
+        if (_advEndSec > _advStartSec && vid.currentTime >= _advEndSec) {
+          vid.currentTime = _advStartSec;
+        }
+        vid.play().catch(() => {});
+      } else {
+        vid.pause();
+      }
+    }
+
+    function onAdvVideoTimeUpdate(vid) {
+      if (!vid || !_advDuration || _advDragging === 'playhead') return;
+      const cur = vid.currentTime || 0;
+      if (_advEndSec > _advStartSec && _advEndSec < _advDuration && cur >= _advEndSec) {
+        vid.pause();
+        vid.currentTime = _advStartSec;
+      }
+      const ph = document.getElementById('advPlayhead');
+      if (ph) {
+        ph.style.left = Math.max(0, Math.min(100, (cur / _advDuration) * 100)) + '%';
+      }
+    }
+
+    async function selectPlaylistEntry(idx, url) {
+      document.querySelectorAll('.adv-pl-row').forEach((el, i) => {
+        el.style.background = i === idx ? 'rgba(255,59,92,0.14)' : 'transparent';
+        el.style.borderColor = i === idx ? 'var(--accent, #ff3b5c)' : 'transparent';
+      });
+      const playerWrap = document.getElementById('advVideoPlayerWrap');
+      if (!playerWrap) return;
+      playerWrap.innerHTML = '<div style="padding:16px;text-align:center;color:var(--text-muted);">선택한 영상 미리보기 로딩 중...</div>';
+      const res = await apiCall('preview_url', url);
+      if (res && res.ok) {
+        playerWrap.innerHTML = _renderVideoPlayerHtml(res);
+        if (res.duration) initRangeSlider(res.duration);
+      } else {
+        playerWrap.innerHTML = `<div style="padding:12px;color:#ff5c7c;">${_esc((res && res.error) || '미리보기 실패')}</div>`;
+      }
+    }
+
+    function toggleAllPlaylistEntries(checked) {
+      document.querySelectorAll('.pl-entry-chk').forEach(el => { el.checked = checked; });
+    }
+
+    function onUrlAreaInput() {
+      clearTimeout(_advInputTimer);
+      const lines = document.getElementById('urlArea').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      const badge = document.getElementById('advMultiBadge');
+      const box = document.getElementById('urlPreviewBox');
+      if (lines.length > 1) {
+        badge.style.display = 'block';
+        const tpl = (typeof I18N !== 'undefined' && I18N[curLang]?.adv_multi_badge) || '{count}개 링크 입력됨 — 기존처럼 한 번에 다운로드됩니다.';
+        badge.textContent = tpl.replace('{count}', lines.length);
+        box.style.display = 'none';
+        box.innerHTML = '';
+        document.getElementById('advRangeEditor').style.display = 'none';
+        return;
+      }
+      badge.style.display = 'none';
+      document.getElementById('advRangeEditor').style.display = 'flex';
+      if (lines.length === 1 && /^https?:\/\//i.test(lines[0])) {
+        _advInputTimer = setTimeout(() => previewUrlInput(), 450);
+      } else {
+        box.style.display = 'none';
+        box.innerHTML = '';
+        _advDuration = 0;
+        renderRangeSlider();
+      }
+    }
+
     async function previewUrlInput() {
       const raw = document.getElementById('urlArea').value.trim();
       if (!raw) return;
-      const firstUrl = raw.split(/\r?\n/)[0].trim();
+      const lines = raw.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      if (lines.length > 1) return;
+      const firstUrl = lines[0];
       const box = document.getElementById('urlPreviewBox');
-      box.style.display = 'block';
+      box.style.display = 'flex';
       box.innerHTML = '<span style="color:var(--text-muted);">영상 정보를 불러오는 중...</span>';
       const res = await apiCall('preview_url', firstUrl);
       if (!res || !res.ok) {
-        box.innerHTML = `<span style="color:#ff5c7c;">${(res && res.error) || '미리보기 실패'}</span>`;
+        box.innerHTML = `<span style="color:#ff5c7c;">${_esc((res && res.error) || '미리보기 실패')}</span>`;
+        document.getElementById('advRangeEditor').style.display = 'none';
         return;
       }
+      const plNote = document.getElementById('advRangePlaylistNote');
       if (res.is_playlist && res.entries && res.entries.length) {
+        const kindLabel = res.kind === 'channel' ? '채널' : '재생목록';
         const rows = res.entries.map((e, i) => `
-          <label style="display:flex;align-items:center;gap:6px;padding:3px 0;cursor:pointer;">
-            <input type="checkbox" class="pl-entry-chk" value="${e.url.replace(/"/g, '&quot;')}" checked>
-            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${i + 1}. ${e.title}</span>
-          </label>`).join('');
-        box.innerHTML = `<div style="font-weight:600;margin-bottom:6px;">재생목록: ${res.title} (${res.entries.length}개)</div>${rows}`;
-      } else {
-        const dur = res.duration ? `${Math.floor(res.duration / 60)}:${String(Math.floor(res.duration % 60)).padStart(2, '0')}` : '';
+          <div class="adv-pl-row" style="display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:6px;border:1px solid transparent;cursor:pointer;" onclick="if(event.target.type!=='checkbox') selectPlaylistEntry(${i}, '${_esc(e.url)}')">
+            <input type="checkbox" class="pl-entry-chk" value="${_esc(e.url)}" checked>
+            <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${i + 1}. ${_esc(e.title)}</span>
+            ${e.duration ? `<span style="color:var(--text-muted);font-size:11px;flex-shrink:0;">${_fmtSec(e.duration)}</span>` : ''}
+          </div>`).join('');
         box.innerHTML = `
-          <div style="display:flex;gap:10px;align-items:center;">
-            ${res.thumbnail ? `<img src="${res.thumbnail}" style="width:88px;height:50px;object-fit:cover;border-radius:6px;">` : ''}
-            <div style="min-width:0;">
-              <div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${res.title}</div>
-              <div style="color:var(--text-muted);margin-top:2px;">${res.uploader || ''}${dur ? ' · ' + dur : ''}</div>
+          <div id="advVideoPlayerWrap"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <span style="font-weight:700;">${kindLabel}: ${_esc(res.title)} (${res.entries.length}개)</span>
+            <div style="display:flex;gap:4px;">
+              <button class="pill-btn sm" onclick="toggleAllPlaylistEntries(true)" style="padding:2px 8px;font-size:11px;">전체 선택</button>
+              <button class="pill-btn sm" onclick="toggleAllPlaylistEntries(false)" style="padding:2px 8px;font-size:11px;">전체 해제</button>
             </div>
-          </div>`;
+          </div>
+          <div style="max-height:160px;overflow-y:auto;display:flex;flex-direction:column;gap:2px;">${rows}</div>`;
+        plNote.style.display = 'block';
+        selectPlaylistEntry(0, res.entries[0].url);
+      } else {
+        plNote.style.display = 'none';
+        box.innerHTML = _renderVideoPlayerHtml(res);
+        initRangeSlider(res.duration || 0);
       }
     }
 
@@ -1632,8 +2028,11 @@
       document.getElementById('urlArea').value = '';
       document.getElementById('startTimeInput').value = '';
       document.getElementById('endTimeInput').value = '';
+      document.getElementById('advMultiBadge').style.display = 'none';
+      document.getElementById('advRangeEditor').style.display = 'none';
       document.getElementById('urlPreviewBox').style.display = 'none';
       document.getElementById('urlPreviewBox').innerHTML = '';
+      _advDuration = 0;
       closeUrlModal();
       syncState();
     }

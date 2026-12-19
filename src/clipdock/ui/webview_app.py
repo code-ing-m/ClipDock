@@ -412,7 +412,7 @@ class ClipDockApi:
                 stems.add(re.sub(r"\.f\d+$", "", base).lower())
 
         if title:
-            sanitized = sanitize_filename(title, "")
+            sanitized = yt_dlp.utils.sanitize_filename(title)
             if sanitized:
                 stems.add(sanitized.lower())
 
@@ -769,8 +769,9 @@ class ClipDockApi:
             url = validate_url(raw_url.strip())
         except ValueError as exc:
             return {"ok": False, "error": str(exc)}
+        is_pl_or_ch = _is_playlist_url(url) or _is_channel_url(url)
         opts = make_opts(
-            {"extract_flat": "in_playlist", "noplaylist": False},
+            {"extract_flat": "in_playlist", "noplaylist": not is_pl_or_ch},
             force_ipv4=bool(self._config.get("force_ipv4", False)),
         )
         browser = self._config.get("cookie_browser")
@@ -784,24 +785,83 @@ class ClipDockApi:
         if not info:
             return {"ok": False, "error": "영상 정보를 가져올 수 없습니다."}
         is_playlist = info.get("_type") == "playlist" or bool(info.get("entries"))
+        is_channel = _is_channel_url(url) or info.get("extractor_key", "").lower().startswith("youtube:tab")
         entries = []
         if is_playlist:
             for e in (info.get("entries") or [])[:50]:
                 if not e:
                     continue
+                e_url = e.get("webpage_url") or e.get("url") or ""
+                e_id = e.get("id") or ""
+                if not e_url and e_id:
+                    e_url = f"https://www.youtube.com/watch?v={e_id}"
                 entries.append({
-                    "title": e.get("title") or e.get("url") or "제목 없음",
-                    "url": e.get("webpage_url") or e.get("url") or "",
+                    "id": e_id,
+                    "title": e.get("title") or e_url or "제목 없음",
+                    "url": e_url,
                     "duration": e.get("duration") or 0,
+                    "thumbnail": e.get("thumbnail") or (_guess_thumbnail(e_url) if e_url else ""),
+                    "uploader": e.get("uploader") or e.get("channel") or info.get("uploader") or info.get("channel") or "",
                 })
+        filesize = info.get("filesize") or info.get("filesize_approx") or 0
+        stream_url = ""
+        audio_url = ""
+        if info.get("formats"):
+            best_v = max((f.get("filesize") or f.get("filesize_approx") or 0 for f in info["formats"] if f.get("vcodec") != "none"), default=0)
+            best_a = max((f.get("filesize") or f.get("filesize_approx") or 0 for f in info["formats"] if f.get("acodec") != "none" and f.get("vcodec") == "none"), default=0)
+            if not filesize:
+                filesize = best_v + best_a
+            prog = [
+                f for f in info["formats"]
+                if f.get("url")
+                and f.get("vcodec") not in (None, "none")
+                and f.get("acodec") not in (None, "none")
+                and f.get("protocol") in ("https", "http", None)
+            ]
+            if prog:
+                prog.sort(key=lambda f: (1 if f.get("ext") == "mp4" else 0, f.get("height") or 0), reverse=True)
+                stream_url = prog[0]["url"]
+            else:
+                v_only = [
+                    f for f in info["formats"]
+                    if f.get("url")
+                    and f.get("vcodec") not in (None, "none")
+                    and f.get("protocol") in ("https", "http", None)
+                    and f.get("ext") == "mp4"
+                ]
+                if v_only:
+                    v_only.sort(key=lambda f: (1 if str(f.get("vcodec", "")).startswith("avc1") else 0, 1 if (f.get("height") or 0) <= 720 else 0, f.get("height") or 0), reverse=True)
+                    stream_url = v_only[0]["url"]
+                    a_only = [
+                        f for f in info["formats"]
+                        if f.get("url")
+                        and f.get("acodec") not in (None, "none")
+                        and f.get("vcodec") in (None, "none")
+                        and f.get("protocol") in ("https", "http", None)
+                    ]
+                    if a_only:
+                        a_only.sort(key=lambda f: (1 if f.get("ext") in ("m4a", "mp4") else 0, f.get("abr") or 0), reverse=True)
+                        audio_url = a_only[0]["url"]
+        width = info.get("width") or 0
+        height = info.get("height") or 0
+        resolution = f"{width}x{height}" if width and height else (info.get("resolution") or "")
         return {
             "ok": True,
             "url": url,
+            "video_id": info.get("id") or "",
             "title": info.get("title") or url,
             "uploader": info.get("uploader") or info.get("channel") or "",
             "duration": info.get("duration") or 0,
             "thumbnail": info.get("thumbnail") or _guess_thumbnail(url),
+            "stream_url": stream_url,
+            "audio_url": audio_url,
+            "filesize_approx": filesize,
+            "view_count": info.get("view_count") or 0,
+            "upload_date": info.get("upload_date") or "",
+            "resolution": resolution,
+            "fps": info.get("fps") or 0,
             "is_playlist": is_playlist,
+            "kind": "channel" if is_channel else ("playlist" if is_playlist else "video"),
             "entries": entries,
         }
 
@@ -1257,6 +1317,7 @@ class ClipDockApi:
                 if channel:
                     target["channel"] = channel
                 if status == "downloading":
+                    target["phase"] = "downloading"
                     total = d.get("total_bytes") or d.get("total_bytes_estimate") or 0
                     downloaded = d.get("downloaded_bytes") or 0
                     if total > 0:
@@ -1268,9 +1329,20 @@ class ClipDockApi:
                     if target["status"] not in ("paused", "cancelling"):
                         target["status"] = "downloading"
                 elif status == "finished":
+                    target["phase"] = "converting"
                     if target["progress"] < 98:
                         target["progress"] = 98.0
                     target["speed"] = ""
+
+        def _pp_hook(d: Dict[str, Any]) -> None:
+            if d.get("status") in ("started", "processing"):
+                with self._lock:
+                    target = next((x for x in self._items if x["id"] == item_id), None)
+                    if target and target.get("status") not in ("paused", "cancelling", "cancelled"):
+                        target["phase"] = "converting"
+                        if target.get("progress", 0) < 98:
+                            target["progress"] = 98.0
+                        target["speed"] = ""
 
         extra: Dict[str, Any] = {
             "format": _build_format_selector(
@@ -1280,6 +1352,7 @@ class ClipDockApi:
             ),
             "outtmpl": outtmpl,
             "progress_hooks": [_hook],
+            "postprocessor_hooks": [_pp_hook],
         }
         if FFMPEG_EXE:
             extra["ffmpeg_location"] = FFMPEG_EXE
@@ -1342,6 +1415,10 @@ class ClipDockApi:
                 if not any(isinstance(p, dict) and p.get("key") == "EmbedThumbnail" for p in pps):
                     pps.append({"key": "EmbedThumbnail"})
                 opts["postprocessors"] = pps
+            with self._lock:
+                target = next((x for x in self._items if x["id"] == item_id), None)
+                if target:
+                    target["phase"] = "extracting"
             info = extract_info_with_fallback(
                 yt_dlp.YoutubeDL,
                 item["url"],
@@ -1378,6 +1455,7 @@ class ClipDockApi:
                 if target:
                     target["title"] = title
                     target["status"] = "completed"
+                    target["phase"] = "done"
                     target["progress"] = 100.0
                     target["speed"] = ""
                     target["paused"] = False
@@ -2057,4 +2135,4 @@ def run_webview_app() -> None:
             time.sleep(0.45 - elapsed)
         win.load_url(html_path.as_uri())
 
-    webview.start(func=_on_started, debug=False)
+    webview.start(func=_on_started, debug=False, private_mode=False)
