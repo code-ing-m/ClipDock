@@ -469,6 +469,178 @@
     .group-entry-thumb { width: 48px; height: 28px; object-fit: cover; border-radius: 4px; flex-shrink: 0; }
     .group-entry-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .group-entry-prog { width: 64px; font-size: 11px; color: var(--text-muted); text-align: right; }
+    /* 전문가용 카드 상세 로그 아코디언 */
+    .dl-card { flex-wrap: wrap; }
+    .item-log-panel {
+      flex: 0 0 100%;
+      width: 100%;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      position: relative;
+    }
+    .item-log-pre {
+      margin: 0;
+      padding: 10px 42px 10px 12px;
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid var(--border);
+      color: var(--text-sub);
+      font-family: Consolas, 'Cascadia Code', monospace;
+      font-size: 11.5px;
+      line-height: 1.45;
+      max-height: 220px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    body.light .item-log-pre { background: rgba(0, 0, 0, 0.04); }
+    .item-log-copy {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .item-log-copy:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    /* 다운로드 옵션 모달 */
+    #downloadOptionsModal .modal {
+      background: var(--surface, #161822);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+    }
+    .dl-opt-preview {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    body.light .dl-opt-preview { background: rgba(0, 0, 0, 0.03); }
+    .dl-opt-thumb { width: 112px; height: 63px; border-radius: 8px; object-fit: cover; flex-shrink: 0; background: #111; }
+    .dl-opt-meta { min-width: 0; flex: 1; }
+    .dl-opt-title { font-size: 13.5px; font-weight: 600; color: var(--text); margin-bottom: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .dl-opt-sub { font-size: 12px; color: var(--text-sub); }
+    .dl-opt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+    .dl-opt-field label { display: block; font-size: 12px; color: var(--text-sub); margin-bottom: 5px; }
+    .dl-opt-field select, .dl-opt-field input {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      box-sizing: border-box;
+    }
+
+    /* 인앱 YouTube 검색 사이드바 */
+    .search-sidebar {
+      width: 310px;
+      flex-shrink: 0;
+      border-right: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.015);
+      display: none;
+      flex-direction: column;
+      padding: 12px;
+      gap: 10px;
+      overflow: hidden;
+    }
+    .search-sidebar.open { display: flex; }
+    .yt-search-bar { display: flex; gap: 6px; }
+    .yt-search-bar input {
+      flex: 1;
+      min-width: 0;
+      padding: 7px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12.5px;
+    }
+    .yt-search-results {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-right: 2px;
+    }
+    .yt-res-card {
+      display: flex;
+      gap: 9px;
+      padding: 8px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      cursor: pointer;
+      transition: border-color 0.15s, transform 0.12s;
+    }
+    .yt-res-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .yt-res-thumb { width: 84px; height: 48px; border-radius: 6px; object-fit: cover; flex-shrink: 0; background: #111; }
+    .yt-res-info { min-width: 0; flex: 1; }
+    .yt-res-title { font-size: 12px; font-weight: 600; color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3; }
+    .yt-res-sub { font-size: 11px; color: var(--text-sub); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sidebar-collapse-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-sub);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .sidebar-collapse-btn:hover {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-fg, #fff);
+      transform: scale(1.05);
+    }
+    .sidebar-expand-btn {
+      position: absolute;
+      left: 0;
+      top: 14px;
+      z-index: 25;
+      width: 26px;
+      height: 38px;
+      border-radius: 0 12px 12px 0;
+      border: 1px solid var(--border);
+      border-left: none;
+      background: var(--surface);
+      backdrop-filter: blur(10px);
+      color: var(--text-sub);
+      box-shadow: 2px 4px 12px rgba(0, 0, 0, 0.22);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .sidebar-expand-btn:hover {
+      width: 32px;
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-fg, #fff);
+      box-shadow: 3px 6px 16px rgba(0, 0, 0, 0.3);
+    }
   </style>
 </head>
 <body>
@@ -505,6 +677,16 @@
         <option value="480p">480p</option>
         <option value="360p">360p</option>
       </select>
+      <span id="audioQualWrap" style="display:inline-flex;align-items:center;gap:5px;">
+        <span id="audioQualLabel" class="lbl-muted">음질</span>
+        <select id="audioQualSelect" class="pill-select" onchange="saveSetting('audio_quality', this.value)" title="음질">
+          <option value="best">최고 음질</option>
+          <option value="320">320kbps</option>
+          <option value="256">256kbps</option>
+          <option value="192">192kbps</option>
+          <option value="128">128kbps</option>
+        </select>
+      </span>
       <button id="folderBtn" class="pill-btn" onclick="apiCall('pick_folder').then(syncState)" title="저장 폴더 선택"><svg class="icon-svg" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> <span id="folderBtnText">ClipDock</span></button>
     </div>
     <div class="row-group">
@@ -553,7 +735,26 @@
     </div>
   </div>
 
-  <div id="mainList" class="main-wrap"></div>
+  <div class="workspace-row" style="display:flex; flex:1; min-height:0; overflow:hidden; position:relative;">
+    <button id="sidebarExpandBtn" class="sidebar-expand-btn" onclick="toggleSearchSidebar()" title="YouTube 검색 열기">
+      <svg class="icon-svg" viewBox="0 0 24 24" width="15" height="15"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+    <aside id="searchSidebar" class="search-sidebar">
+      <div style="display:flex; align-items:center; justify-content:space-between;">
+        <div id="ytSearchTitle" style="font-size:13px;font-weight:700;color:var(--text);">YouTube 검색</div>
+        <button class="sidebar-collapse-btn" onclick="toggleSearchSidebar()" title="사이드바 접기">
+          <svg class="icon-svg" viewBox="0 0 24 24" width="14" height="14"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+      </div>
+      <div class="yt-search-bar">
+        <input id="ytSearchInput" placeholder="검색어 입력 후 Enter..." onkeydown="if(event.key==='Enter') runYtSearch()" />
+        <button class="pill-btn primary sm" onclick="runYtSearch()">검색</button>
+      </div>
+      <div id="ytSearchStatus" style="font-size:11.5px;color:var(--text-sub);display:none;"></div>
+      <div id="ytSearchResults" class="yt-search-results"></div>
+    </aside>
+    <div id="mainList" class="main-wrap" style="flex:1;min-width:0;"></div>
+  </div>
 
   <div class="statusbar">
     <span id="statusText" class="status-ok">준비 완료</span>
@@ -564,6 +765,82 @@
   </div>
 
   <!-- Settings Modal -->
+  <!-- 상세 설정 후 받기 모달 -->
+  <div id="downloadOptionsModal" class="modal-overlay" onclick="if(event.target===this) closeDownloadOptions()">
+    <div class="modal" style="width:520px;max-width:92vw;">
+      <div class="modal-header" style="display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--border);">
+        <h3 class="modal-title" style="margin:0;font-size:15px;">다운로드 상세 설정</h3>
+        <button class="pill-btn sm" onclick="closeDownloadOptions()" title="닫기">✕</button>
+      </div>
+      <div class="modal-body" style="padding:16px 20px;">
+        <div class="dl-opt-preview">
+          <img id="optThumb" class="dl-opt-thumb" src="" alt="" style="display:none;" />
+          <div class="dl-opt-meta">
+            <div id="optTitle" class="dl-opt-title">정보 불러오는 중...</div>
+            <div id="optSub" class="dl-opt-sub"></div>
+          </div>
+        </div>
+        <div class="dl-opt-grid">
+          <div class="dl-opt-field">
+            <label id="optLblFormat">포맷</label>
+            <select id="optFormat">
+              <option value="mp4">MP4 (영상)</option>
+              <option value="mkv">MKV (영상)</option>
+              <option value="webm">WEBM (영상)</option>
+              <option value="mp3">MP3 (오디오)</option>
+              <option value="flac">FLAC (무손실 오디오)</option>
+              <option value="opus">OPUS (오디오)</option>
+            </select>
+          </div>
+          <div class="dl-opt-field">
+            <label id="optLblQuality">화질</label>
+            <select id="optQuality">
+              <option value="최고 화질">최고 화질</option>
+              <option value="1080p">1080p</option>
+              <option value="720p">720p</option>
+              <option value="480p">480p</option>
+              <option value="360p">360p</option>
+            </select>
+          </div>
+        </div>
+        <div class="dl-opt-grid">
+          <div class="dl-opt-field">
+            <label id="optLblAudioQuality">음질</label>
+            <select id="optAudioQuality">
+              <option value="best">최고 음질</option>
+              <option value="320">320kbps</option>
+              <option value="256">256kbps</option>
+              <option value="192">192kbps</option>
+              <option value="128">128kbps</option>
+            </select>
+          </div>
+          <div class="dl-opt-field">
+            <label id="optLblTargetSize">목표 용량 (MB, 선택)</label>
+            <input id="optTargetSize" type="number" min="1" step="1" placeholder="제한 없음" />
+          </div>
+        </div>
+        <div class="dl-opt-grid">
+          <div class="dl-opt-field">
+            <label id="optLblStart">시작 시간 (선택, 예: 00:30)</label>
+            <input id="optStartTime" placeholder="00:00" />
+          </div>
+          <div class="dl-opt-field">
+            <label id="optLblEnd">종료 시간 (선택, 예: 01:45)</label>
+            <input id="optEndTime" placeholder="끝까지" />
+          </div>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text);cursor:pointer;margin-top:4px;">
+          <input type="checkbox" id="optSubtitles" />
+          <span>자막(SRT) 함께 다운로드</span>
+        </label>
+      </div>
+      <div class="modal-foot" style="display:flex;justify-content:flex-end;gap:8px;padding:12px 20px;border-top:1px solid var(--border);">
+        <button class="pill-btn" onclick="closeDownloadOptions()">취소</button>
+        <button class="pill-btn primary" onclick="confirmDownloadOptions()">다운로드 시작</button>
+      </div>
+    </div>
+  </div>
+
   <div id="settingsModal" class="modal-overlay" onclick="if(event.target===this) closeSettings()">
     <div class="modal-box">
       <div class="modal-sidebar">
@@ -600,6 +877,14 @@
           <div class="setting-row">
             <div><div class="setting-title">창을 닫을 때 시스템 트레이로 최소화</div><div class="setting-desc">X 버튼을 눌러도 백그라운드에서 계속 실행됩니다.</div></div>
             <div id="sw-minimize_to_tray" class="switch" onclick="toggleCfg('minimize_to_tray')"></div>
+          </div>
+          <div class="setting-row sidebar-setting-row">
+            <div><div class="setting-title">YouTube 검색 사이드바 표시</div><div class="setting-desc">앱 내에서 YouTube 영상을 바로 검색하고 클릭 한 번으로 다운로드할 수 있는 사이드 패널을 표시합니다.</div></div>
+            <div id="sw-show_search_sidebar" class="switch" onclick="toggleCfg('show_search_sidebar')"></div>
+          </div>
+          <div class="setting-row sidebar-setting-row">
+            <div><div class="setting-title">상단 포맷·화질·음질·폴더 버튼 숨기기</div><div class="setting-desc">상단 툴바의 포맷, 화질, 음질, 저장 폴더 선택 버튼을 숨겨 화면을 깔끔하게 유지합니다.</div></div>
+            <div id="sw-hide_top_controls" class="switch" onclick="toggleCfg('hide_top_controls')"></div>
           </div>
           <div class="setting-row">
             <div class="setting-title">저장 폴더</div>
@@ -689,6 +974,10 @@
           <div class="setting-row">
             <div><div class="setting-title">재생목록/채널 하위 폴더 생성</div><div class="setting-desc">여러 영상을 받을 때 저장 경로 아래에 정리합니다.</div></div>
             <div id="sw-playlist_subfolder" class="switch" onclick="toggleCfg('playlist_subfolder')"></div>
+          </div>
+          <div class="setting-row">
+            <div><div class="setting-title">상세 설정 후 받기</div><div class="setting-desc">링크 붙여넣기 시 바로 받지 않고 썸네일·예상 크기·포맷·자막·구간을 확인하는 옵션 창을 띄웁니다.</div></div>
+            <div id="sw-confirm_before_download" class="switch" onclick="toggleCfg('confirm_before_download')"></div>
           </div>
         </div>
 
@@ -978,6 +1267,8 @@
         fb.textContent = parts.length ? parts[parts.length - 1] : cfg.download_dir;
       }
       document.getElementById('qualSelect').value = cfg.quality || '최고 화질';
+      const aqs = document.getElementById('audioQualSelect');
+      if (aqs) aqs.value = cfg.audio_quality || '192';
       const acc = cfg.accent || '#6d5dfc';
       document.documentElement.style.setProperty('--accent', acc);
       document.documentElement.style.setProperty('--accent-fg', getContrastText(acc));
@@ -995,6 +1286,33 @@
       if (cub) cub.style.display = state.is_frozen ? '' : 'none';
       const lb = document.getElementById('logBtn');
       if (lb) lb.style.display = cfg.enable_log ? '' : 'none';
+      const sb = document.getElementById('searchSidebar');
+      const expBtn = document.getElementById('sidebarExpandBtn');
+      const showSb = !!cfg.show_search_sidebar;
+      const collapsed = !!cfg.search_sidebar_collapsed;
+      if (sb) sb.classList.toggle('open', showSb && !collapsed);
+      if (expBtn) expBtn.style.display = (showSb && collapsed) ? 'flex' : 'none';
+      const hideTop = !!cfg.hide_top_controls;
+      const fmtEl = document.getElementById('fmtSelect');
+      const qualEl = document.getElementById('qualSelect');
+      const aqWrap = document.getElementById('audioQualWrap');
+      const folderBtn = document.querySelector('.toolbar button[onclick*="pick_folder"]');
+      if (fmtEl) {
+        fmtEl.style.display = hideTop ? 'none' : '';
+        if (fmtEl.previousElementSibling) fmtEl.previousElementSibling.style.display = hideTop ? 'none' : '';
+      }
+      if (qualEl) {
+        qualEl.style.display = hideTop ? 'none' : '';
+        if (qualEl.previousElementSibling) qualEl.previousElementSibling.style.display = hideTop ? 'none' : '';
+      }
+      if (aqWrap) aqWrap.style.display = hideTop ? 'none' : 'inline-flex';
+      if (folderBtn) folderBtn.style.display = hideTop ? 'none' : '';
+      const swHideTop = document.getElementById('sw-hide_top_controls');
+      if (swHideTop) swHideTop.classList.toggle('on', hideTop);
+      const swSidebar = document.getElementById('sw-show_search_sidebar');
+      if (swSidebar) swSidebar.classList.toggle('on', !!cfg.show_search_sidebar);
+      const swConfirm = document.getElementById('sw-confirm_before_download');
+      if (swConfirm) swConfirm.classList.toggle('on', !!cfg.confirm_before_download);
       const lbody = document.getElementById('logBody');
       if (lbody && state.logs) {
         lbody.textContent = state.logs.join('\n');
@@ -1266,6 +1584,12 @@
               <div class="progress-track"><div class="progress-fill"></div></div>
             </div>
             <div class="dl-actions"></div>
+            <div class="item-log-panel" style="display:none;">
+              <pre class="item-log-pre"></pre>
+              <button class="item-log-copy" title="로그 복사" onclick="copyItemLog('${it.id}')">
+                <svg class="icon-svg" viewBox="0 0 24 24" width="14" height="14"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              </button>
+            </div>
           </div>`).join('');
       }
 
@@ -1299,6 +1623,12 @@
           card.dataset.actions = actionKey;
           const actions = card.querySelector('.dl-actions');
           actions.replaceChildren();
+          actions.appendChild(iconActionBtn(
+            '<svg class="icon-svg" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>',
+            () => toggleItemLog(it.id),
+            expandedLogs.has(it.id) ? 'amber' : '',
+            (state.strings && state.strings.item_log_btn) || '상세 로그 보기'
+          ));
           if (it.status === 'completed') {
             actions.appendChild(iconActionBtn('<svg class="icon-svg" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>', () => openDetailModal(it), '', '상세 정보 및 재생'));
             actions.appendChild(iconActionBtn('<svg class="icon-svg" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>', () => apiCall('reveal_file', it.id), '', '폴더에서 파일 선택'));
@@ -1323,6 +1653,19 @@
               active ? 'danger' : '',
               active ? '취소' : '목록에서 제거'
             ));
+          }
+        }
+        const logPanel = card.querySelector('.item-log-panel');
+        if (logPanel) {
+          const isOpen = expandedLogs.has(it.id);
+          logPanel.style.display = isOpen ? 'block' : 'none';
+          if (isOpen) {
+            const pre = logPanel.querySelector('.item-log-pre');
+            const logText = (it.logs && it.logs.length) ? it.logs.join('\n') : (it.error || (state.strings && state.strings.item_log_empty) || '대기 중이거나 로그가 없습니다.');
+            if (pre.textContent !== logText) {
+              pre.textContent = logText;
+              pre.scrollTop = pre.scrollHeight;
+            }
           }
         }
       });
@@ -1476,7 +1819,133 @@
       return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     }
 
+    const expandedLogs = new Set();
+    let pendingOptionUrl = '';
+    let searchSidebarCollapsed = false;
+
+    function toggleSearchSidebar() {
+      const next = !(state.config && state.config.search_sidebar_collapsed);
+      saveSetting('search_sidebar_collapsed', next);
+    }
+
+    function toggleItemLog(id) {
+      if (expandedLogs.has(id)) expandedLogs.delete(id);
+      else expandedLogs.add(id);
+      renderItems();
+    }
+
+    function copyItemLog(id) {
+      const it = (state.items || []).find(x => x.id === id);
+      const text = (it && it.logs && it.logs.length) ? it.logs.join('\n') : (it && it.error ? it.error : '');
+      if (!text) return;
+      navigator.clipboard.writeText(text).then(() => showToast((state.strings && state.strings.item_log_copied) || '로그가 클립보드에 복사되었습니다.'));
+    }
+
+    async function openDownloadOptions(url) {
+      pendingOptionUrl = url;
+      const modal = document.getElementById('downloadOptionsModal');
+      const thumbEl = document.getElementById('optThumb');
+      thumbEl.src = '';
+      thumbEl.style.display = 'none';
+      document.getElementById('optTitle').textContent = (state.strings && state.strings.dl_opt_loading) || '영상 정보 불러오는 중...';
+      document.getElementById('optSub').textContent = url;
+      document.getElementById('optFormat').value = document.getElementById('fmtSelect').value;
+      document.getElementById('optQuality').value = document.getElementById('qualSelect').value;
+      document.getElementById('optAudioQuality').value = document.getElementById('audioQualSelect')?.value || '192';
+      document.getElementById('optTargetSize').value = '';
+      document.getElementById('optStartTime').value = '';
+      document.getElementById('optEndTime').value = '';
+      document.getElementById('optSubtitles').checked = !!(state.config && state.config.subtitles);
+      modal.classList.add('open');
+
+      const info = await apiCall('inspect_url', url);
+      if (pendingOptionUrl !== url) return;
+      if (info && info.ok) {
+        if (info.thumbnail) {
+          thumbEl.src = info.thumbnail;
+          thumbEl.style.display = 'block';
+        }
+        document.getElementById('optTitle').textContent = info.title || url;
+        const parts = [];
+        if (info.uploader) parts.push(info.uploader);
+        if (info.size_text) parts.push(((state.strings && state.strings.dl_opt_est_size) || '예상 크기:') + ' ' + info.size_text);
+        document.getElementById('optSub').textContent = parts.join(' · ') || url;
+      } else {
+        document.getElementById('optTitle').textContent = url;
+        document.getElementById('optSub').textContent = (info && info.error) ? info.error : ((state.strings && state.strings.dl_opt_fetch_fail) || '정보를 가져오지 못했습니다.');
+      }
+    }
+
+    function closeDownloadOptions() {
+      pendingOptionUrl = '';
+      document.getElementById('downloadOptionsModal').classList.remove('open');
+    }
+
+    async function confirmDownloadOptions() {
+      const url = pendingOptionUrl;
+      if (!url) return;
+      const fmt = document.getElementById('optFormat').value;
+      const qual = document.getElementById('optQuality').value;
+      const audioQual = document.getElementById('optAudioQuality').value;
+      const targetSize = document.getElementById('optTargetSize').value.trim();
+      const start = document.getElementById('optStartTime').value.trim();
+      const end = document.getElementById('optEndTime').value.trim();
+      const subs = document.getElementById('optSubtitles').checked;
+      closeDownloadOptions();
+      await apiCall('add_download', url, fmt, qual, start, end, subs, audioQual, targetSize);
+      syncState();
+    }
+
+    async function runYtSearch() {
+      const input = document.getElementById('ytSearchInput');
+      const statusEl = document.getElementById('ytSearchStatus');
+      const listEl = document.getElementById('ytSearchResults');
+      const q = (input.value || '').trim();
+      if (!q) return;
+      statusEl.style.display = 'block';
+      statusEl.textContent = (state.strings && state.strings.yt_search_loading) || '검색 중...';
+      listEl.innerHTML = '';
+      const res = await apiCall('search_youtube', q, 10);
+      if (!res || !res.ok) {
+        statusEl.textContent = (res && res.error) ? res.error : ((state.strings && state.strings.yt_search_fail) || '검색에 실패했습니다.');
+        return;
+      }
+      const items = res.items || [];
+      if (!items.length) {
+        statusEl.textContent = (state.strings && state.strings.yt_search_empty) || '검색 결과가 없습니다.';
+        return;
+      }
+      statusEl.style.display = 'none';
+      listEl.innerHTML = items.map(it => `
+        <div class="yt-res-card" onclick="addFromSearch('${escapeHtml(it.url)}')">
+          <img class="yt-res-thumb" src="${escapeHtml(it.thumbnail || '')}" alt="" />
+          <div class="yt-res-info">
+            <div class="yt-res-title">${escapeHtml(it.title || '')}</div>
+            <div class="yt-res-sub">${escapeHtml(it.uploader || '')}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function addFromSearch(url) {
+      if (state.config && state.config.confirm_before_download) {
+        openDownloadOptions(url);
+      } else {
+        await apiCall('add_download', url, document.getElementById('fmtSelect').value, document.getElementById('qualSelect').value);
+        syncState();
+        showToast((state.strings && state.strings.yt_search_added) || '다운로드 대기열에 추가되었습니다.');
+      }
+    }
+
     async function pasteDownload() {
+      if (state.config && state.config.confirm_before_download) {
+        const clip = await apiCall('read_clipboard_url');
+        const urls = (clip || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+        if (urls.length === 1) {
+          openDownloadOptions(urls[0]);
+          return;
+        }
+      }
       await apiCall('paste_and_download', document.getElementById('fmtSelect').value, document.getElementById('qualSelect').value);
       syncState();
     }
@@ -1491,6 +1960,52 @@
 
     function applyTranslations(s) {
       if (!s || typeof s !== 'object') return;
+      const setTxt = (sel, txt) => {
+        if (!txt) return;
+        const el = document.querySelector(sel);
+        if (el) el.textContent = txt;
+      };
+      setTxt('#sw-show_search_sidebar', ''); // keep switch empty
+      const swSideRow = document.getElementById('sw-show_search_sidebar')?.previousElementSibling;
+      if (swSideRow) {
+        const t = swSideRow.querySelector('.setting-title');
+        const d = swSideRow.querySelector('.setting-desc');
+        if (t && s.set_show_search_sidebar) t.textContent = s.set_show_search_sidebar;
+        if (d && s.set_show_search_sidebar_desc) d.textContent = s.set_show_search_sidebar_desc;
+      }
+      const swConfRow = document.getElementById('sw-confirm_before_download')?.previousElementSibling;
+      if (swConfRow) {
+        const t = swConfRow.querySelector('.setting-title');
+        const d = swConfRow.querySelector('.setting-desc');
+        if (t && s.set_confirm_before_download) t.textContent = s.set_confirm_before_download;
+        if (d && s.set_confirm_before_download_desc) d.textContent = s.set_confirm_before_download_desc;
+      }
+      const swHideRow = document.getElementById('sw-hide_top_controls')?.previousElementSibling;
+      if (swHideRow) {
+        const t = swHideRow.querySelector('.setting-title');
+        const d = swHideRow.querySelector('.setting-desc');
+        if (t && s.set_hide_top_controls) t.textContent = s.set_hide_top_controls;
+        if (d && s.set_hide_top_controls_desc) d.textContent = s.set_hide_top_controls_desc;
+      }
+      setTxt('#audioQualLabel', s.toolbar_audio_quality);
+      setTxt('#ytSearchTitle', s.yt_search_title);
+      const ytIn = document.getElementById('ytSearchInput');
+      if (ytIn && s.yt_search_placeholder) ytIn.placeholder = s.yt_search_placeholder;
+      setTxt('#searchSidebar .yt-search-bar button', s.yt_search_btn);
+      setTxt('#downloadOptionsModal .modal-title', s.dl_opt_title);
+      setTxt('#optLblFormat', s.dl_opt_format);
+      setTxt('#optLblQuality', s.dl_opt_quality);
+      setTxt('#optLblAudioQuality', s.dl_opt_audio_quality);
+      setTxt('#optLblTargetSize', s.dl_opt_target_size);
+      const optTarget = document.getElementById('optTargetSize');
+      if (optTarget && s.dl_opt_target_size_ph) optTarget.placeholder = s.dl_opt_target_size_ph;
+      setTxt('#optLblStart', s.dl_opt_start);
+      setTxt('#optLblEnd', s.dl_opt_end);
+      const optEnd = document.getElementById('optEndTime');
+      if (optEnd && s.dl_opt_end_ph) optEnd.placeholder = s.dl_opt_end_ph;
+      setTxt('#downloadOptionsModal label span', s.dl_opt_subs);
+      setTxt('#downloadOptionsModal .modal-foot .pill-btn:first-child', s.cancel);
+      setTxt('#downloadOptionsModal .modal-foot .pill-btn.primary', s.dl_opt_start_btn);
       const setBtn = (sel, txt) => {
         if (!txt) return;
         const el = document.querySelector(sel);
@@ -1555,7 +2070,7 @@
       if (st && s.status_ready && (st.textContent === '준비 완료' || state.status_text === '준비 완료')) {
         st.textContent = s.status_ready;
       }
-      const genTitles = document.querySelectorAll('#tab-general .setting-title');
+      const genTitles = document.querySelectorAll('#tab-general .setting-row:not(.sidebar-setting-row) .setting-title');
       const genKeys = ['auto_update', 'log_feature', 'tray_minimize', 'save_folder_label', 'cur_ver_prefix'];
       genKeys.forEach((k, i) => {
         if (!genTitles[i]) return;
@@ -1566,7 +2081,7 @@
         else if (k === 'save_folder_label' && s.save_prefix) genTitles[i].textContent = s.save_prefix.replace(/[:\s]+$/, '');
         else if (s[k]) genTitles[i].textContent = s[k];
       });
-      const genDescs = document.querySelectorAll('#tab-general .setting-desc');
+      const genDescs = document.querySelectorAll('#tab-general .setting-row:not(.sidebar-setting-row) .setting-desc');
       ['auto_update_desc', 'log_feature_desc', 'tray_minimize_desc'].forEach((k, i) => {
         if (genDescs[i] && s[k]) genDescs[i].textContent = s[k];
       });

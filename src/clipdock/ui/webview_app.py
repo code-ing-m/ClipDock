@@ -105,6 +105,11 @@ def _load_config() -> Dict[str, Any]:
         "minimize_to_tray": False,
         "language": "ko",
         "cookie_browser": "None",
+        "confirm_before_download": False,
+        "show_search_sidebar": False,
+        "search_sidebar_collapsed": False,
+        "hide_top_controls": False,
+        "audio_quality": "192",
     }
     if path.exists():
         try:
@@ -392,7 +397,7 @@ class ClipDockApi:
     def _cleanup_item_temp_files(self, item_snapshot: Dict[str, Any], delete_final_file: bool = False) -> None:
         """Remove partial/temp/thumbnail files left behind by a cancelled or removed download."""
         filepath = item_snapshot.get("filepath") or ""
-        out_dir = item_snapshot.get("out_dir") or (os.path.dirname(filepath) if filepath else "") or self._config.get("output_dir") or ""
+        out_dir = item_snapshot.get("out_dir") or (os.path.dirname(filepath) if filepath else "") or self._config.get("download_dir") or ""
         title = (item_snapshot.get("title") or "").strip()
         tracked = list(item_snapshot.get("_temp_files") or [])
 
@@ -1180,6 +1185,79 @@ class ClipDockApi:
             threading.Thread(target=self._run_download, args=(it["id"],), daemon=True).start()
         return created
 
+    def inspect_url(self, raw_url: str) -> Dict[str, Any]:
+        url = (raw_url or "").strip()
+        if not url:
+            return {"ok": False, "error": "URL이 비어 있습니다."}
+        try:
+            url = validate_url(url)
+        except ValueError as exc:
+            return {"ok": False, "error": str(exc)}
+        try:
+            _ensure_yt_dlp()
+            opts = make_opts(
+                {"quiet": True, "no_warnings": True, "noplaylist": True},
+                force_ipv4=bool(self._config.get("force_ipv4", False)),
+            )
+            browser = self._config.get("cookie_browser")
+            if browser and browser != "None":
+                opts["cookiesfrombrowser"] = (browser.lower(),)
+            info = extract_info_with_fallback(yt_dlp.YoutubeDL, url, opts, download=False, log_fn=self._log)
+            if not info:
+                return {"ok": False, "error": "영상 정보를 가져올 수 없습니다."}
+            size = info.get("filesize") or info.get("filesize_approx") or 0
+            if not size and isinstance(info.get("formats"), list):
+                best = max((f.get("filesize") or f.get("filesize_approx") or 0 for f in info["formats"]), default=0)
+                size = best
+            return {
+                "ok": True,
+                "url": url,
+                "title": info.get("title") or url,
+                "thumbnail": info.get("thumbnail") or _guess_thumbnail(url),
+                "duration": info.get("duration") or 0,
+                "uploader": info.get("uploader") or info.get("channel") or "",
+                "size_text": _format_bytes(size) if size else "",
+                "is_playlist": bool(_is_playlist_url(url) or _is_channel_url(url)),
+            }
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+    def search_youtube(self, query: str, limit: int = 10) -> Dict[str, Any]:
+        q = (query or "").strip()
+        if not q:
+            return {"ok": False, "items": [], "error": "검색어를 입력해 주세요."}
+        try:
+            _ensure_yt_dlp()
+            opts = make_opts(
+                {"quiet": True, "no_warnings": True, "extract_flat": True},
+                force_ipv4=bool(self._config.get("force_ipv4", False)),
+            )
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                info = ydl.extract_info(f"ytsearch{max(1, min(20, int(limit)))}:{q}", download=False)
+            entries = (info or {}).get("entries") or []
+            results = []
+            for entry in entries:
+                if not entry:
+                    continue
+                vid = entry.get("id") or ""
+                url = entry.get("url") or (f"https://www.youtube.com/watch?v={vid}" if vid else "")
+                if not url:
+                    continue
+                if not url.startswith("http"):
+                    url = f"https://www.youtube.com/watch?v={url}"
+                thumb = entry.get("thumbnail") or (f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg" if vid else "")
+                results.append({
+                    "id": vid,
+                    "title": entry.get("title") or url,
+                    "url": url,
+                    "duration": entry.get("duration") or 0,
+                    "uploader": entry.get("uploader") or entry.get("channel") or "",
+                    "thumbnail": thumb,
+                })
+            return {"ok": True, "items": results}
+        except Exception as exc:
+            return {"ok": False, "items": [], "error": str(exc)}
+
     def add_download(
         self,
         raw_urls: str,
@@ -1187,6 +1265,9 @@ class ClipDockApi:
         quality: str,
         start_time: str = "",
         end_time: str = "",
+        subtitles: Optional[bool] = None,
+        audio_quality: str = "",
+        target_size_mb: str = "",
     ) -> List[Dict[str, Any]]:
         urls = [u.strip() for u in raw_urls.splitlines() if u.strip()]
         created: List[Dict[str, Any]] = []
@@ -1241,6 +1322,10 @@ class ClipDockApi:
                 "paused": False,
                 "start_time": (start_time or "").strip(),
                 "end_time": (end_time or "").strip(),
+                "subtitles": subtitles,
+                "audio_quality": (audio_quality or "").strip(),
+                "target_size_mb": (target_size_mb or "").strip(),
+                "logs": [],
             }
             pause_ev = threading.Event()
             pause_ev.set()
@@ -1344,6 +1429,30 @@ class ClipDockApi:
                             target["progress"] = 98.0
                         target["speed"] = ""
 
+        def _append_item_log(line: str) -> None:
+            if not line:
+                return
+            with self._lock:
+                target = next((x for x in self._items if x["id"] == item_id), None)
+                if target is not None:
+                    logs = target.setdefault("logs", [])
+                    logs.append(str(line))
+                    if len(logs) > 300:
+                        del logs[: len(logs) - 300]
+
+        class _ItemLogger:
+            def debug(self, msg: str) -> None:
+                _append_item_log(msg)
+
+            def info(self, msg: str) -> None:
+                _append_item_log(msg)
+
+            def warning(self, msg: str) -> None:
+                _append_item_log(f"[warning] {msg}")
+
+            def error(self, msg: str) -> None:
+                _append_item_log(f"[error] {msg}")
+
         extra: Dict[str, Any] = {
             "format": _build_format_selector(
                 item["format"],
@@ -1353,15 +1462,19 @@ class ClipDockApi:
             "outtmpl": outtmpl,
             "progress_hooks": [_hook],
             "postprocessor_hooks": [_pp_hook],
+            "logger": _ItemLogger(),
         }
         if FFMPEG_EXE:
             extra["ffmpeg_location"] = FFMPEG_EXE
-        if item["format"] in ("mp3", "m4a", "flac", "wav"):
+        if item["format"] in ("mp3", "m4a", "flac", "wav", "opus"):
+            aq = item.get("audio_quality") or str(self._config.get("audio_quality", "192"))
+            if aq == "best":
+                aq = "0"
             extra["postprocessors"] = [
                 {
                     "key": "FFmpegExtractAudio",
                     "preferredcodec": item["format"],
-                    "preferredquality": "0" if item["format"] in ("flac", "wav") else "192",
+                    "preferredquality": "0" if item["format"] in ("flac", "wav") else aq,
                 }
             ]
         elif item["format"] in ("mp4", "webm", "mkv"):
@@ -1389,9 +1502,12 @@ class ClipDockApi:
 
         try:
             embed_thumb = bool(self._config.get("embed_thumbnail", True))
+            use_subs = item.get("subtitles")
+            if use_subs is None:
+                use_subs = bool(self._config.get("subtitles", False))
             opts = make_opts(
                 extra,
-                embed_subtitles=bool(self._config.get("subtitles", False)),
+                embed_subtitles=bool(use_subs),
                 embed_metadata=embed_thumb,
                 embed_chapters=bool(self._config.get("embed_chapters", True)),
                 force_ipv4=bool(self._config.get("force_ipv4", False)),
@@ -1415,6 +1531,18 @@ class ClipDockApi:
                 if not any(isinstance(p, dict) and p.get("key") == "EmbedThumbnail" for p in pps):
                     pps.append({"key": "EmbedThumbnail"})
                 opts["postprocessors"] = pps
+            target_mb_raw = (item.get("target_size_mb") or "").strip()
+            if target_mb_raw:
+                try:
+                    target_bytes = int(float(target_mb_raw) * 1024 * 1024)
+                    if target_bytes > 0:
+                        ppa = dict(opts.get("postprocessor_args") or {})
+                        ffmpeg_args = list(ppa.get("ffmpeg") or [])
+                        ffmpeg_args.extend(["-fs", str(target_bytes)])
+                        ppa["ffmpeg"] = ffmpeg_args
+                        opts["postprocessor_args"] = ppa
+                except ValueError:
+                    pass
             with self._lock:
                 target = next((x for x in self._items if x["id"] == item_id), None)
                 if target:
