@@ -51,7 +51,25 @@
 
 ## 🖼️ Screenshots
 
-> *(Screenshots coming soon)*
+| Main | Download |
+| :---: | :---: |
+| ![Main](docs/public/images/main_screenshot.png) | ![Download](docs/public/images/download_screenshot.png) |
+
+| Downloading | Downloaded |
+| :---: | :---: |
+| ![Downloading](docs/public/images/downloading_screenshot.png) | ![Downloaded](docs/public/images/downloaded_screenshot.png) |
+
+| Playlist Download | Playlist Downloading |
+| :---: | :---: |
+| ![Playlist Download](docs/public/images/playlist-download_screenshot.png) | ![Playlist Downloading](docs/public/images/playlist-downloading_screenshot.png) |
+
+| Playlist Downloaded | Settings |
+| :---: | :---: |
+| ![Playlist Downloaded](docs/public/images/playlist-downloaded_screenshot.png) | ![Settings](docs/public/images/setting_screenshot.png) |
+
+| Theme / Color Settings | Shortcuts |
+| :---: | :---: |
+| ![Color Settings](docs/public/images/setting-color_screenshot.png) | ![Shortcuts](docs/public/images/key_screenshot.png) |
 
 ---
 
