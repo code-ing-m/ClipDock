@@ -58,8 +58,9 @@ def make_opts(
             else os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
         )
         search_dirs.append(exe_dir)
+        _ff_name = "ffmpeg.exe" if sys.platform == "win32" else "ffmpeg"
         for d in search_dirs:
-            if os.path.exists(os.path.join(d, "ffmpeg.exe")):
+            if os.path.exists(os.path.join(d, _ff_name)):
                 o["ffmpeg_location"] = d
                 break
     src = YT_COOKIE_CFG.get("source", "")

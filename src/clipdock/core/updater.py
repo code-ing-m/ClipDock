@@ -1,7 +1,17 @@
 import hashlib
 import os
 import shutil
+import sys
 from typing import Optional
+
+
+def get_platform_release_asset_names() -> tuple[str, ...]:
+    """Return expected GitHub release asset filenames for the current OS."""
+    if sys.platform == "win32":
+        return ("ClipDock_Setup.exe", "ClipDock.zip")
+    if sys.platform == "darwin":
+        return ("ClipDock_macOS_arm64.dmg",)
+    return ("ClipDock_Linux_x86_64.tar.gz",)
 
 
 class UpdateBlockedError(RuntimeError):
