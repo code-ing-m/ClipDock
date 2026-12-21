@@ -20,7 +20,7 @@
 
 | Linux | Windows | macOS |
 | :---: | :---: | :---: |
-| <img src="https://cdn.simpleicons.org/linux/FCC624" width="48" alt="Linux" /><br><br>Download the latest<br>version from [**Releases**](https://github.com/code-ing-m/ClipDock/releases/latest) | <img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/windows11/windows11-original.svg" width="48" alt="Windows" /><br><br>Download the latest<br>version from [**Releases**](https://github.com/code-ing-m/ClipDock/releases/latest) | <img src="https://cdn.simpleicons.org/apple/999999" width="48" alt="macOS" /><br><br>Download the latest<br>version from [**Releases**](https://github.com/code-ing-m/ClipDock/releases/latest) |
+| <a href="https://github.com/code-ing-m/ClipDock/releases/latest/download/ClipDock_Linux_x86_64.tar.gz"><img src="https://cdn.simpleicons.org/linux/FCC624" width="48" alt="Linux" /></a><br><br>Download the latest<br>version from [**Releases**](https://github.com/code-ing-m/ClipDock/releases/latest/download/ClipDock_Linux_x86_64.tar.gz) | <a href="https://github.com/code-ing-m/ClipDock/releases/latest/download/ClipDock_Setup.exe"><img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/windows11/windows11-original.svg" width="48" alt="Windows" /></a><br><br>Download the latest<br>version from [**Releases**](https://github.com/code-ing-m/ClipDock/releases/latest/download/ClipDock_Setup.exe) | <a href="https://github.com/code-ing-m/ClipDock/releases/latest/download/ClipDock_macOS_arm64.dmg"><img src="https://cdn.simpleicons.org/apple/999999" width="48" alt="macOS" /></a><br><br>Download the latest<br>version from [**Releases**](https://github.com/code-ing-m/ClipDock/releases/latest/download/ClipDock_macOS_arm64.dmg) |
 
 ---
 
