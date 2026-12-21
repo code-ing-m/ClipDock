@@ -1,4 +1,4 @@
-﻿#define MyAppVersion "1.10.0"
+﻿#define MyAppVersion "1.10.1"
 
 [Setup]
 AppName=ClipDock
@@ -7,6 +7,8 @@ AppPublisher=ClipDock
 AppPublisherURL=https://github.com/code-ing-m/ClipDock
 DefaultDirName={autopf}\ClipDock
 PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog
+LicenseFile=..\LICENSE
 DefaultGroupName=ClipDock
 AllowNoIcons=yes
 OutputDir=..\dist
@@ -24,6 +26,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+Name: "quicklaunchicon"; Description: "{cm:CreateQuickLaunchIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked; OnlyBelowVersion: 6.1; Check: not IsAdminInstallMode
 
 [Files]
 Source: "..\dist\ClipDock\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
