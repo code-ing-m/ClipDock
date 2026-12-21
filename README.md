@@ -20,7 +20,7 @@
 
 | Linux | Windows | macOS |
 | :---: | :---: | :---: |
-| <img src="https://cdn.simpleicons.org/linux/FCC624" width="48" alt="Linux" /><br><br>Download the latest<br>version from [**Releases**](https://github.com/code-ing-m/ClipDock/releases/latest) | <img src="https://cdn.simpleicons.org/windows/0078D6" width="48" alt="Windows" /><br><br>Download the latest<br>version from [**Releases**](https://github.com/code-ing-m/ClipDock/releases/latest) | <img src="https://cdn.simpleicons.org/apple/999999" width="48" alt="macOS" /><br><br>Download the latest<br>version from [**Releases**](https://github.com/code-ing-m/ClipDock/releases/latest) |
+| <img src="https://cdn.simpleicons.org/linux/FCC624" width="48" alt="Linux" /><br><br>Download the latest<br>version from [**Releases**](https://github.com/code-ing-m/ClipDock/releases/latest) | <img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/windows11/windows11-original.svg" width="48" alt="Windows" /><br><br>Download the latest<br>version from [**Releases**](https://github.com/code-ing-m/ClipDock/releases/latest) | <img src="https://cdn.simpleicons.org/apple/999999" width="48" alt="macOS" /><br><br>Download the latest<br>version from [**Releases**](https://github.com/code-ing-m/ClipDock/releases/latest) |
 
 ---
 
