@@ -2163,6 +2163,16 @@ def _enable_win32_frameless_behaviors(win) -> None:
                     mmi = ctypes.cast(lparam, ctypes.POINTER(MINMAXINFO)).contents
                     mmi.ptMinTrackSize.x = max(mmi.ptMinTrackSize.x, 980)
                     mmi.ptMinTrackSize.y = max(mmi.ptMinTrackSize.y, 560)
+                    hmon = user32.MonitorFromWindow(h, 2)
+                    mi = MONITORINFO()
+                    mi.cbSize = ctypes.sizeof(MONITORINFO)
+                    if user32.GetMonitorInfoW(hmon, ctypes.byref(mi)):
+                        rc_work = mi.rcWork
+                        rc_mon = mi.rcMonitor
+                        mmi.ptMaxPosition.x = rc_work.left - rc_mon.left
+                        mmi.ptMaxPosition.y = rc_work.top - rc_mon.top
+                        mmi.ptMaxSize.x = rc_work.right - rc_work.left
+                        mmi.ptMaxSize.y = rc_work.bottom - rc_work.top
                     return 0
                 if msg == 0x0014:  # WM_ERASEBKGND
                     rc = wintypes.RECT()
