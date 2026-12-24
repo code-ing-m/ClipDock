@@ -1903,16 +1903,43 @@ class ClipDockApi:
         except Exception:
             pass
 
-    def toggle_maximize(self) -> None:
+    def is_maximized(self) -> bool:
+        if sys.platform == "win32" and self._window:
+            try:
+                import ctypes
+                hwnd = None
+                for attr in ("hwnd", "native"):
+                    val = getattr(self._window, attr, None)
+                    if isinstance(val, int) and val:
+                        hwnd = val
+                        break
+                    if val is not None and hasattr(val, "Handle"):
+                        try:
+                            hwnd = int(val.Handle.ToInt64())
+                            break
+                        except Exception:
+                            pass
+                if not hwnd:
+                    hwnd = ctypes.windll.user32.FindWindowW(None, "ClipDock")
+                if hwnd:
+                    zoomed = bool(ctypes.windll.user32.IsZoomed(hwnd))
+                    self._maximized = zoomed
+                    return zoomed
+            except Exception:
+                pass
+        return bool(self._maximized)
+
+    def toggle_maximize(self) -> bool:
         if not self._window:
-            return
-        if self._maximized:
+            return False
+        if self.is_maximized():
             self._window.restore()
             self._maximized = False
         else:
             self._window.maximize()
             self._maximized = True
         self._minimized = False
+        return self._maximized
 
     def close_window(self) -> None:
         if self._window:

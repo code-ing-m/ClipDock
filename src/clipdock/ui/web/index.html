@@ -2146,12 +2146,32 @@
     }
 
     let isMaxed = false;
-    async function toggleMaxBtn() {
-      await apiCall('toggle_maximize');
-      isMaxed = !isMaxed;
-      document.getElementById('maxIcon').style.display = isMaxed ? 'none' : '';
-      document.getElementById('restoreIcon').style.display = isMaxed ? '' : 'none';
+    function updateMaxIcon(maxed) {
+      isMaxed = !!maxed;
+      const maxEl = document.getElementById('maxIcon');
+      const resEl = document.getElementById('restoreIcon');
+      if (maxEl) maxEl.style.display = isMaxed ? 'none' : '';
+      if (resEl) resEl.style.display = isMaxed ? '' : 'none';
     }
+    async function syncMaxIcon() {
+      try {
+        const maxed = await apiCall('is_maximized');
+        if (typeof maxed === 'boolean') updateMaxIcon(maxed);
+      } catch (e) {}
+    }
+    async function toggleMaxBtn() {
+      const maxed = await apiCall('toggle_maximize');
+      if (typeof maxed === 'boolean') {
+        updateMaxIcon(maxed);
+      } else {
+        updateMaxIcon(!isMaxed);
+      }
+    }
+    let _maxSyncTimer = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(_maxSyncTimer);
+      _maxSyncTimer = setTimeout(syncMaxIcon, 80);
+    });
     function toggleLogDrawer() { document.getElementById('logDrawer').classList.toggle('open'); }
     function openSettings() { document.getElementById('settingsModal').classList.add('open'); }
     function closeSettings() { document.getElementById('settingsModal').classList.remove('open'); }
