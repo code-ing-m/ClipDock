@@ -18,7 +18,9 @@ from clipdock.core.config import atomic_write_json, export_config, import_config
 from clipdock.core.downloader import (
     FFMPEG_EXE,
     classify_download_error,
+    cleanup_temp_files,
     extract_info_with_fallback,
+    kill_child_ffmpeg_processes,
     make_opts,
 )
 from clipdock.core.security import validate_url
@@ -1479,6 +1481,10 @@ class ClipDockApi:
             ]
         elif item["format"] in ("mp4", "webm", "mkv"):
             extra["merge_output_format"] = item["format"]
+            if item["format"] == "mp4":
+                ppa = dict(extra.get("postprocessor_args") or {})
+                ppa["merger"] = ["-movflags", "+faststart"]
+                extra["postprocessor_args"] = ppa
 
         ratelimit = _parse_speed_limit(str(self._config.get("speed_limit", "Unlimited")))
         if ratelimit:
@@ -1769,16 +1775,31 @@ class ClipDockApi:
             self._global_pause.set()
             self._global_paused = False
             self._refresh_status_locked()
+        kill_child_ffmpeg_processes()
 
     def open_item(self, item_id: str) -> None:
         with self._lock:
             item = next((x for x in self._items if x["id"] == item_id), None)
             path = (item or {}).get("filepath") or ""
+            temp_files = list((item or {}).get("_temp_files") or [])
         if path and os.path.exists(path):
             if sys.platform == "win32":
                 os.startfile(path)
             return
+        # Allow playing in-progress downloaded temp/part files while downloading
+        candidates = [p for p in reversed(temp_files) if p and os.path.exists(p)]
+        for cand in candidates:
+            if sys.platform == "win32":
+                try:
+                    os.startfile(cand)
+                    return
+                except OSError:
+                    continue
         self.open_folder()
+
+    def cleanup_temp_files(self) -> Dict[str, Any]:
+        removed = cleanup_temp_files(self._output_dir)
+        return {"removed": removed}
 
     def reveal_item(self, item_id: str) -> None:
         with self._lock:
@@ -2284,6 +2305,14 @@ def run_webview_app() -> None:
     )
     api.attach_window(win)
     win.events.shown += lambda: _enable_win32_frameless_behaviors(win)
+
+    def _on_closing() -> None:
+        try:
+            kill_child_ffmpeg_processes()
+        except Exception:
+            pass
+
+    win.events.closing += _on_closing
 
     def _on_started() -> None:
         started_at = time.monotonic()

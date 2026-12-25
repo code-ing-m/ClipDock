@@ -8,9 +8,13 @@ YT_COOKIE_CFG = {"source": "", "file": ""}
 
 
 def base_opts():
+    if sys.platform == "win32":
+        os.environ.setdefault("PYTHONUTF8", "1")
     return {
         "quiet": True,
         "no_warnings": True,
+        "encoding": "utf-8",
+        "windowsfilenames": True,
         "retries": 10,
         "fragment_retries": 10,
         "extractor_retries": 5,
@@ -142,3 +146,107 @@ def extract_info_with_fallback(ydl_cls, url: str, opts: dict, *, download: bool 
     if last_exc is not None:
         raise last_exc
     return {}
+
+
+_TEMP_FILE_SUFFIXES = (
+    ".temp.mp4",
+    ".temp.mkv",
+    ".temp.webm",
+    ".temp.m4a",
+    ".temp.mp3",
+    ".part",
+    ".ytdl",
+)
+
+
+def kill_child_ffmpeg_processes() -> int:
+    """Terminate descendant ffmpeg processes spawned by this ClipDock process (Windows)."""
+    if sys.platform != "win32":
+        return 0
+    import ctypes
+    from ctypes import wintypes
+
+    TH32CS_SNAPPROCESS = 0x00000002
+    PROCESS_TERMINATE = 0x0001
+    INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
+
+    class PROCESSENTRY32W(ctypes.Structure):
+        _fields_ = [
+            ("dwSize", wintypes.DWORD),
+            ("cntUsage", wintypes.DWORD),
+            ("th32ProcessID", wintypes.DWORD),
+            ("th32DefaultHeapID", ctypes.POINTER(wintypes.ULONG)),
+            ("th32ModuleID", wintypes.DWORD),
+            ("cntThreads", wintypes.DWORD),
+            ("th32ParentProcessID", wintypes.DWORD),
+            ("pcPriClassBase", wintypes.LONG),
+            ("dwFlags", wintypes.DWORD),
+            ("szExeFile", wintypes.WCHAR * wintypes.MAX_PATH),
+        ]
+
+    kernel32 = ctypes.windll.kernel32
+    snapshot = kernel32.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
+    if snapshot == INVALID_HANDLE_VALUE:
+        return 0
+
+    children: dict[int, list[tuple[int, str]]] = {}
+    try:
+        entry = PROCESSENTRY32W()
+        entry.dwSize = ctypes.sizeof(PROCESSENTRY32W)
+        if kernel32.Process32FirstW(snapshot, ctypes.byref(entry)):
+            while True:
+                children.setdefault(entry.th32ParentProcessID, []).append(
+                    (entry.th32ProcessID, entry.szExeFile.lower())
+                )
+                if not kernel32.Process32NextW(snapshot, ctypes.byref(entry)):
+                    break
+    finally:
+        kernel32.CloseHandle(snapshot)
+
+    root_pid = os.getpid()
+    stack = [root_pid]
+    seen: set[int] = {root_pid}
+    killed = 0
+    while stack:
+        pid = stack.pop()
+        for child_pid, exe_name in children.get(pid, []):
+            if child_pid in seen:
+                continue
+            seen.add(child_pid)
+            stack.append(child_pid)
+            if exe_name.startswith("ffmpeg"):
+                handle = kernel32.OpenProcess(PROCESS_TERMINATE, False, child_pid)
+                if handle:
+                    try:
+                        if kernel32.TerminateProcess(handle, 1):
+                            killed += 1
+                    finally:
+                        kernel32.CloseHandle(handle)
+    return killed
+
+
+def cleanup_temp_files(output_dir: str | os.PathLike, *, retries: int = 3, delay: float = 0.25) -> int:
+    """Remove leftover yt-dlp temporary files in output_dir with retries."""
+    import time
+
+    if not output_dir or not os.path.isdir(output_dir):
+        return 0
+
+    removed = 0
+    for root, _dirs, files in os.walk(output_dir):
+        for name in files:
+            low = name.lower()
+            if not any(low.endswith(suf) for suf in _TEMP_FILE_SUFFIXES):
+                continue
+            path = os.path.join(root, name)
+            for attempt in range(max(1, retries)):
+                try:
+                    os.remove(path)
+                    removed += 1
+                    break
+                except FileNotFoundError:
+                    break
+                except OSError:
+                    if attempt < retries - 1:
+                        time.sleep(delay)
+    return removed
